@@ -1491,6 +1491,13 @@ def run(spec, args, ctx: Context) -> dict:
             envelope["units"] = {k: v for k, v in tx.units.items() if v}
         envelope["frame"] = tx.frame
         page = data.pop("page", None) if isinstance(data.get("page"), dict) else None
+        if page is not None and page.get("next_offset") is not None:
+            # A cut listing reads like a complete one (19 of 37 pattern instances).
+            tx.warn(
+                "NX_PARTIAL_PAGE",
+                f"Showing {page.get('returned')} of {page.get('total')}: "
+                f"pass offset {page['next_offset']} (or a larger limit) for the rest",
+            )
         envelope["data"] = data
         if changes is not None:
             envelope["changes"] = changes

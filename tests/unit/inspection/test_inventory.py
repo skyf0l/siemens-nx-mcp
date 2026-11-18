@@ -11,8 +11,12 @@ def test_faces_of_a_body_with_type_filter_and_page():
     assert ok.page == {"offset": 0, "limit": 4, "returned": 4, "total": 6, "next_offset": 4}
     top = next(r for r in ok.data["items"] if r["details"]["normal"] == [0, 0, 1])
     assert top["details"]["point"][2] == 10 and top["type"] == "plane" and top["kind"] == "face"
+    # A cut page says so where it is read (20 rows read as all the instances).
+    (cut,) = [w["message"] for w in ok.warnings if w["code"] == "NX_PARTIAL_PAGE"]
+    assert cut.startswith("Showing 4 of 6: pass offset 4"), cut
     rest = run(nx, "nx_list_objects", kind="face", owner=body.ref, offset=4, limit=4)
     assert rest.page["returned"] == 2 and rest.page["next_offset"] is None
+    assert not [w for w in rest.warnings if w["code"] == "NX_PARTIAL_PAGE"]
     none = run(nx, "nx_list_objects", kind="face", owner=body.ref, type="cylinder")
     assert none.page["total"] == 0
 
