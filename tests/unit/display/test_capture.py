@@ -1,6 +1,7 @@
 """nx_capture_view: viewport and Studio PNGs, inline image metadata, sheets, cleanup."""
 
 from pathlib import Path
+from types import SimpleNamespace as NS
 
 import pytest
 
@@ -520,3 +521,30 @@ def test_a_part_shown_only_for_the_capture_is_fitted():
     assert nx.work_view.fits == 1 and ok.data["camera"]["scale"] == 2.5
     kept = run(nx, "nx_capture_view", part="plate", fit=False)
     assert kept.ok and nx.work_view.fits == 1
+
+
+def test_a_studio_image_of_another_aspect_than_the_window_is_its_middle_and_fitted_for_it():
+    """Studio draws only what the graphics window frames, letterboxed (NX 2606): a square
+    image of a 2:1 window is rendered 800 x 400 and cropped to its middle, and a fit frames
+    the bodies for that square, not for the whole window."""
+    nx = display_nx()
+    nx.block(100, 20, 10)
+    nx.work_view.Tag = 77
+    nx.uf.View = NS(AskCurrentXyClip=lambda tag: [-100, 100, -50, 50])  # 200 x 100
+    ok = run(nx, "nx_capture_view", quality="studio", width=400, height=400, path="s.png",
+             fit=True)  # fmt: skip
+    assert ok.ok, ok.error
+    assert nx.captures[-1].dims == [400, 800]  # height, width: the window's aspect
+    assert files.png_size(root(nx) / "s.png") == (400, 400) and ok.data["resolution"] == [400, 400]
+    camera = ok.data["camera"]
+    corners = [[x, y, z] for x in (0, 100) for y in (0, 20) for z in (0, 10)]
+    spans = [
+        max(along) - min(along)
+        for along in (
+            [sum(a * b for a, b in zip(c, camera[k], strict=True)) for c in corners]
+            for k in ("right", "up")
+        )
+    ]
+    square = 100  # the middle of the 200 x 100 window at the image's 1:1 aspect
+    expected = 2.5 * min(square / s for s in spans) * display.IMAGE_MARGIN
+    assert camera["scale"] == pytest.approx(expected, rel=1e-6)

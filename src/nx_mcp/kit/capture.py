@@ -7,7 +7,9 @@
 NX 2406 findings encoded here:
 
 - ``StudioImageCaptureBuilder`` honours the requested pixel size, also while a
-  drawing sheet is shown (letterboxed to the window's aspect).
+  drawing sheet is shown, but draws only what the graphics window frames, letterboxed to
+  the window's aspect (NX 2606 measured): :func:`studio_png` renders at the window's
+  aspect and keeps the middle (:func:`cover_size`), so the image is full-bleed.
 - ``ImageExportBuilder`` (and UF ``Disp.CreateImage``) rasterise the graphics
   window at its own size and ignore ``DeviceWidth``/``DeviceHeight``: callers
   report the requested and the actual resolution.
@@ -34,6 +36,7 @@ from __future__ import annotations
 
 import array
 import contextlib
+import math
 import struct
 import sys
 import zlib
@@ -154,6 +157,50 @@ def _written(target):
     return tuple(size)
 
 
+MAX_RENDER = 4096  # pixels on either side of a Studio render this module asks for
+
+
+def window_aspect(tx, part) -> float | None:
+    """Width / height of the graphics window's model view (its view clip), or None when
+    NX cannot say (a drawing sheet shown, no UF)."""
+    try:
+        xmin, xmax, ymin, ymax = tx.uf.View.AskCurrentXyClip(part.ModelingViews.WorkView.Tag)
+        w, h = float(xmax) - float(xmin), float(ymax) - float(ymin)
+    except Exception:  # noqa: BLE001 - no aspect: the render is letterboxed as NX makes it
+        return None
+    return w / h if w > 0 and h > 0 else None
+
+
+def cover_size(aspect: float | None, width: int, height: int) -> tuple[int, int] | None:
+    """The Studio render size that covers ``width`` x ``height`` at the window's
+    ``aspect``, so cropping its middle gives the image; None when no crop is needed or
+    possible (no aspect, the same aspect, or a render over MAX_RENDER: then NX's
+    letterboxed image stays).
+
+    NX 2606 measured: Studio draws only what the graphics window frames, scaled into the
+    requested size and padded with the background; a 100 x 20 block zoomed past a 2213 x
+    1282 window's width came out cut at the window's edges inside a 1200 x 300 image with
+    blank bands either side."""
+    if aspect is None or abs(aspect - width / height) <= 1e-3 * aspect:
+        return None
+    if width / height > aspect:
+        render = (width, math.ceil(width / aspect))
+    else:
+        render = (math.ceil(height * aspect), height)
+    return render if max(render) <= MAX_RENDER else None
+
+
+def crop_png(path, width: int, height: int) -> tuple[int, int]:
+    """Keep the middle ``width`` x ``height`` of the PNG at ``path`` (in place)."""
+    src_w, src_h, channels, rows = read_png(path)
+    left, top = (src_w - width) // 2, (src_h - height) // 2
+    if left < 0 or top < 0:
+        raise ValueError(f"cannot crop {src_w}x{src_h} to {width}x{height}")
+    cut = slice(left * channels, (left + width) * channels)
+    write_png(path, width, height, channels, [row[cut] for row in rows[top : top + height]])
+    return width, height
+
+
 def studio_png(
     tx,
     path,
@@ -174,6 +221,9 @@ def studio_png(
     part = _part(tx)
     target = Path(path)
     builder = None
+    # Studio draws only the graphics window's frame, letterboxed into the image: render at
+    # the window's aspect, covering the request, and keep the middle (cover_size).
+    render = cover_size(window_aspect(tx, part), int(width), int(height)) or (width, height)
     try:
         with _styled(tx, part, style), _lighting(part, lighting):
             try:
@@ -181,7 +231,7 @@ def studio_png(
                     builder = part.Views.CreateStudioImageCaptureBuilder()
                     builder.Source = builder.SourceType.WorkView
                     builder.UnitsEnum = builder.UnitsEnumType.Pixels
-                    builder.SetImageDimensionsInteger([int(height), int(width)])
+                    builder.SetImageDimensionsInteger([int(render[1]), int(render[0])])
                     with contextlib.suppress(Exception):  # builds without the option
                         builder.AASamplesEnum = getattr(builder.AASamplesEnumType, ANTIALIAS)
                     builder.NativeFileBrowser = str(target)
@@ -192,8 +242,10 @@ def studio_png(
                     if builder is not None:
                         builder.Destroy()
         size = _written(target)
+        if size != (int(render[0]), int(render[1])):
+            fail("NX_CAPTURE_FAILED", f"NX rendered {size}, not {render[0]}x{render[1]}")
         if size != (int(width), int(height)):
-            fail("NX_CAPTURE_FAILED", f"NX rendered {size}, not {width}x{height}")
+            size = crop_png(target, int(width), int(height))
         return size
     except BaseException:
         with contextlib.suppress(OSError):

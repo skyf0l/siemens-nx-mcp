@@ -388,8 +388,8 @@ def _render(tx, part, out, temp, *, on_sheet, fit, aim, quality, style, backdrop
         if aim is not None:
             now = display.camera(tx, view)
             display.set_camera(tx, view, aim, now["origin"], now["scale"])
-        if fit:
-            display.fit(tx, view)
+        if fit:  # an image of its own size is framed for that size (display.image_frame)
+            display.fit(tx, view, size=(width, height) if exact or quality == "studio" else None)
         out["camera"] = camera_row(display.camera(tx, view))
         tx.frame = "display_part_absolute"
     chosen = None if style == "current" else style

@@ -67,7 +67,7 @@ import uuid
 from collections import Counter
 
 from nx_mcp.core.errors import fail, native
-from nx_mcp.kit import bodies, builders, drawing, explode, geom, measure, parts, readback
+from nx_mcp.kit import bodies, builders, capture, drawing, explode, geom, measure, parts, readback
 
 # Rendering styles by surface name (NXOpen.View.RenderingStyleType members).
 STYLES = {
@@ -428,13 +428,34 @@ def seen_centre(rotation, points) -> tuple[list[float], float]:
     return centre, geom.norm([high - low for low, high in ranges])
 
 
-def fit(tx, view, objects=None) -> dict:
+def image_frame(tx, view, width, height) -> tuple[float, float]:
+    """``(width, height)`` of the view, in view units, that a ``width`` x ``height`` image
+    of ``view`` (``kit.capture.studio_png``) shows: the middle of the graphics window at
+    the image's aspect. Studio draws only what the window frames; when it cannot crop
+    (``capture.cover_size`` None) the image is the whole window, letterboxed."""
+    with native(default="NX_ERROR"):
+        xmin, xmax, ymin, ymax = tx.uf.View.AskCurrentXyClip(view.Tag)
+    shown_w, shown_h = float(xmax) - float(xmin), float(ymax) - float(ymin)
+    if capture.cover_size(shown_w / shown_h, int(width), int(height)) is None:
+        return shown_w, shown_h
+    aspect = float(width) / float(height)
+    return min(shown_w, shown_h * aspect), min(shown_h, shown_w / aspect)
+
+
+IMAGE_MARGIN = 0.975  # the share of the image a fitted subject spans (NX's own fit: ~2.5%)
+
+
+def fit(tx, view, objects=None, size=None) -> dict:
     """Fit the model view to the shown bodies (or ``objects``: bodies, faces, edges),
     centred as the view shows them: ``{bodies, centre, offset}`` (``centre``: the world
     point at the middle of their extent on screen; ``offset``: the screen-plane distance
     left between the viewport centre and it, part units). Datums, sketches and the datum
     CSYS do not count; components a shown explosion moved count where it draws them. With
     no body shown NX's own fit frames whatever is shown (``{"bodies": 0}``).
+
+    ``size`` ``(width, height)``: frame them for an image of that size (:func:`image_frame`,
+    the middle of the window at the image's aspect) instead of the whole window, so they
+    fill it as NX's fit fills the window, neither cut off nor small.
 
     NX 2606 measured: NX's fit takes its scale from the bodies' boxes as projected on the
     screen, with about 2.5% to spare. The middle of the union box is not the middle of
@@ -454,13 +475,26 @@ def fit(tx, view, objects=None) -> dict:
         return {"bodies": 0}
     cam = camera(tx, view)
     rotation = cam["rotation"]
-    centre, extent = seen_centre(rotation, seen_points(tx, shown))
+    points = seen_points(tx, shown)
+    centre, extent = seen_centre(rotation, points)
     tol = FIT_TOL * max(extent, 1e-9)
     # The view origin goes on that centre: NX may frame more than the bodies, and its
     # FitToObjects leaves the origin anywhere on the line of sight through the centre.
     origin = origin_for(rotation, centre)
-    if max(abs(a - b) for a, b in zip(cam["origin"], origin, strict=True)) > tol:
-        cam = set_camera(tx, view, rotation, origin, cam["scale"])
+    scale = cam["scale"]
+    if size is not None:  # the image's frame, not the window's (image_frame)
+        axes = view_axes(rotation)
+        spans = [max(along) - min(along) for along in
+                 ([geom.dot(p, axes[k]) for p in points] for k in ("right", "up"))]  # fmt: skip
+        frame = image_frame(tx, view, *size)
+        ratios = [f / s for f, s in zip(frame, spans, strict=True) if s > 1e-9]
+        if ratios:
+            scale = scale * min(ratios) * IMAGE_MARGIN
+    if (
+        scale != cam["scale"]
+        or max(abs(a - b) for a, b in zip(cam["origin"], origin, strict=True)) > tol
+    ):
+        cam = set_camera(tx, view, rotation, origin, scale)
     offset = centre_offset(cam, centre)
     readback.expect(offset <= tol, "camera.fit_centre", offset=offset, centre=centre)
     return {"bodies": len(shown), "centre": centre, "offset": offset}

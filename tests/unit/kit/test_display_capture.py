@@ -84,6 +84,23 @@ def test_viewport_png_removes_a_partial_file_on_failure(tmp_path):
     assert nx.captures[0].destroyed
 
 
+def test_a_render_of_another_aspect_covers_it_and_keeps_the_middle(tmp_path):
+    """Studio draws only the window's frame, letterboxed (NX 2606): an image of another
+    aspect is rendered at the window's aspect, covering it, and cropped to its middle."""
+    window = 2213 / 1282
+    assert capture.cover_size(window, 1200, 300) == (1200, 696)  # wide: full width
+    assert capture.cover_size(window, 300, 900) == (1554, 900)  # tall: full height
+    assert capture.cover_size(window, 2213, 1282) is None  # same aspect: as rendered
+    assert capture.cover_size(None, 1200, 300) is None  # aspect unknown: NX's image
+    assert capture.cover_size(window, 300, 4000) is None  # over MAX_RENDER: letterboxed
+    rows = [b"".join(bytes([x, y, 0]) for x in range(8)) for y in range(6)]
+    capture.write_png(tmp_path / "r.png", 8, 6, 3, rows)
+    assert capture.crop_png(tmp_path / "r.png", 4, 2) == (4, 2)
+    w, h, channels, cropped = capture.read_png(tmp_path / "r.png")
+    assert (w, h, channels) == (4, 2, 3)
+    assert cropped[0] == b"".join(bytes([x, 2, 0]) for x in range(2, 6))  # the middle
+
+
 def test_studio_png_keeps_the_style_when_none_and_uses_lighting(tmp_path):
     nx = display_nx()
     show_sheet(nx)  # no model view: only style=None works on a sheet
