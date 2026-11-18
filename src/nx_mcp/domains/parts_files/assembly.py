@@ -262,7 +262,7 @@ def _clone(tx, part, sources, destination: Path, prefix: str, activate: bool) ->
                 fail("NX_STALE_SOURCE", f"{source.name} changed during the clone")
         with native(), parts.loading_as_saved(tx):  # reopened as nx_open_part opens it
             copy, status = tx.session.Parts.OpenBase(str(mapping[top]))
-        failed = parts.load_failures(status)
+        failed = parts.load_failures(status, tx)
         if status is not None and hasattr(status, "Dispose"):
             with contextlib.suppress(Exception):
                 status.Dispose()

@@ -651,19 +651,50 @@ def load_reason(code) -> str:
         return "NX could not load it"
 
 
-def load_failures(status) -> list[dict]:
+def load_failures(status, tx=None) -> list[dict]:
     """``[{file, nx_code, reason}]`` of the parts a ``PartLoadStatus`` names as not loaded
-    (``[]`` for None or a status without failures)."""
+    (``[]`` for None or a status without failures). With ``tx``, a part whose file name a
+    loaded part from another folder already has says so (:func:`name_clashes`)."""
     out: list[dict] = []
+    paths: list[str] = []
     for i in range(int(getattr(status, "NumberUnloadedParts", 0) or 0) if status else 0):
         with contextlib.suppress(Exception):
             code = status.GetStatus(i)
+            named = str(status.GetPartName(i))
             out.append({
-                "file": Path(str(status.GetPartName(i))).name,
+                "file": Path(named).name,
                 "nx_code": int(code),
                 "reason": load_reason(code),
             })  # fmt: skip
+            paths.append(named)
+    if tx is not None:
+        name_clashes(tx, out, paths)
     return out
+
+
+def name_clashes(tx, rows: list[dict], paths: list[str]) -> int:
+    """Mark the unloaded parts of ``rows`` whose file name a loaded part already has:
+    NX names parts by file name, so a copy of the same files loaded from another folder
+    keeps these from loading (e.g. a loaded copy of a project blocks the project's
+    own files). ``paths``: the files NX wanted, as its status names them; a bare
+    name cannot tell, and is left as it is. Adds ``loaded_from`` and says it in ``reason``;
+    returns how many."""
+    try:
+        loaded = {Path(file_of(p)).name.casefold(): file_of(p) for p in tx.session.Parts}
+    except Exception:  # noqa: BLE001 - a report only
+        return 0
+    count = 0
+    for row, named in zip(rows, paths, strict=False):
+        other = loaded.get(str(row.get("file", "")).casefold())
+        # NX names the file it wanted: only another folder's part of that name is a clash
+        if other and Path(named).parent != Path() and not same_file(other, named):
+            row["loaded_from"] = shown_path(tx, other)
+            row["reason"] = (
+                f"a part with this file name is already loaded from {row['loaded_from']} "
+                "(NX names parts by file name): close that one first"
+            )
+            count += 1
+    return count
 
 
 @contextlib.contextmanager

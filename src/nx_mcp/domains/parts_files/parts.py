@@ -459,7 +459,7 @@ def nx_open_part(
     if part is None:
         with native(), parts.loading_as_saved(tx):  # components: from their saved folders
             part, status = tx.session.Parts.OpenBase(str(source))
-        failed = parts.load_failures(status)
+        failed = parts.load_failures(status, tx)
         if status is not None and hasattr(status, "Dispose"):
             with contextlib.suppress(Exception):
                 status.Dispose()
@@ -488,11 +488,18 @@ def nx_open_part(
         out["components_loaded"] = loaded_count
     if failed:
         out["unloaded_components"] = failed[:50]  # type: ignore[typeddict-item]
+        clashes = sum(1 for row in failed if row.get("loaded_from"))
+        why = (
+            f"{clashes} of them have the file name of a part already loaded from another "
+            "folder (unloaded_components[].loaded_from): close those and open it again"
+            if clashes
+            else "NX looked in the folder each was saved in and under the assembly's "
+            "folder. Check the files with nx_list_files"
+        )
         tx.warn(
             "NX_UPDATE_WARNING",
             f"The part opened, but NX did not load {len(failed)} component part(s) (see "
-            "unloaded_components): NX looked in the folder each was saved in and under "
-            "the assembly's folder. Check the files with nx_list_files",
+            f"unloaded_components): {why}",
         )
     if not already and bool(getattr(part, "IsModified", False)):
         _note_modified_on_load(tx, part, out)

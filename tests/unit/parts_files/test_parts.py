@@ -918,3 +918,36 @@ def test_a_part_name_with_dots_is_found_without_its_extension(nx):
         part = nx.new_part("pl/B.V2.prt")
         closed = call(nx, tools.nx_close_part, part=name, save=False)
         assert closed.ok and part not in nx.session.Parts, closed
+
+
+def test_a_component_blocked_by_a_same_name_part_from_another_folder_says_where(nx, root):
+    """NX names parts by file name: a copy of the files loaded from another folder keeps
+    the project's own components from loading. The row and the warning name the loaded
+    part's folder instead of "NX looked in the saved folder"."""
+    from types import SimpleNamespace as NS
+
+    copy = nx.new_part("copy/blk.prt")
+    copy.Save()
+    blk = nx.new_part("p03/blk_src.prt")
+    blk.Save()
+    asm = nx.new_part("p03/asm.prt")
+    nx.attach(asm, blk)
+    asm.Save()
+    asm.Close()
+    opened = nx.session.Parts.OpenBase
+    wanted = str(root / "p03" / "blk.prt")
+
+    def open_base(path):
+        part, _status = opened(path)
+        return part, NS(NumberUnloadedParts=1, GetPartName=lambda i: wanted,
+                        GetStatus=lambda i: 641044, Dispose=lambda: None)  # fmt: skip
+
+    nx.session.Parts.OpenBase = open_base
+    ok = call(nx, tools.nx_open_part, path="p03/asm.prt")
+    assert ok.ok, ok
+    row = ok.data["unloaded_components"][0]
+    assert (
+        row["loaded_from"] == "copy/blk.prt" and "already loaded from copy/blk.prt" in row["reason"]
+    )
+    warning = next(w for w in ok.warnings if "unloaded_components" in w["message"])
+    assert "1 of them have the file name of a part already loaded" in warning["message"]
