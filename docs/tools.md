@@ -4199,7 +4199,7 @@ Show a loaded part in its own NX tab for the engineer. Not needed to work in it:
 
 **Close part** · effect `session` · NX 2406: tested; 58 checks in `acceptance/parts_files/part_ownership.json`
 
-Close one loaded part by ref, workspace path or file name (never implicitly the work part). With unsaved changes, save (true or false) is required. Never the engineer's part; refused while an assembly uses it or another agent may work in it (force). Unused parts only it brought in close too.
+Close one loaded part by ref, workspace path or file name (never implicitly the work part). With unsaved changes, save (true or false) is required. Never the engineer's part; refused while an assembly uses it or another agent may work in it (force). Unused parts only it brought in close too. A workspace file not loaded: nothing to do.
 
 | Argument | Type | Default | Notes |
 | --- | --- | --- | --- |

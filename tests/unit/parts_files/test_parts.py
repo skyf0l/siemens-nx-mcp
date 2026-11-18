@@ -755,6 +755,22 @@ def test_close_part_by_path_keeps_the_refusals(nx, root):
     assert granted.error["category"] == "blocked" and granted.mutation_outcome == "not_started"
 
 
+def test_close_part_of_a_file_not_loaded_is_already_done(nx, root):
+    """A "not found" for a file closed before would only invite the same close again."""
+    (root / "cl").mkdir(exist_ok=True)
+    (root / "cl" / "gone.prt").write_bytes(b"part")
+    kept = nx.new_part("cl/kept.prt")
+    (root / "top.prt").write_bytes(b"part")  # a bare name is a file at the workspace root
+    for name in ("cl/gone.prt", str(root / "cl" / "gone.prt"), "top"):
+        done = call(nx, tools.nx_close_part, part=name, save=False)
+        assert done.ok and done.data["closed_count"] == 0, done
+        assert [w["code"] for w in done.warnings] == ["NX_NO_EFFECT"]
+        assert done.mutation_outcome == "not_applicable"
+    assert kept in nx.session.Parts
+    missing = call(nx, tools.nx_close_part, part="cl/never.prt")  # no such file: a typo
+    assert missing.error["code"] == "NX_NOT_FOUND"
+
+
 def test_close_part_summary_names_the_file():
     from nx_mcp.core import summary
 

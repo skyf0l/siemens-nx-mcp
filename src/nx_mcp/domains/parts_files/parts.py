@@ -270,6 +270,27 @@ def loaded_part(tx, text: str, field: str = "/part"):
     return part
 
 
+def _closed_already(tx, text: str) -> bool:
+    """Whether ``text`` names a workspace part file that exists on disk and that no loaded
+    part has: closing it is already done ("not found" only invites the same close
+    again); a ref, a missing file or a path outside the workspace stays an error
+    (``loaded_part`` reports it)."""
+    if re.match(REF_PATTERN, text):
+        return False
+    name = text if Path(text).suffix.casefold() == ".prt" else text + ".prt"
+    try:
+        target = Path(tx.workspace.resolve(name))
+    except Exception:
+        return False
+    if not target.is_file() or parts.loaded(tx, target) is not None:
+        return False
+    if len(Path(name).parts) == 1:  # a bare file name also matches a loaded part elsewhere
+        key = name.casefold()
+        if any(Path(parts.file_of(p)).name.casefold() == key for p in tx.session.Parts):
+            return False
+    return True
+
+
 def _discard(tx, part) -> None:
     """Close a part this call created after a later step failed (cleanup)."""
     try:
@@ -877,8 +898,12 @@ def nx_close_part(
     """Close one loaded part by ref, workspace path or file name (never implicitly the work
     part). With unsaved changes, save (true or false) is required. Never the engineer's
     part; refused while an assembly uses it or another agent may work in it (force).
-    Unused parts only it brought in close too."""
+    Unused parts only it brought in close too. A workspace file not loaded: nothing to do."""
     with tx.checks():
+        if _closed_already(tx, part):
+            tx.warn("NX_NO_EFFECT", f"{part} is not loaded in NX: there is nothing to close")
+            return {"closed": [], "closed_count": 0, "saved": False,
+                    "remaining_count": len(list(tx.session.Parts))}  # fmt: skip
         target = loaded_part(tx, part)
         field = "/part"
         parts.in_workspace(tx, target, field=field)
