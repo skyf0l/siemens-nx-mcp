@@ -40,6 +40,7 @@ from __future__ import annotations
 
 import contextlib
 import copy
+import json
 import time
 from dataclasses import dataclass
 from pathlib import Path
@@ -1334,6 +1335,59 @@ def _scale_by_lists(tx, spec, args) -> None:
 
 
 def run(spec, args, ctx: Context) -> dict:
+    """One call through every gate (:func:`_run`); an unchanged retry of the call that just
+    failed is named in its error (:func:`_note_repeated`)."""
+    envelope = _run(spec, args, ctx)
+    _note_repeated(spec, args, ctx, envelope)
+    return envelope
+
+
+# A caller sending the very call that just failed again, unchanged and next (the same
+# tool, arguments and error, no other call between): an agent retrying blindly
+# (nx_close_part sent 8 times in a row, say). The error then says so, whatever the tool.
+# Waits (busy NX, an unknown outcome) are not counted; any other call of that caller
+# starts over.
+_REPEATS: dict[str, tuple[str, str, int, float]] = {}  # caller -> (call, code, count, time)
+REPEAT_WINDOW = 600.0
+_REPEATS_KEPT = 64
+_RETRY_LATER = frozenset({"after_wait", "after_status_check"})
+
+
+def _note_repeated(spec, args, ctx: Context, envelope: dict) -> None:
+    plain, keys = targets.split_call_keys(spec, args)
+    found = targets.check_caller(keys.get("caller", ctx.caller))
+    if found is None:  # an unidentified caller: calls of different agents cannot be told
+        return
+    who = found["id"]
+    try:
+        same_call = {k: v for k, v in plain.items() if k != "operation_id"}
+        same_call["part"] = keys.get("part", ctx.part)  # another part is another call
+        call = f"{spec.name}|{json.dumps(same_call, sort_keys=True, default=str)}"
+    except (AttributeError, TypeError, ValueError):
+        _REPEATS.pop(who, None)
+        return
+    last = _REPEATS.pop(who, None)
+    error = envelope.get("error")
+    if envelope.get("ok") or not isinstance(error, dict) or not error.get("code"):
+        return
+    code = str(error["code"])
+    if error.get("retry") in _RETRY_LATER:
+        return
+    now = time.monotonic()
+    same = last is not None and last[:2] == (call, code) and now - last[3] < REPEAT_WINDOW
+    count = last[2] + 1 if same and last is not None else 1
+    _REPEATS[who] = (call, code, count, now)
+    while len(_REPEATS) > _REPEATS_KEPT:
+        _REPEATS.pop(next(iter(_REPEATS)))
+    if count > 1:
+        error["details"] = {**(error.get("details") or {}), "repeated": count}
+        error["hint"] = (
+            f"This exact call failed {count} times in a row with {code}: it fails again "
+            "unless an argument or the model changes. " + str(error.get("hint") or "")
+        ).strip()
+
+
+def _run(spec, args, ctx: Context) -> dict:
     services = ctx.services
     operation_id = ctx.operation_id or new_operation_id()
     receipts = Receipts(services.store, services.session_id)
