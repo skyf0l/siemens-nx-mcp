@@ -262,7 +262,8 @@ def studio(tx, view):
 
 def _shown_for_read(services, part, args) -> bool:
     """Gate 4s asks only for a target that is not displayed: lights are read through the
-    displayed view, so that part is shown for the read and the engineer's tab comes back."""
+    displayed view, so that part is shown for the read (it stays shown unless display
+    restore is on: kit/switching.py)."""
     return True
 
 

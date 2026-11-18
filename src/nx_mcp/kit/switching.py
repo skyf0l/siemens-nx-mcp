@@ -1,4 +1,4 @@
-"""Make a call's target part current in NX, then put the engineer's state back.
+"""Make a call's target part current in NX, then put the engineer's work part back.
 
     sw = switching.Switch(tx, part, "work")       # or "display"
     sw.enter()                                    # NX_WRONG_PART_CONTEXT when NX refuses
@@ -20,13 +20,23 @@ NX 2406 findings encoded here (probe_display, judge S1/S2):
   the UI (about 0 ms; graphics and navigator keep the display part): ``quiet``. It must
   be undone before control goes back to the engineer, so ``restore`` always runs.
 - ``kit.parts.activate`` is the display switch (``display`` mode: the target's own NX
-  window tab, keeps NX's undo marks, no Sheet Metal dialog); ``restore`` re-activates
-  the tab that was active (63-92 ms once the tab exists). The engineer's part is never
-  replaced in its tab; camera, current sheet and undo marks survive the round trip.
+  window tab, keeps NX's undo marks, no Sheet Metal dialog); with display restore on
+  (below), ``restore`` re-activates the tab that was active (63-92 ms once it exists).
+  The engineer's part is never replaced in its tab; camera, current sheet and undo marks
+  survive the round trip.
 - The NX application is one per session and sticky across display switches: a call
   that needs Sheet Metal enters it on the target (``application``), and ``restore``
   puts the previous application back unless that would show NX's blocking Sheet Metal
   warning (a part with sheet-metal features entering Modeling): then it stays and says so.
+- A display switch stays by default (``NX_MCP_RESTORE_DISPLAY`` unset or 0): the target
+  remains the display and work part, as if the engineer had activated it. Re-showing a
+  large assembly after every display-bound call cost seconds to a minute per call (NX
+  2606: captures 21 s, activations 30-40 s with a 500-component assembly displayed), and
+  the next call on the same part then switches nothing. ``NX_MCP_RESTORE_DISPLAY=1``
+  (or the file ``<workspace>/.nx-mcp/restore-display``, read at every switch) restores as
+  before, for an engineer who works in NX while agents run. So does a batch or preview
+  step that switched away from its parent's part (``Switch.put_back``): the parent's own
+  steps and checks need that part current again. Work-part switches (``SetWork``, ``quiet``) are always restored: a quiet work part must be undone.
 - Restore failure: the home state (the previous display part, then its work part) is
   forced with ``SetWorkPartQuietly(display)`` + ``SetWork(display)``; ``restore``
   returns the text of a warning instead of raising (the call may have committed).
@@ -35,7 +45,9 @@ NX 2406 findings encoded here (probe_display, judge S1/S2):
 from __future__ import annotations
 
 import contextlib
+import os
 import time
+from pathlib import Path
 from typing import Any
 
 from nx_mcp.core.errors import NXError
@@ -43,6 +55,25 @@ from nx_mcp.kit import parts as kparts
 
 APPLICATIONS = {"sheet_metal": kparts.SHEET_METAL_APP, "modeling": "UG_APP_MODELING"}
 MODELING_APP = "UG_APP_MODELING"
+RESTORE_ENV = "NX_MCP_RESTORE_DISPLAY"  # 1: a display switch is put back after the call
+# The same setting at run time (no NX restart): this file in <workspace>/.nx-mcp. The
+# acceptance runner writes it for scenarios that pin the switch-back contract.
+RESTORE_FILE = "restore-display"
+
+
+def restores_display(tx=None) -> bool:
+    """Whether a display switch is put back after the call: ``NX_MCP_RESTORE_DISPLAY``
+    when set (1/0), else whether ``<workspace>/.nx-mcp/restore-display`` exists."""
+    value = os.environ.get(RESTORE_ENV, "").strip().lower()
+    if value:
+        return value in ("1", "true", "yes", "on")
+    root = getattr(getattr(tx, "workspace", None), "root", None)
+    if root is None:
+        return False
+    try:
+        return (Path(str(root)) / ".nx-mcp" / RESTORE_FILE).exists()
+    except OSError:
+        return False
 
 
 def transient(error) -> bool:
@@ -113,6 +144,8 @@ class Switch:
         self.entered = False  # NX state changed: restore must run
         self.restored = False
         self.retried = False  # a transient failure was retried once (:meth:`enter`)
+        self.put_back = False  # restore even a display switch (core/switching.enter)
+        self.kept = False  # a display switch left in place (:func:`restores_display`)
 
     # -- enter ---------------------------------------------------------------------------
     def enter(self) -> Switch:
@@ -190,6 +223,9 @@ class Switch:
         if not self.entered or self.restored:
             return None
         self.restored = True
+        if self.primitive == "display" and not self.put_back and not restores_display(self.tx):
+            self.kept = True  # the target stays shown and the work part
+            return None
         started = time.perf_counter()
         problems: list[str] = []
         try:
@@ -205,8 +241,9 @@ class Switch:
 
     @property
     def clean(self) -> bool:
-        """Whether NX shows the display and work parts ``enter`` found."""
-        if not self.entered or self.display is None:
+        """Whether NX shows the display and work parts ``enter`` found (or the call kept its
+        display switch on purpose)."""
+        if not self.entered or self.display is None or self.kept:
             return True
         parts = self.tx.session.Parts
         return same(parts.Display, self.display) and same(parts.Work, self.work or self.display)

@@ -90,7 +90,9 @@ environment variable (milliseconds, e.g. `300000`) for Claude Code.
   changes or saves one only after you tick **Allow agent to change <part>** on the
   panel.
 - It does not take over the part you are looking at: while your part is on screen,
-  its parts open in the background or in a tab behind yours.
+  its parts open in the background or in a tab behind yours. Capture, camera, drawing
+  and sheet-metal steps show the agent's part and leave it shown, unless NX runs with
+  `NX_MCP_RESTORE_DISPLAY=1`, which gives your tab back after each such step.
 - The **NX MCP** panel shows what the agent is doing and lists its parts
   (**Show part** brings one up).
   - **Auto** (default): the agent's steps run while you work. A step that changes

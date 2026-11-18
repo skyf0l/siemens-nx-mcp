@@ -91,7 +91,8 @@ class CameraData(TypedDict, total=False):
 
 def _hidden(services, part, args) -> bool:
     """Gate 4s asks only for a target that is not displayed: the camera is that part's
-    displayed view, so it is shown for the read and the engineer's tab comes back."""
+    displayed view, so it is shown for the read (and stays shown unless display restore is
+    on: kit/switching.py)."""
     return True
 
 
@@ -115,8 +116,8 @@ def _hidden(services, part, args) -> bool:
 )
 def nx_get_camera(tx: Tx) -> CameraData:
     """Read a part's view: camera rotation, origin, scale and rendering style, or the shown
-    drawing sheet. Without part, the displayed part's; part X shows X for the read, then
-    the display comes back. origin (view coordinates) is what nx_set_camera takes back;
+    drawing sheet. Without part, the displayed part's; part X shows X, which stays
+    shown. origin (view coordinates) is what nx_set_camera takes back;
     absolute_origin is the model point at the view centre. view is a named view or custom,
     view_angle the degrees off the nearest."""
     return _camera(tx)
@@ -193,10 +194,10 @@ def nx_set_camera(
     span: Annotated[Length, Doc("Model width across the window or image_size")] | None = None,
     image_size: Annotated[list[int], Items(2, 2), Doc("[width, height] span is for")] | None = None,
 ) -> CameraData:
-    """Orient, pan, zoom or fit a part's model view (part X: shown, then the display comes
-    back); returns restore_id. Direction: orientation, view_from (+up) or rotation, about
-    the view centre. scale absolute, zoom a factor; fit frames shown bodies (fit_to:
-    these), centred. [-1,-1,1] shows a min-X front."""
+    """Orient, pan, zoom or fit a part's model view (part X: shown, and stays shown);
+    returns restore_id. Direction: orientation, view_from (+up) or rotation, about the
+    view centre. scale absolute, zoom a factor; fit frames shown bodies (fit_to: these),
+    centred. [-1,-1,1] shows a min-X front."""
     given = [n for n, v in (("orientation", orientation), ("view_from", view_from),
                             ("rotation", rotation)) if v is not None]  # fmt: skip
     framing = fit or fit_to is not None

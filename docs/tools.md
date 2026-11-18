@@ -713,7 +713,7 @@ Read blank state, colour and transparency of objects, one row per object. A body
 
 **Get camera** · effect `read` · NX 2406: tested; 54 checks in `acceptance/display/view_directions.json`
 
-Read a part's view: camera rotation, origin, scale and rendering style, or the shown drawing sheet. Without part, the displayed part's; part X shows X for the read, then the display comes back. origin (view coordinates) is what nx_set_camera takes back; absolute_origin is the model point at the view centre. view is a named view or custom, view_angle the degrees off the nearest.
+Read a part's view: camera rotation, origin, scale and rendering style, or the shown drawing sheet. Without part, the displayed part's; part X shows X, which stays shown. origin (view coordinates) is what nx_set_camera takes back; absolute_origin is the model point at the view centre. view is a named view or custom, view_angle the degrees off the nearest.
 
 No arguments.
 
@@ -814,7 +814,7 @@ Set the colour and/or transparency (0 opaque, 100 clear; bodies and faces only) 
 
 **Set camera: orient, zoom, fit view** · effect `view` · NX 2406: tested; 54 checks in `acceptance/display/view_directions.json`
 
-Orient, pan, zoom or fit a part's model view (part X: shown, then the display comes back); returns restore_id. Direction: orientation, view_from (+up) or rotation, about the view centre. scale absolute, zoom a factor; fit frames shown bodies (fit_to: these), centred. [-1,-1,1] shows a min-X front.
+Orient, pan, zoom or fit a part's model view (part X: shown, and stays shown); returns restore_id. Direction: orientation, view_from (+up) or rotation, about the view centre. scale absolute, zoom a factor; fit frames shown bodies (fit_to: these), centred. [-1,-1,1] shows a min-X front.
 
 | Argument | Type | Default | Notes |
 | --- | --- | --- | --- |

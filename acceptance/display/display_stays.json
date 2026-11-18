@@ -1,0 +1,23 @@
+{
+ "covers": {"nx_capture_view": [], "nx_set_camera": []},
+ "fixture": null,
+ "part": "new",
+ "restore_display": false,
+ "steps": [
+  {"call": "nx_create_part", "setup": true, "save": "front", "args": {"path": "$run/ds_front.prt", "units": "mm", "display": true}},
+  {"call": "nx_create_primitive", "setup": true, "args": {"part": "ds_front", "shape": "block", "length": 10, "width": 10, "height": 10}},
+  {"call": "nx_create_part", "setup": true, "save": "back", "args": {"path": "$run/ds_back.prt", "units": "mm"}},
+  {"call": "nx_create_primitive", "setup": true, "args": {"part": "ds_back", "shape": "cylinder", "diameter": 10, "height": 20}},
+  {"call": "nx_list_parts", "args": {"path_prefix": "$run"},
+   "intent": "Acceptance: front is loaded (displayed when alone; beside an engineer's displayed assembly it gets a tab behind it)",
+   "expect": {"data.items": {"contains": {"part": {"id": "$front.data.part.id"}}}}},
+  {"call": "nx_set_camera", "args": {"part": "ds_back", "orientation": "isometric", "fit": true},
+   "expect": {"mutation_outcome": {"matches": "committed|not_applicable"}}},
+  {"call": "nx_list_parts", "args": {"path_prefix": "$run"},
+   "expect": {"data.items": {"contains": {"part": {"id": "$back.data.part.id"}, "display": true, "work": true}}}},
+  {"call": "nx_capture_view", "args": {"part": "ds_back", "path": "$run/ds_back.png", "width": 320, "height": 240},
+   "expect": {"data.resolution": {"close": [320, 240], "tol": 0}}},
+  {"call": "nx_list_parts", "args": {"path_prefix": "$run"},
+   "expect": {"data.items": {"contains": {"part": {"id": "$back.data.part.id"}, "display": true}}}}
+ ]
+}

@@ -744,13 +744,19 @@ target current itself, by `spec.switch_for(args, kinds)`:
 - **A display-bound call that names a work part NX does not display** (`switching.named`:
   its `part`, refs or its own object; a quiet work part beside the engineer's displayed
   part, a work component's prototype) still shows it: the work-part shortcut above
-  would let it act on the engineer's displayed part (drawing, capture, camera). It shows the part's tab for the call and gives the engineer's back (tabs
-  below). An unnamed call acts on the work part as NX has it.
+  would let it act on the engineer's displayed part (drawing, capture, camera). It shows
+  the part's tab (tabs below). An unnamed call acts on the work part as NX has it.
 - A switch NX refuses is `NX_WRONG_PART_CONTEXT`, not started. After the handler the
   work part must still be the target (`Bound.check`), else `NX_WRONG_PART_CONTEXT` and
   rollback before commit (unless the call unloaded its part, an undo across its load).
-- **Restore** runs at the end of the call, committed or not (after a rollback): the
-  display part, the work part (through the previous work component when there was one)
+- **A display switch stays** at the end of the call: the target remains the display and
+  work part, in the application the call entered, as if it had been activated (showing a
+  large assembly again costs seconds to a minute per call). `NX_MCP_RESTORE_DISPLAY=1` in
+  NX's environment, or the file `<workspace>/.nx-mcp/restore-display`, turns on the restore
+  below for display switches too. A batch or preview step that switched away from its
+  parent's part is always restored.
+- **Restore** (work switches; display switches as above) runs at the end of the call,
+  committed or not (after a rollback): the display part, the work part (through the previous work component when there was one)
   and the application. The application is carried: Sheet Metal is entered on the
   target, and the previous application comes back unless that would show NX's blocking
   Sheet Metal warning (a shown part with sheet-metal features entering Modeling); then
@@ -902,9 +908,10 @@ another tab, so the engineer's model is never swapped out of its window.
 | close | `CloseRetainUndoMarks` closes the part's tab, marks kept, also for the active or only tab; closing the active tab leaves NX with no display part until a tab is activated |
 | dialogs | none |
 
-- **Display-bound calls** (gate 4s `display` mode) activate the target's tab, run, and
-  re-activate the tab that was active (`Switch.restore`), so the engineer's tab comes back
-  and the target keeps its tab (and its open sheet) for the next drawing call.
+- **Display-bound calls** (gate 4s `display` mode) activate the target's tab and leave it
+  active; with `NX_MCP_RESTORE_DISPLAY=1` they re-activate the tab that was active
+  (`Switch.restore`), so the engineer's tab comes back. Either way the target keeps its tab
+  (and its open sheet) for the next drawing call.
 - **Sketch activation is display-bound** (NX 2406 crash): `Sketch.Activate` of an existing
   sketch with a dimension or an offset annotation in a part that is not displayed (quiet
   work part, or its own background tab) raised a General Fault Exception, then NX died.
@@ -1302,8 +1309,8 @@ caps in the test, never the table:
 |---|---|---|
 | `agent` profile listing (4 gateways + 14 core tools; paid every turn) | 15,880 + 15 per domain = 16,060 (12 domains) | 16,035 (about 4.2K tokens) |
 | `agent` server instructions (once per session) | 1,600 | 1,485 |
-| Full listing (name + description + input schema, call keys included) | mean 1,265 per listed tool | mean 1,252.2 over 373 tools (467,088, about 122.9K tokens) |
-| Tool definition (name + description + input schema, no call keys) | each 1,875; 3,000 for unions | max 1,835 (235 plain tools), 2,999 (134 unions) |
+| Full listing (name + description + input schema, call keys included) | mean 1,265 per listed tool | mean 1,252.2 over 373 tools (467,053, about 122.9K tokens) |
+| Tool definition (name + description + input schema, no call keys) | each 1,875; 3,000 for unions | max 1,823 (235 plain tools), 2,999 (134 unions) |
 | Tool definition drift (75th percentile per kind) | plain 1,075, union 1,860 | plain 1,069.5, union 1,823.2 |
 | `nx_find_tools` page (26 realistic queries) | row 170; rest of the page 400; 90th percentile page 1,640 | row max 163, rest max 361, 90th percentile 1,452 (max 1,815) |
 | `nx_find_tools` domain overview (empty query, one row per domain) | row 140; rest 375; no total | row max 125, rest 308 (1,535 in all) |

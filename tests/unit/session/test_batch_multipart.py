@@ -276,3 +276,20 @@ def test_a_display_bound_child_of_a_quiet_batch_is_displayed_then_put_back(monke
     assert SEEN == [("b", "b")]  # the note's part was displayed for it
     assert [f.Name for f in b.Features] == ["EDITED", "DATUM(2)", "DATUM(3)"]
     assert shown(nx) == ("work", "work")
+
+
+def test_a_displayed_step_in_another_part_gives_the_batch_part_back_by_default(monkeypatch):
+    """A display switch stays by default, but not one of a step in another part: the batch
+    would end with that part as the work part and be undone."""
+    from tests.kit.parts import with_parts
+
+    monkeypatch.delenv("NX_MCP_RESTORE_DISPLAY")
+    monkeypatch.setitem(catalogue._REGISTRY, NOTE.name, NOTE)
+    SEEN.clear()
+    nx, a, b, c = three()
+    with_parts(nx, services(nx).root)
+    note = {"tool": "nx_create_test_note", "arguments": {"part": "c"}}
+    ok = run(nx, "nx_run_batch", part="b", operations=[datum(), note, datum()])
+    assert ok.ok, ok
+    assert SEEN == [("c", "c")] and (len(b.Features), len(c.Features)) == (2, 1)
+    assert shown(nx) == ("work", "work")

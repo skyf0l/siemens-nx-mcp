@@ -1,7 +1,8 @@
 """Gate 4s: make the call's target part current in NX (architecture.md 3.1).
 
 Gate 3t (``core/target.py``) names the part a call acts on; this gate makes NX act there
-and puts the engineer's state back when the call ends (:func:`enter`, :meth:`Bound.leave`):
+and puts NX's state back when the call ends, except a display switch, which stays by
+default (:func:`enter`, :meth:`Bound.leave`):
 
 - ``none`` (``spec.switch_for``: reads): no NX change. A target that is not the work
   part is *bound* (``Services.bound``): ``tx.part``, ``Services.work_part``, units,
@@ -12,8 +13,9 @@ and puts the engineer's state back when the call ends (:func:`enter`, :meth:`Bou
   ``uf.Assem.SetWorkPartQuietly``); the display does not move.
 - ``display`` (drawings, captures, cameras, the Sheet Metal application, variants that
   need the displayed assembly): the target is displayed (undo marks kept) and the
-  application the tool needs is entered; the previous display, work part and
-  application come back.
+  application the tool needs is entered; the target then stays the display and
+  work part, unless display restore is on or a batch step left its parent's part
+  (``kit/switching.py``): then the previous display, work part and application come back.
 
 No switch, no binding and no NX call when the target *is* the work part (one part
 loaded, or the call targets the work part), or when it is the display part and the call
@@ -249,6 +251,8 @@ def enter(spec, args, target, services, *, explicit: bool, nested: bool = False)
         if explicit:
             targets.refuse_other_part(spec, target, services, explicit=True)
         return bound
+    if nested and not same(services, target.part, work):
+        switch.put_back = True  # the parent goes on in its own part, whatever it displays
     bound.switch = switch
     return bound
 

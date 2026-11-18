@@ -366,6 +366,33 @@ async def test_cleanup_keep_leaves_parts_loaded(tmp_path, scenario_dir):
     assert len(nx.parts) == 2
 
 
+@pytest.mark.parametrize("restore", [True, False])
+async def test_a_scenario_pins_display_restore_for_its_run_only(
+    tmp_path, scenario_dir, monkeypatch, restore
+):
+    """Scenarios run with display switches put back (the restore-display file) unless they
+    say "restore_display": false; the file is gone after the run either way."""
+    scenario_dir.write_text(json.dumps({**SCENARIO, "restore_display": restore}), "utf-8")
+    marker = runner.restore_marker(tmp_path)
+    seen = []
+    real = runner.run_steps
+
+    async def watched(*args, **kwargs):
+        seen.append(marker.exists())
+        return await real(*args, **kwargs)
+
+    monkeypatch.setattr(runner, "run_steps", watched)
+    server = create_server(FakeNX(), Workspace(tmp_path), surface="agent")
+    async with create_connected_server_and_client_session(server) as session:
+        await runner.run_scenario(
+            session, scenario_dir, workspace=tmp_path, run_id="r9", build=("v2406", "")
+        )
+    assert seen == [restore] and not marker.exists()
+    scenario_dir.write_text(json.dumps({**SCENARIO, "restore_display": "yes"}), "utf-8")
+    with pytest.raises(runner.ScenarioError):
+        runner.load_scenario(scenario_dir)
+
+
 async def test_a_second_identical_run_leaves_the_evidence_file_byte_identical(
     tmp_path, scenario_dir, monkeypatch
 ):

@@ -41,6 +41,7 @@ from nx_mcp.domains.display.common import (
     targets,
 )
 from nx_mcp.kit import bodies, display, parts, readback
+from nx_mcp.kit import switching as kswitching
 from nx_mcp.kit.result import Row
 
 ColorName = Literal[
@@ -504,7 +505,13 @@ def _highlight_notes(tx, part, values) -> bool:
         tx.warn("NX_NOTE", f"{', '.join(hidden[:10])} are hidden (or lie on a hidden body): "
                 "their highlight does not show")  # fmt: skip
     bound = getattr(tx, "bound", None)
-    if getattr(bound, "mode", None) == "display" and getattr(bound, "switched", False):
+    # A display switch stays by default (kit.switching): the part remains shown and its
+    # highlights with it; only NX_MCP_RESTORE_DISPLAY puts the engineer's display back.
+    if (
+        getattr(bound, "mode", None) == "display"
+        and getattr(bound, "switched", False)
+        and kswitching.restores_display(tx)
+    ):
         tx.warn("NX_NOTE", "The part was shown for this call only: its highlights show when "
                 "it is displayed again (nx_activate_part)")  # fmt: skip
         return True
