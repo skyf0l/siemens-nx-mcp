@@ -44,7 +44,8 @@ opened for the capture only and the part's previous sheet or model view comes ba
 (``kit.drawing.on_sheet``), so no ``nx_activate_drawing_sheet`` is needed first. Without
 ``sheet`` the capture shows what the part displays; when that is the model view of a part
 with drawing sheets, an ``NX_NOTE`` names them, so a capture of the model view is not
-taken for the sheet.
+taken for the sheet. A section view left on cuts the capture: an ``NX_NOTE`` names it and
+how to switch it off (``kit.display.section_note``); it is never switched off here.
 
 Natural forms: ``background`` defaults to ``color`` when ``color`` is given (else white)
 and takes ``black``; ``color`` takes 0..1 or 0..255 components (any above 1: 0..255).
@@ -317,6 +318,7 @@ def nx_capture_view(
     if not on_sheet:
         _sheets_note(tx, part)
         _contour_note(tx, part)
+        display.section_note(tx, part.ModelingViews.WorkView)
     if tx.display.kept:
         tx.display.restore()  # the fitted camera goes back: the engineer's view is unchanged
     if exact and list(size) != [width, height]:

@@ -36,6 +36,8 @@ NX 2406 findings encoded here:
   (``component_kinds``, ``in_assembly``). A sketch blanked blanks its curves too.
 - ``DeleteSections`` leaves ``DisplaySectioningToggle`` on with no section left (the
   model looks cut by nothing): sectioning is switched off when no active section remains.
+  A section stays on until switched off or deleted and cuts every later picture of the
+  view: ``section_note`` says so in captures.
 - Opening a ``DynamicSectionBuilder`` on an existing section to read it changes nothing.
 - Display snapshots are restored newest first per part (a show restored before the
   hide it followed would hide the object again).
@@ -835,6 +837,35 @@ def set_sectioning(view, section, enabled: bool) -> None:
         view.DisplaySectioningToggle = True
     elif same(view.ActiveDynamicSection, section):
         view.DisplaySectioningToggle = False
+
+
+def cutting_section(view):
+    """The section that cuts ``view`` now (its active one with sectioning on), else None.
+    NX 2406 can leave sectioning on with no active section: nothing cuts then."""
+    section = getattr(view, "ActiveDynamicSection", None)
+    if section is None or not bool(getattr(view, "DisplaySectioningToggle", False)):
+        return None
+    return section
+
+
+def section_note(tx, view) -> None:
+    """An ``NX_NOTE`` when a section cuts the model ``view`` a picture is rendered from.
+
+    A section stays in the part and keeps cutting the view until it is switched off or
+    deleted (a script that failed half-way leaves it on), so captures say
+    so instead of silently showing the model cut. It is never switched off here: the cut
+    may be wanted. A note only: never fails the call."""
+    with contextlib.suppress(Exception):
+        section = cutting_section(view)
+        if section is None:
+            return
+        ref = tx.ref(section, "section_view")
+        name = f"{ref['name']} ({ref['id']})" if ref.get("name") else ref["id"]
+        tx.warn(
+            "NX_NOTE",
+            f"Section view {name} is on and cuts the model in the image: switch it off with "
+            f"nx_edit_section_view(section={ref['id']}, enabled=false) unless the cut is wanted",
+        )
 
 
 def delete_sections(tx, part, view, targets) -> None:

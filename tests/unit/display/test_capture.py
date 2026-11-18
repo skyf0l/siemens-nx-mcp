@@ -548,3 +548,21 @@ def test_a_studio_image_of_another_aspect_than_the_window_is_its_middle_and_fitt
     square = 100  # the middle of the 200 x 100 window at the image's 1:1 aspect
     expected = 2.5 * min(square / s for s in spans) * display.IMAGE_MARGIN
     assert camera["scale"] == pytest.approx(expected, rel=1e-6)
+
+
+def test_a_section_left_on_is_named_and_not_switched_off():
+    """A section stays in the part and cuts every later capture; the capture names it and
+    how to switch it off, and leaves it on (the cut may be wanted)."""
+    nx = display_nx()
+    made = run(nx, "nx_create_section_view", plane={"origin": [0, 0, 0], "normal": [1, 0, 0]},
+               name="LEFT_ON")  # fmt: skip
+    ref = made.data["section"]["id"]
+    ok = run(nx, "nx_capture_view")
+    assert ok.ok
+    notes = [w["message"] for w in ok.warnings if w["code"] == "NX_NOTE"]
+    assert len(notes) == 1 and f"LEFT_ON ({ref})" in notes[0]
+    assert f"nx_edit_section_view(section={ref}, enabled=false)" in notes[0]
+    assert nx.work_view.DisplaySectioningToggle  # still on
+    run(nx, "nx_edit_section_view", section=ref, enabled=False)
+    off = run(nx, "nx_capture_view")
+    assert off.ok and not off.warnings
