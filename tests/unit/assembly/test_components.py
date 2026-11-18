@@ -365,3 +365,13 @@ def test_reference_set_names_get_a_suggestion(nx):
     bad = run(nx, "nx_create_reference_set", name="Light Set", objects=[a.ref])
     assert bad.error["code"] == "NX_INVALID_ARGUMENT" and bad.error["field"] == "/name"
     assert "'Light_Set'" in bad.error["message"] and bad.mutation_outcome == "not_started"
+
+
+def test_a_new_in_context_component_displays_its_assembly():
+    """CreateNewComponentBuilder marks the displayed part modified whatever the work part
+    (NX 2606): new_in_context shows its target assembly; from_file stays a work switch."""
+    from nx_mcp.core import catalogue
+
+    spec = catalogue.load()["nx_create_component"]
+    assert spec.switch_for({"mode": "new_in_context", "new_path": "parts/n.prt"}) == "display"
+    assert spec.switch_for({"mode": "from_file", "path": "parts/pin.prt"}) != "display"

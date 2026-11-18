@@ -264,6 +264,10 @@ def _create_summary(a, say):
     requires=("work_part", "no_active_sketch"),
     variants="mode",
     required_by={"from_file": ("path",), "new_in_context": ("new_path",)},
+    # NX 2606: CreateNewComponentBuilder marks the displayed part modified whatever the
+    # work part (background run: the engineer's displayed assembly, refused as
+    # NX_PART_NOT_GRANTED); the target assembly is displayed for it.
+    display_bound=("new_in_context",),
     cost="light",
     batchable=True,
     previewable=True,

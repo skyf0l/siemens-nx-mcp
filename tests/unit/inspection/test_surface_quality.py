@@ -385,3 +385,26 @@ def test_compensation_is_refused_once_the_analysis_is_gone():
 def nx_tx(nx):
     """The ``tx`` view kit.analysis_objects reads (session, part, uf)."""
     return NS(session=nx.session, part=nx.part, uf=nx.uf, nx=nx.nx)
+
+
+def test_deleting_analyses_displays_their_part_as_creating_does():
+    """Analysis objects belong to the displayed part: a delete in a part not displayed
+    updated the displayed one (live 2606: the engineer's assembly, rolled back)."""
+    from nx_mcp.core import catalogue
+
+    spec = catalogue.load()["nx_delete_surface_analysis"]
+    assert spec.switch_for({}, set()) == "display"
+    assert spec.switch_for({"names": ["NX_MCP_RADIUS_1"]}, set()) == "display"
+
+
+def test_creating_an_analysis_displays_its_part_unless_values_only():
+    """Analysis display objects are made in the displayed part only: a background target
+    is shown for them; display=false (values only) works in any loaded part."""
+    from nx_mcp.core import catalogue
+
+    spec = catalogue.load()["nx_create_surface_analysis"]
+    assert spec.switch_for({}, set()) != "display"  # no services: predicates are not asked
+    shown = spec.switch_for({"type": "slope"}, set(), services=object(), part=None)
+    assert shown == "display"
+    values = spec.switch_for({"type": "slope", "display": False}, set(), services=object())
+    assert values != "display"

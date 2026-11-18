@@ -414,6 +414,9 @@ def _edit_summary(a, say):
     summary=_edit_summary,
     keywords=("change array count", "pattern spacing", "pattern pitch", "edit array"),
     requires=("work_part", "no_active_sketch", "assembly"),
+    # NX 2606: the pattern builder's commit marks the displayed part modified whatever the
+    # work part (background run: the engineer's displayed assembly); shown for it.
+    display_bound=True,
     cost="heavy",
     invalidates="deleted",
     example={"pattern": "cp:9", "count": 5},
