@@ -1,0 +1,42 @@
+{
+ "covers": {
+  "nx_check_interference_path": []
+ },
+ "part": "new",
+ "steps": [
+  {"call": "nx_create_part", "args": {"path": "$run/path/pin.prt", "units": "mm"}, "setup": true},
+  {"call": "nx_create_primitive", "args": {"shape": "block", "length": 10, "width": 10, "height": 10, "part": "pin"}, "setup": true},
+  {"call": "nx_save_part", "args": {"part": "pin"}, "setup": true},
+  {"call": "nx_create_part", "args": {"path": "$run/path/wall.prt", "units": "mm"}, "setup": true},
+  {"call": "nx_create_primitive", "args": {"shape": "block", "length": 8, "width": 10, "height": 60, "part": "wall"}, "setup": true},
+  {"call": "nx_save_part", "args": {"part": "wall"}, "setup": true},
+  {"call": "nx_create_part", "args": {"path": "$run/path/plate.prt", "units": "mm"}, "setup": true},
+  {"call": "nx_create_primitive", "args": {"shape": "block", "length": 10, "width": 10, "height": 5, "part": "plate"}, "setup": true},
+  {"call": "nx_save_part", "args": {"part": "plate"}, "setup": true},
+  {"call": "nx_create_part", "args": {"path": "$part", "units": "mm"}, "setup": true},
+  {"call": "nx_create_component", "args": {"path": "$run/path/pin.prt", "name": "PIN", "part": "$part", "pose": {"translation": [0, 0, 0]}}, "save": "P", "setup": true},
+  {"call": "nx_create_component", "args": {"path": "$run/path/wall.prt", "name": "WALL", "part": "$part", "pose": {"translation": [12, 0, 0]}}, "save": "W", "setup": true},
+  {"call": "nx_create_component", "args": {"path": "$run/path/plate.prt", "name": "LID", "part": "$part", "pose": {"translation": [0, 0, 40]}}, "save": "L", "setup": true},
+  {"call": "nx_create_component", "args": {"path": "$run/path/plate.prt", "name": "BASE", "part": "$part", "pose": {"translation": [0, 0, -5]}}, "save": "B", "setup": true},
+
+  {"call": "nx_check_interference_path", "args": {"objects": ["$P.data.component.id"], "path": [{"offset": [0, 0, 80]}], "fractions": [0, 0.5, 0.9], "part": "$part"},
+   "expect": {"mutation_outcome": "not_applicable", "data.positions": {"count": 3}, "data.positions.*.fraction": [0.0, 0.5, 0.9],
+              "data.positions.0.counts.penetration": 0, "data.positions.1.counts.penetration": 1, "data.positions.2.counts.penetration": 0,
+              "data.positions.1.pairs.0.overlap_volume": {"close": 500, "tol": 0.01},
+              "data.blocked": true, "data.first_blocked": 0.5, "data.moving_bodies": 1, "data.other_bodies": 3}},
+  {"call": "nx_check_interference_path", "args": {"objects": ["$P.data.component.id"], "path": [{"offset": [0, 0, 80]}], "ignore": ["$L.data.component.id"],
+     "clearance": 3, "part": "$part"},
+   "expect": {"data.positions.*.fraction": [0.0, 0.25, 0.5, 0.75, 0.9], "data.blocked": false, "data.first_blocked": null, "data.other_bodies": 2,
+              "data.positions.*.counts.below_clearance": [0, 1, 1, 1, 1]}},
+  {"call": "nx_check_interference_path", "args": {"objects": ["$P.data.component.id"], "axis": {"point": [5, 5, 0], "direction": [0, 0, 1]},
+     "path": [{"offset": [0, 0, 47], "angle": 45}, {"offset": [0, 0, 20]}], "fractions": [0, 0.5], "part": "$part"},
+   "expect": {"data.positions.0.counts.penetration": 1, "data.positions.1.counts.penetration": 0, "data.first_blocked": 0.0}},
+  {"call": "nx_list_components", "args": {"name_contains": "PIN", "include_poses": true, "part": "$part"},
+   "expect": {"data.items.0.translation": {"close": [0, 0, 0], "tol": 1e-9}, "data.items.0.rotation": {"close": [[1, 0, 0], [0, 1, 0], [0, 0, 1]], "tol": 1e-9}}},
+  {"call": "nx_check_interference_path", "args": {"objects": ["$P.data.component.id"], "path": [{"angle": 30}], "part": "$part"},
+   "expect": {"error.code": "NX_INVALID_ARGUMENT", "error.field": "/path/0/angle"}},
+  {"call": "nx_check_interference_path", "args": {"objects": ["$P.data.component.id"], "path": [{"offset": [0, 0, 5]}], "part": "$part",
+     "ignore": ["$W.data.component.id", "$L.data.component.id", "$B.data.component.id"]},
+   "expect": {"error.code": "NX_INVALID_ARGUMENT", "error.field": "/ignore"}}
+ ]
+}
