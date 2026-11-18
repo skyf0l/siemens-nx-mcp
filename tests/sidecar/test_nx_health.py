@@ -89,6 +89,21 @@ def test_a_long_step_is_busy_with_tool_part_and_time(tmp_path, nx):
     assert "Do not resend nx_check_model" in health["hint"]
 
 
+def test_a_long_steps_progress_shows_while_nx_is_held(tmp_path, nx):
+    """The host writes the call's last checkpoint into the heartbeat; the sidecar's status
+    (NX held, the bridge cannot answer) and the busy message carry it."""
+    beat(tmp_path, running="nx_check_interference")
+    path = tmp_path / ".nx-mcp" / "ui-state.json"
+    state = json.loads(path.read_text(encoding="utf-8"))
+    state["running_progress"] = {"completed": 12, "total": 40, "at": "2026-11-18T09:00:00"}
+    path.write_text(json.dumps(state), encoding="utf-8")
+    health = heartbeat.assess(tmp_path, PID)
+    assert health["running"]["progress"]["completed"] == 12
+    assert "nx_check_interference on bracket.prt for 40 min (step 12 of 40)" in health["message"]
+    envelope = st.sidecar_envelope(tmp_path, health, {}, beat=state)
+    assert envelope["data"]["operation"]["progress"] == state["running_progress"]
+
+
 def test_the_running_operation_id_shows_only_to_its_own_reader(tmp_path, nx):
     beat(tmp_path)
     assert heartbeat.assess(tmp_path, PID, reader="op_long_1")["running"]["operation_id"] == (

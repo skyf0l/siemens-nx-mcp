@@ -226,6 +226,11 @@ class NXServices(Services):
                 raise
             return None  # a FEM or SIM part in front: there is no .prt work part
 
+    def progress(self, done, total) -> None:
+        """The running call's progress goes into the interactive host's heartbeat."""
+        if self.host is not None:
+            self.host.report_progress(done, total)
+
     def switch(self, part, mode: str, *, application: str | None = None):
         """Gate 4s: make ``part`` the work part (``work``) or the displayed part
         (``display``) for one call (``kit.switching``); the entered switch."""

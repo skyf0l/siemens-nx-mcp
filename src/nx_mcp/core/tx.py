@@ -87,6 +87,11 @@ class Services:
         cannot switch (gate 4s then refuses a call that names another part)."""
         return None
 
+    def progress(self, done, total) -> None:
+        """Optional: the running call's progress (``tx.checkpoint``); the interactive host
+        puts it in its heartbeat. ``total`` None keeps the total announced before."""
+        return None
+
     def switch_log(self) -> list:
         """The recent switches (gate 4s): ``{tool, part, mode, primitive, switch_ms,
         restore_ms, call_ms, restored}``, oldest first."""
@@ -764,8 +769,13 @@ class Tx:
             root = root.parent
         # A batch or preview child's own progress (curves of one step) would overwrite
         # the parent's step count; children only check cancellation and the budget.
-        if root is self and root.receipts is not None and (done is not None or total is not None):
-            root.receipts.progress(root.record, done, total)
+        if root is self and (done is not None or total is not None):
+            if root.receipts is not None:
+                root.receipts.progress(root.record, done, total)  # changing calls only
+            # Every call, reads too: the host's heartbeat, which nx_get_status reads while
+            # NX is held by this call.
+            with contextlib.suppress(Exception):
+                root._services.progress(done, total)
         if root.receipts is not None and root.receipts.cancel_requested(root.operation_id):
             raise NXError(
                 "NX_CANCELLED", "Cancelled by nx_cancel_operation", details={"reason": "cancel"}

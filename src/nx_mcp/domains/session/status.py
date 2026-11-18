@@ -204,7 +204,7 @@ class RunningInfo(TypedDict):
     # agent's call is never named to a reader
     operation_id: str | None
     elapsed_seconds: float | None
-    progress: dict | None  # {completed, total} from the receipt
+    progress: dict | None  # {completed, total, at}: the call's last checkpoint, reads too
 
 
 class UnreconciledInfo(TypedDict):
@@ -316,8 +316,8 @@ def running_info(
     if not status or not status.get("running_method"):
         return None
     operation_id = status.get("running_operation_id")
-    progress = None
-    if store is not None and operation_id:
+    progress = status.get("running_progress")  # every call (the host's heartbeat)
+    if not isinstance(progress, dict) and store is not None and operation_id:
         with contextlib.suppress(Exception):
             progress = store.get(operation_id).get("progress")
     elapsed = status.get("operation_elapsed_seconds")
@@ -453,7 +453,7 @@ def sidecar_envelope(
             "tool": call["tool"],
             "operation_id": call.get("operation_id"),
             "elapsed_seconds": call.get("seconds"),
-            "progress": None,
+            "progress": call.get("progress"),
         }
     data = {
         "bridge": bridge,

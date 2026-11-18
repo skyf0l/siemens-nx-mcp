@@ -275,9 +275,10 @@ def _part_name(beat: dict) -> str | None:
 
 
 def running(beat: dict | None, *, now: float | None = None, reader: str | None = None):
-    """``{tool, part, operation_id, seconds, since}`` of the call the heartbeat says runs,
-    else None. ``operation_id`` shows only to the ``reader`` that names it (another
-    agent's id is never shown)."""
+    """``{tool, part, operation_id, seconds, since, progress}`` of the call the heartbeat
+    says runs, else None. ``operation_id`` shows only to the ``reader`` that names it
+    (another agent's id is never shown); ``progress`` ``{completed, total, at}`` is the
+    call's last checkpoint (None before its first)."""
     if not beat or not beat.get("running_method"):
         return None
     now = time.time() if now is None else now
@@ -291,6 +292,7 @@ def running(beat: dict | None, *, now: float | None = None, reader: str | None =
             else None
         )
     operation_id = beat.get("running_operation_id")
+    progress = beat.get("running_progress")
     return {
         "tool": str(beat["running_method"]),
         "part": _part_name(beat),
@@ -299,6 +301,7 @@ def running(beat: dict | None, *, now: float | None = None, reader: str | None =
         "since": (
             time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(since)) if since is not None else None
         ),
+        "progress": progress if isinstance(progress, dict) else None,
     }
 
 
@@ -360,7 +363,10 @@ def assess(
 def _doing(call: dict) -> str:
     where = f" on {call['part']}" if call.get("part") else ""
     took = f" for {duration(call['seconds'])}" if call.get("seconds") is not None else ""
-    return f"{call['tool']}{where}{took}"
+    progress = call.get("progress") or {}
+    done, total = progress.get("completed"), progress.get("total")
+    step = f" (step {done} of {total})" if done is not None and total else ""
+    return f"{call['tool']}{where}{took}{step}"
 
 
 def _verdict(registered, process, call, age, found, reloading=None) -> dict:
