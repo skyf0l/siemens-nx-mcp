@@ -108,8 +108,7 @@
     "data.image.width": 640,
     "data.image.height": 400,
     "data.style": "studio",
-    "warnings.0.code": "NX_UPDATE_WARNING",
-    "data.marks_part_modified": true,
+    "data.marks_part_modified": false,
     "mutation_outcome": "not_applicable"
    }
   },

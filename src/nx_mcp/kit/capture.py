@@ -19,6 +19,13 @@ NX 2406 findings encoded here:
   corner colour (the view background). It reads the 8-bit RGB/RGBA non-interlaced PNGs
   NX writes with the standard library only (NX's Python has no imaging package).
 
+- NX 2606: Studio Image Capture renders without anti-aliasing unless asked
+  (``AASamplesEnum`` 0: jagged edges); :func:`studio_png` asks for 8 samples.
+- The view triad (lower-left axes) is drawn into both captures. ``part.Preferences.
+  ScreenVisualization.TriadVisibility`` hides it, but setting it (or the session
+  preference) marks the display part modified; an undo to a mark set before clears that
+  again, so :func:`no_triad` runs inside ``tx.scratch()``.
+
 The view's rendering style and the lighting preset are restored; a file that is
 not a PNG (or, for Studio, not of the requested size) is removed and reported.
 """
@@ -117,6 +124,29 @@ def _lighting(part, preset):
                 lights.Destroy()
 
 
+ANTIALIAS = "Sam8X"
+
+
+@contextlib.contextmanager
+def no_triad(part, hide=True):
+    """The view triad hidden for the block (``hide`` false: unchanged). Setting it marks
+    ``part`` modified: call it inside ``tx.scratch()``, whose undo clears that."""
+    prefs = getattr(getattr(part, "Preferences", None), "ScreenVisualization", None)
+    shown = False
+    if hide and prefs is not None:
+        with contextlib.suppress(Exception):
+            shown = bool(prefs.TriadVisibility)
+            if shown:
+                prefs.TriadVisibility = False
+                part.ModelingViews.WorkView.UpdateDisplay()
+    try:
+        yield
+    finally:
+        if shown:
+            with contextlib.suppress(Exception):
+                prefs.TriadVisibility = True
+
+
 def _written(target):
     size = files.png_size(target) if target.is_file() else None
     if size is None:
@@ -152,6 +182,8 @@ def studio_png(
                     builder.Source = builder.SourceType.WorkView
                     builder.UnitsEnum = builder.UnitsEnumType.Pixels
                     builder.SetImageDimensionsInteger([int(height), int(width)])
+                    with contextlib.suppress(Exception):  # builds without the option
+                        builder.AASamplesEnum = getattr(builder.AASamplesEnumType, ANTIALIAS)
                     builder.NativeFileBrowser = str(target)
                     _background(builder, background, color)
                     builder.Commit()

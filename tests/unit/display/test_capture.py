@@ -241,11 +241,11 @@ def test_a_capture_that_marks_the_part_modified_says_so():
         return lights
 
     nx.part.Views.CreateLighting = lighting
+    # Hiding the view triad captures inside a scratch mark: its undo clears the flag.
     lit = run(nx, "nx_capture_view", quality="studio", width=320, height=240, lighting=2)
     assert lit.ok and lit.mutation_outcome == "not_applicable"
-    assert lit.data["marks_part_modified"] is True
-    assert [w["code"] for w in lit.warnings] == ["NX_UPDATE_WARNING"]
-    assert "modified" in lit.warnings[0]["message"]
+    assert lit.data["marks_part_modified"] is False and not nx.part.IsModified and not lit.warnings
+    # On a sheet (no triad, no scratch) the lighting change still shows and is reported.
 
 
 def test_a_capture_to_a_path_returns_no_inline_image_unless_asked():

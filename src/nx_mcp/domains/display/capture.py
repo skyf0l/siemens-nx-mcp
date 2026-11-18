@@ -30,7 +30,9 @@ camera are put back afterwards, so the engineer's view is unchanged and the resu
 and Studio captures in the current style, and a viewport capture in another style, leave
 the part unmodified; ``style=studio`` and ``lighting`` mark it modified although both are
 put back (NX stores them in the part), which ``marks_part_modified`` (true only when this
-capture set the flag; a part modified before stays so) and a warning report.
+capture set the flag; a part modified before stays so) and a warning report. A capture
+of a model view hides the view triad inside an undo scratch, whose undo clears that flag
+again, so there only a sheet capture reports it. Studio renders with 8x anti-aliasing.
 ``hidden_sketches`` and ``hidden_datums`` count the sketches and the datum objects (a
 datum CSYS is its planes, axes and point too) blanked for the capture only; in an
 assembly they include the occurrences in every component. A part that
@@ -396,7 +398,11 @@ def _render(tx, part, out, temp, *, on_sheet, fit, aim, quality, style, backdrop
     hide = [obj for group in clutter.values() for obj in group]
     out["hidden_sketches"] = len(clutter.get("sketch", []))
     out["hidden_datums"] = len(clutter.get("datum", []))
-    with tx.scratch() if hide else contextlib.nullcontext():
+    hide_triad = not on_sheet  # the view triad never belongs in a picture
+    with (
+        tx.scratch() if hide or hide_triad else contextlib.nullcontext(),
+        capture.no_triad(part, hide_triad),
+    ):
         try:
             for obj in hide:
                 obj.Blank()
