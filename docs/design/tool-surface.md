@@ -223,7 +223,7 @@ such a rule does not fit, the limit changes, with the reason.
 | Description first sentence | at most 120 characters | What the tool does in engineer terms, starting with a verb |
 | Whole description | at most 500 characters | Then the non-obvious constraints: preconditions, which reference to reacquire, the gotchas an agent would otherwise learn from a failed call. No units or field docs (fields carry them) and no advertising ("native", "associative" only when it changes behaviour) |
 | Field description | at most 120 characters | Units, frame, range, the field's own gotcha |
-| Tool definition (name + description + input schema) | cap 1,600 characters; cap 3,000 for discriminated unions; the 75th percentile of each kind checked for drift | Checked by `tests/sidecar/test_budget.py` (architecture.md 6) |
+| Tool definition (name + description + input schema) | cap 1,875 characters; cap 3,000 for discriminated unions; the 75th percentile of each kind checked for drift | Checked by `tests/sidecar/test_budget.py` (architecture.md 6) |
 | Panel label / summary | label at most 48 characters; rendered summary at most 60 | Separate fields; the summary is never shown to the model |
 | Examples | one minimal example per tool | Returned by `nx_get_tool_schemas`, not in the listing |
 

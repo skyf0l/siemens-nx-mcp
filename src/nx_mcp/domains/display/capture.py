@@ -109,6 +109,9 @@ class CaptureData(TypedDict, total=False):
     hidden_sketches: int
     hidden_datums: int
     sheet: Row
+    # [width, height] of the model the image shows, part units: nx_set_camera span with
+    # image_size takes the width back, the same framing on any NX window
+    span: list[float]
 
 
 def _background(background, color) -> tuple[str, tuple[float, float, float] | None]:
@@ -390,9 +393,14 @@ def _render(tx, part, out, temp, *, on_sheet, fit, aim, quality, style, backdrop
         if aim is not None:
             now = display.camera(tx, view)
             display.set_camera(tx, view, aim, now["origin"], now["scale"])
+        sized = exact or quality == "studio"  # the image has its own size (else: the window)
         if fit:  # an image of its own size is framed for that size (display.image_frame)
-            display.fit(tx, view, size=(width, height) if exact or quality == "studio" else None)
+            display.fit(tx, view, size=(width, height) if sized else None)
         out["camera"] = camera_row(display.camera(tx, view))
+        with contextlib.suppress(Exception):  # a report: NX not saying never fails a capture
+            covered = (display.image_frame(tx, view, width, height) if sized
+                       else display.window_extent(tx, view))  # fmt: skip
+            out["span"] = [round(float(v), 6) for v in covered]
         tx.frame = "display_part_absolute"
     chosen = None if style == "current" else style
     out["style"] = style if on_sheet else chosen or out["camera"].get("style") or style

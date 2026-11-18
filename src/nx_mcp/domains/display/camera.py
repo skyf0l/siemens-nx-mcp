@@ -33,12 +33,13 @@ the model twice as large without knowing NX's absolute ``scale``.
 
 from __future__ import annotations
 
+import contextlib
 from typing import Annotated, Literal, TypedDict
 
 from nx_mcp.core.catalogue import tool
 from nx_mcp.core.errors import fail
 from nx_mcp.core.tx import Tx
-from nx_mcp.core.types import Doc, Items, Point3, Range, RefTo
+from nx_mcp.core.types import Doc, Items, Length, Point3, Range, RefTo
 from nx_mcp.domains.display.common import camera_row
 from nx_mcp.kit import bodies, display, drawing, geom, readback, select
 from nx_mcp.kit.result import Row
@@ -81,6 +82,11 @@ class CameraData(TypedDict, total=False):
     style: str
     sheet: Row
     interactive: bool
+    # [width, height] of the model the graphics window shows, part units (its aspect is the
+    # window's): it follows the window's pixels, so the same scale frames differently on
+    # another monitor; span frames by model width instead
+    window_span: list[float]
+    span: list[float]  # [width, height] an image_size image shows, part units
 
 
 def _hidden(services, part, args) -> bool:
@@ -126,7 +132,10 @@ def _camera(tx) -> CameraData:
             out["sheet"] = tx.ref(sheet, "drawing_sheet")
         out.update(camera_row(display.camera(tx, part.Views.WorkView), named=False))
         return out
-    out.update(camera_row(display.camera(tx, part.ModelingViews.WorkView)))
+    view = part.ModelingViews.WorkView
+    out.update(camera_row(display.camera(tx, view)))
+    with contextlib.suppress(Exception):  # NX not saying: the camera still reads
+        out["window_span"] = [round(v, 6) for v in display.window_extent(tx, view)]
     return out
 
 
@@ -181,15 +190,21 @@ def nx_set_camera(
     style: Annotated[Style, Doc("Stays set")] | None = None,
     fit_to: Annotated[list[Annotated[str, RefTo("component", "body")]], Items(1, 200)]
     | None = None,
+    span: Annotated[Length, Doc("Model width across the window or image_size")] | None = None,
+    image_size: Annotated[list[int], Items(2, 2), Doc("[width, height] span is for")] | None = None,
 ) -> CameraData:
     """Orient, pan, zoom or fit a part's model view (part X: shown, then the display comes
-    back); returns restore_id. Turn by orientation, view_from (+up) or rotation about the
-    view centre. scale absolute, zoom a factor; fit centres shown bodies (fit_to: these).
-    [-1,-1,1] shows a min-X front."""
+    back); returns restore_id. Direction: orientation, view_from (+up) or rotation, about
+    the view centre. scale absolute, zoom a factor; fit frames shown bodies (fit_to:
+    these), centred. [-1,-1,1] shows a min-X front."""
     given = [n for n, v in (("orientation", orientation), ("view_from", view_from),
                             ("rotation", rotation)) if v is not None]  # fmt: skip
     framing = fit or fit_to is not None
-    if not given and all(v is None for v in (origin, scale, zoom, center, style)) and not framing:
+    if (
+        not given
+        and all(v is None for v in (origin, scale, zoom, center, style, span))
+        and not framing
+    ):
         fail(
             "NX_INVALID_ARGUMENT",
             "Nothing to change: give orientation, view_from, rotation, origin, center, scale, "
@@ -220,6 +235,11 @@ def nx_set_camera(
             "fit sets origin and scale itself; add zoom to scale the fitted view",
             field="/fit",
         )
+    if span is not None and (scale is not None or zoom is not None):
+        fail("NX_INVALID_ARGUMENT", "span sets the zoom: give span, scale or zoom",
+             field="/span")  # fmt: skip
+    if image_size is not None and span is None:
+        fail("NX_INVALID_ARGUMENT", "image_size goes with span", field="/image_size")
     if zoom is not None and scale is not None:
         fail(
             "NX_INVALID_ARGUMENT",
@@ -269,6 +289,8 @@ def nx_set_camera(
         now = display.camera(tx, view)
         scale = now["scale"] * zoom
         display.set_camera(tx, view, now["rotation"], now["origin"], scale)
+    if span is not None:  # by model width, not NX's per-pixel scale: any window frames alike
+        display.set_span(tx, view, float(span), tuple(image_size) if image_size else None)
     got = display.camera(tx, view)
     display.expect_camera(got, wanted, origin, scale)
     readback.expect(got["scale"] > 0, "camera.scale", scale=got["scale"])
@@ -279,6 +301,10 @@ def nx_set_camera(
     if style is not None:
         readback.expect(got["style"] == style, "camera.style", style=got["style"])
     out: CameraData = {"part": tx.ref(part, "part"), **camera_row(got)}
+    with contextlib.suppress(Exception):  # a report: NX not saying never fails the call
+        out["window_span"] = [round(v, 6) for v in display.window_extent(tx, view)]
+        if image_size:
+            out["span"] = [round(v, 6) for v in display.image_frame(tx, view, *image_size)]
     if fitted is not None:
         out["fit"] = fitted  # type: ignore[typeddict-item]
     return out

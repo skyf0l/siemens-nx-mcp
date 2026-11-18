@@ -566,3 +566,32 @@ def test_a_section_left_on_is_named_and_not_switched_off():
     run(nx, "nx_edit_section_view", section=ref, enabled=False)
     off = run(nx, "nx_capture_view")
     assert off.ok and not off.warnings
+
+
+@pytest.mark.parametrize("window_mm", [300.0, 480.0])
+def test_span_frames_the_same_model_width_on_any_window(window_mm):
+    """NX's scale is per window pixel: on another monitor the same scale framed 1.6 times
+    closer. nx_set_camera span zooms from the model width the window or an image covers;
+    the capture reports what it showed."""
+    nx = display_nx()
+    nx.block(100, 100, 100)
+    view = nx.work_view
+    view.Tag = 77
+
+    def clip(tag):  # the window shows window_mm across at scale 1, aspect 1.8
+        w, h = window_mm / view.Scale, window_mm / 1.8 / view.Scale
+        return [-w / 2, w / 2, -h / 2, h / 2]
+
+    nx.uf.View = NS(AskCurrentXyClip=clip)
+    aimed = run(nx, "nx_set_camera", span=250, image_size=[800, 500])
+    assert aimed.ok, aimed.error
+    assert aimed.data["span"][0] == pytest.approx(250, rel=1e-6)  # the middle at 1.6:1
+    shot = run(nx, "nx_capture_view", quality="studio", width=800, height=500)
+    assert shot.ok and shot.data["span"][0] == pytest.approx(250, rel=1e-6)
+    assert shot.data["span"][1] == pytest.approx(250 / 1.6, rel=1e-6)
+    window = run(nx, "nx_set_camera", span=300)  # the window itself
+    assert window.data["window_span"][0] == pytest.approx(300, rel=1e-6)
+    both = run(nx, "nx_set_camera", span=250, zoom=2)
+    assert both.error["code"] == "NX_INVALID_ARGUMENT" and both.error["field"] == "/span"
+    alone = run(nx, "nx_set_camera", image_size=[800, 500], fit=True)
+    assert alone.error["field"] == "/image_size"

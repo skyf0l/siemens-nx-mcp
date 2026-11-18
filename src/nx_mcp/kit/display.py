@@ -435,13 +435,38 @@ def image_frame(tx, view, width, height) -> tuple[float, float]:
     of ``view`` (``kit.capture.studio_png``) shows: the middle of the graphics window at
     the image's aspect. Studio draws only what the window frames; when it cannot crop
     (``capture.cover_size`` None) the image is the whole window, letterboxed."""
-    with native(default="NX_ERROR"):
-        xmin, xmax, ymin, ymax = tx.uf.View.AskCurrentXyClip(view.Tag)
-    shown_w, shown_h = float(xmax) - float(xmin), float(ymax) - float(ymin)
+    shown_w, shown_h = window_extent(tx, view)
     if capture.cover_size(shown_w / shown_h, int(width), int(height)) is None:
         return shown_w, shown_h
     aspect = float(width) / float(height)
     return min(shown_w, shown_h * aspect), min(shown_h, shown_w / aspect)
+
+
+def window_extent(tx, view) -> tuple[float, float]:
+    """``(width, height)`` of the model the graphics window shows, in view units. NX's
+    view scale is per window pixel: the same scale shows more on a larger window (another
+    monitor), so a camera kept as origin and scale frames differently there."""
+    with native(default="NX_ERROR"):
+        xmin, xmax, ymin, ymax = tx.uf.View.AskCurrentXyClip(view.Tag)
+    return float(xmax) - float(xmin), float(ymax) - float(ymin)
+
+
+def set_span(tx, view, span: float, size=None) -> dict:
+    """Zoom ``view`` about its centre so the graphics window, or a ``size`` = (width,
+    height) image of it (:func:`image_frame`), covers ``span`` view units across, whatever
+    the window's pixels; returns the camera. The shown width goes as 1/scale; further steps
+    correct the rounding of NX's clip (NX 2606 measured 0.05% between scales)."""
+    if span <= 0:
+        fail("NX_INVALID_ARGUMENT", "span must be positive", field="/span")
+    cam = camera(tx, view)
+    for _ in range(3):
+        shown = (image_frame(tx, view, *size) if size else window_extent(tx, view))[0]
+        if shown <= 0:
+            fail("NX_ERROR", "NX reports an empty view")
+        if abs(shown - span) <= 1e-7 * span:
+            break
+        cam = set_camera(tx, view, cam["rotation"], cam["origin"], cam["scale"] * shown / span)
+    return cam
 
 
 IMAGE_MARGIN = 0.975  # the share of the image a fitted subject spans (NX's own fit: ~2.5%)

@@ -1262,7 +1262,7 @@ The **per-tool contract test** is parametrised over the registry. It checks:
      and quantity strings, whose bounds gate 1 checks (an agent copies a server-issued ref and
      writes '10 mm'; their lengths would only spend characters in every schema).
    - Numbers are finite, and there are no `additionalProperties`.
-   - The tool definition is ≤ 1,600 characters, or ≤ 3,000 for discriminated unions.
+   - The tool definition is ≤ 1,875 characters, or ≤ 3,000 for discriminated unions.
 4. **Evidence present.** v2406 evidence covers every variant. A `source_sha256` mismatch is a
    local warning and a release-build failure.
 5. **Handler signature matches.** `tx` comes first, the other parameters are keyword-only with
@@ -1302,8 +1302,8 @@ caps in the test, never the table:
 |---|---|---|
 | `agent` profile listing (4 gateways + 14 core tools; paid every turn) | 15,880 + 15 per domain = 16,060 (12 domains) | 16,035 (about 4.2K tokens) |
 | `agent` server instructions (once per session) | 1,600 | 1,485 |
-| Full listing (name + description + input schema, call keys included) | mean 1,265 per listed tool | mean 1,250.7 over 373 tools (466,528, about 122.8K tokens) |
-| Tool definition (name + description + input schema, no call keys) | each 1,600; 3,000 for unions | max 1,600 (235 plain tools), 2,999 (134 unions) |
+| Full listing (name + description + input schema, call keys included) | mean 1,265 per listed tool | mean 1,251.4 over 373 tools (466,763, about 122.8K tokens) |
+| Tool definition (name + description + input schema, no call keys) | each 1,875; 3,000 for unions | max 1,835 (235 plain tools), 2,999 (134 unions) |
 | Tool definition drift (75th percentile per kind) | plain 1,050, union 1,860 | plain 1,050, union 1,823.2 |
 | `nx_find_tools` page (26 realistic queries) | row 170; rest of the page 400; 90th percentile page 1,640 | row max 163, rest max 361, 90th percentile 1,452 (max 1,815) |
 | `nx_find_tools` domain overview (empty query, one row per domain) | row 140; rest 375; no total | row max 125, rest 308 (1,535 in all) |

@@ -67,8 +67,10 @@ FULL_MEAN_PER_TOOL = 1_265
 # A tool's own definition (name + description + input schema, no call keys) as one
 # nx_get_tool_schemas entry carries it. Hard caps per tool (1,200/2,500 until 2026-10-13,
 # raised so a rule an agent needs never has to be cut to fit): largest 1,193 plain and
-# 2,421 union on 2026-10-13.
-DEFINITION_CAP, UNION_CAP = 1_600, 3_000
+# 2,421 union on 2026-10-13. nx_set_camera's span and image_size (framing by model width:
+# NX's scale is per window pixel, so the same scale framed 1.6 times closer on another
+# monitor) took it, with fit_to, to 1,823; the plain cap about 3% above that.
+DEFINITION_CAP, UNION_CAP = 1_875, 3_000
 # Drift: the 75th percentile per kind (a median over all tools moved with the share of
 # unions, not with verbose writing). 2026-10-13: plain 866 (121 tools), union 1,657.5 (55
 # tools), after the cuts (884 and 1,721 before); caps about 12% above. After the two

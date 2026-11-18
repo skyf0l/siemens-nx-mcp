@@ -812,7 +812,7 @@ Set the colour and/or transparency (0 opaque, 100 clear; bodies and faces only) 
 
 **Set camera: orient, zoom, fit view** · effect `view` · NX 2406: tested; 54 checks in `acceptance/display/view_directions.json`
 
-Orient, pan, zoom or fit a part's model view (part X: shown, then the display comes back); returns restore_id. Turn by orientation, view_from (+up) or rotation about the view centre. scale absolute, zoom a factor; fit centres shown bodies (fit_to: these). [-1,-1,1] shows a min-X front.
+Orient, pan, zoom or fit a part's model view (part X: shown, then the display comes back); returns restore_id. Direction: orientation, view_from (+up) or rotation, about the view centre. scale absolute, zoom a factor; fit frames shown bodies (fit_to: these), centred. [-1,-1,1] shows a min-X front.
 
 | Argument | Type | Default | Notes |
 | --- | --- | --- | --- |
@@ -827,6 +827,8 @@ Orient, pan, zoom or fit a part's model view (part X: shown, then the display co
 | `center` | Point3 | optional | Absolute point to centre |
 | `style` | `shaded` \| `shaded_with_edges` \| `wireframe` \| `studio` | optional | Stays set |
 | `fit_to` | array[1-200] of Ref | optional |  |
+| `span` | number or string | optional | Model width across the window or image_size |
+| `image_size` | array[2] of integer | optional | [width, height] span is for |
 
 ### `nx_set_highlight`
 
