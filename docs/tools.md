@@ -5035,7 +5035,7 @@ Add 1-100 curves to a sketch (sketch-local; part units, degrees), at most 500 pe
 
 **Add sketch dimensions** · effect `model` · NX 2406: tested (all variants); 88 checks in `acceptance/sketch/sketch_safety.json`
 
-Add 1-50 driving or reference sketch dimensions; each returns its expression. name names it, a formula value keeps it driven. The sketch is solved to every value and read back; fixed geometry never moves. horizontal/vertical measure the x/y extent (they do not make a line level). Edit a value later with nx_set_expression.
+Add 1-50 driving or reference sketch dimensions; each returns its expression. name names it, a formula value keeps it driven. The sketch is solved to every value and read back; fixed geometry never moves. horizontal/vertical measure the x/y extent (they do not make a line level). Edit a value later with nx_set_expression; the same dimension again returns the existing one (already_existed).
 
 | Argument | Type | Default | Notes |
 | --- | --- | --- | --- |

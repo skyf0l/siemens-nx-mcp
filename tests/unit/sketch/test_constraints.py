@@ -257,6 +257,28 @@ def test_native_duplicate_relation_is_solver_failed():
     assert bad.error["code"] == "NX_SKETCH_OVERCONSTRAINED" and bad.error["nx_code"] == 910023
 
 
+def test_a_dimension_the_sketch_has_already_is_reused_and_another_value_is_refused():
+    """A script rerun adds the same dimension again: NX refuses a second one (910023); the
+    same value is a no-op, another value names the expression that changes it."""
+    nx = sketch_nx()
+    sk = nx.sketch(active=True)
+    line = nx.line(sk, (0, 0, 0), (10, 0, 0))
+    first = _dimension(nx, sk, {"kind": "length", "first": nx.cref(line), "value": 40})
+    assert first.ok, first
+    made = first.data["dimensions"][0]
+    sk.refuse = NXException(910023, "Persistent relation already exists")
+    again = _dimension(nx, sk, {"kind": "length", "first": nx.cref(line), "value": 40})
+    assert again.ok, again
+    row = again.data["dimensions"][0]
+    assert row["already_existed"] and row["dimension"] == made["dimension"]
+    assert any(w["code"] == "NX_NOTE" for w in again.warnings)
+    sk.refuse = NXException(910023, "Persistent relation already exists")
+    other = _dimension(nx, sk, {"kind": "length", "first": nx.cref(line), "value": 50})
+    assert other.error["code"] == "NX_ALREADY_EXISTS", other
+    assert f"nx_set_expression(name={made['expression']['name']!r}" in other.error["hint"]
+    assert other.mutation_outcome == "rolled_back" and pytest.approx(40) == line.EndPoint.X
+
+
 def test_dimensions_drive_and_return_expressions():
     nx = sketch_nx()
     sk = nx.sketch(active=True)

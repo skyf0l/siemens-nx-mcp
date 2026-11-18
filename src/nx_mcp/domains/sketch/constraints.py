@@ -1182,6 +1182,7 @@ class DimensionRow(TypedDict, total=False):
     measured: float
     supplement: Annotated[float, Doc("angle: the other side, 180 - measured")]
     reference: bool
+    already_existed: Annotated[bool, Doc("The same dimension was there: nothing was added")]
 
 
 class _DimensionsData(TypedDict):
@@ -1361,7 +1362,8 @@ def nx_create_sketch_dimensions(
     """Add 1-50 driving or reference sketch dimensions; each returns its expression. name names
     it, a formula value keeps it driven. The sketch is solved to every value and read back;
     fixed geometry never moves. horizontal/vertical measure the x/y extent (they do not make a
-    line level). Edit a value later with nx_set_expression."""
+    line level). Edit a value later with nx_set_expression; the same dimension again
+    returns the existing one (already_existed)."""
     named = common.natural_items(
         dimensions, "kind", list(DIM_KINDS), "/dimensions", DIMENSION_ALIASES
     )
@@ -1446,7 +1448,13 @@ def _dimension(tx, sk, dim, item, i, made, fixed) -> DimensionRow:
             f"A reference dimension measures {size:.6g}; it cannot drive {value:.6g}",
             field=field + "/value",
         )
-    constraint = dim.create()
+    try:
+        constraint = dim.create()
+    except NXError as error:
+        same = _same_dimension(tx, sk, dim) if "already exists" in error.message else None
+        if same is None:
+            raise
+        return _dimension_there(tx, dim, item, i, same, size)
     # NX 2406: a reference dimension has no expression; ComputedSize measures it.
     exp = getattr(constraint, "AssociatedExpression", None)
     readback.expect(reference or exp is not None, f"dimensions/{i}/expression")
@@ -1487,6 +1495,64 @@ def _dimension(tx, sk, dim, item, i, made, fixed) -> DimensionRow:
     }
     if dim.kind == "angle":
         row["supplement"] = 180.0 - measured
+    if exp is not None:
+        row["expression"] = common.expression_row(tx, exp)
+    return row
+
+
+def _same_dimension(tx, sk, dim):
+    """A dimension the sketch has already on exactly this item's geometry, measuring what
+    the item measures now (NX refuses a second one: "Persistent relation already exists")."""
+    want = {int(c.Tag) for c in (dim.a, dim.b) if c is not None}
+    size = dim.measure()
+    for c in ksketch.attached(tx, sk, dim.a):
+        shown = getattr(c, "AssociatedDimension", None)
+        if shown is None:
+            continue
+        if {int(o.Tag) for o, _w in (kdof.geometry(tx, c) or [])} != want:
+            continue
+        exp = getattr(c, "AssociatedExpression", None)
+        with contextlib.suppress(Exception):
+            if dim.matches(float(exp.Value if exp is not None else shown.ComputedSize), size):
+                return c
+    return None
+
+
+def _dimension_there(tx, dim, item, i, same, size) -> DimensionRow:
+    """The item asks for a dimension the sketch has already: the same value is a no-op (a
+    script rerun, a retry), another value is refused with the expression that changes it."""
+    field = f"/dimensions/{i}"
+    ref = tx.ref(same, "sketch_constraint")
+    exp = getattr(same, "AssociatedExpression", None)
+    value, name = item.get("value"), item.get("name")
+    wants_value = value is not None and not item.get("reference") and not dim.matches(size, value)
+    if wants_value or (name and exp is not None and str(exp.Name) != name):
+        where = f" ({exp.Name} = {exp.RightHandSide})" if exp is not None else ""
+        fail(
+            "NX_ALREADY_EXISTS",
+            f"The sketch has this {dim.kind} dimension already: {ref['id']}{where}, measuring "
+            f"{size:.6g}",
+            field=field,
+            hint=(
+                f"Change it with nx_set_expression(name={str(exp.Name)!r}, formula=...) instead "
+                "of adding a second one"
+                if exp is not None
+                else "It is a reference dimension: delete it first (nx_edit_sketch_curves "
+                "{type: delete}) to add a driving one"
+            ),
+            details={"dimension": ref, "expression": str(exp.Name) if exp is not None else None},
+        )
+    tx.warn("NX_NOTE", f"Item {i}: the sketch has this dimension already ({ref['id']}): "
+            "nothing was added")  # fmt: skip
+    row: DimensionRow = {
+        "item": i,
+        "kind": dim.kind,
+        "dimension": ref,
+        "value_before": size,
+        "measured": size,
+        "reference": exp is None,
+        "already_existed": True,
+    }
     if exp is not None:
         row["expression"] = common.expression_row(tx, exp)
     return row
