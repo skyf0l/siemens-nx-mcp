@@ -1,0 +1,18 @@
+{
+ "covers": {"nx_create_reference_set": []},
+ "fixture": null,
+ "part": "new",
+ "steps": [
+  {"call": "nx_create_part", "setup": true, "args": {"path": "$run/rr_part.prt", "units": "mm"}},
+  {"call": "nx_create_primitive", "setup": true, "args": {"part": "rr_part", "shape": "block", "length": 10, "width": 10, "height": 10}},
+  {"call": "nx_create_primitive", "setup": true, "args": {"part": "rr_part", "shape": "block", "origin": [0, 0, 20], "length": 4, "width": 4, "height": 4}},
+  {"call": "nx_list_objects", "setup": true, "save": "b", "args": {"part": "rr_part", "kind": "body"}},
+  {"call": "nx_create_reference_set", "args": {"part": "rr_part", "name": "LIGHT", "objects": ["$b.data.items.0.id", "$b.data.items.1.id"]},
+   "expect": {"mutation_outcome": "committed", "data.member_count": 2}},
+  {"call": "nx_create_reference_set", "args": {"part": "rr_part", "name": "LIGHT", "objects": ["$b.data.items.0.id"]},
+   "expect": {"error.code": "NX_ALREADY_EXISTS", "error.hint": {"contains": "replace=true"}, "mutation_outcome": "not_started"}},
+  {"call": "nx_create_reference_set", "args": {"part": "rr_part", "name": "light", "objects": ["$b.data.items.1.id"], "replace": true},
+   "expect": {"mutation_outcome": "committed", "data.member_count": 1, "data.reference_set.name": "LIGHT",
+              "data.members.0.id": "$b.data.items.1.id"}}
+ ]
+}

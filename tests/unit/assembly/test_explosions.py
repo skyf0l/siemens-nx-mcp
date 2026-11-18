@@ -483,6 +483,20 @@ def test_reference_set_keeps_only_requested_members_when_nx_seeds_components(nx)
     assert [r[2]["details"]["member_count"] for r in listed] == [1, 1]
 
 
+def test_replace_gives_an_existing_reference_set_exactly_the_new_members(nx):
+    ok = run(nx, "nx_create_reference_set", name="ASMSET", objects=[nx.a.ref])
+    assert ok.ok
+    dup = run(nx, "nx_create_reference_set", name="asmset", objects=[nx.b.ref])
+    assert dup.error["code"] == "NX_ALREADY_EXISTS" and "replace=true" in dup.error["hint"]
+    again = run(nx, "nx_create_reference_set", name="asmset", objects=[nx.b.ref], replace=True)
+    assert again.ok and again.data["member_count"] == 1, again
+    assert again.data["members"][0]["id"] == nx.b.ref
+    assert again.data["reference_set"]["name"] == "ASMSET"  # the existing set, not a new one
+    assert [r.Name for r in nx.asm.reference_sets] == ["ASMSET"]
+    fresh = run(nx, "nx_create_reference_set", name="NEW", objects=[nx.a.ref], replace=True)
+    assert fresh.ok and fresh.data["member_count"] == 1  # nothing to replace: created
+
+
 def _body(nx, component):
     """A body of ``component``'s part and its occurrence in the assembly."""
     from tests.kit.objects import Body
@@ -530,6 +544,7 @@ def test_reference_set_in_a_component_rolls_back_and_restores_on_failure(nx):
 
     def lossy():
         rs = create()
+        rs.members.clear()  # nothing seeded: the requested member must be added, and is lost
         rs.AddObjectsToReferenceSet = lambda objs: rs.members.clear()
         return rs
 
@@ -545,6 +560,7 @@ def test_reference_set_membership_mismatch_rolls_back(nx):
 
     def lossy():
         rs = create()
+        rs.members.clear()  # nothing seeded: the requested member must be added, and is lost
         rs.AddObjectsToReferenceSet = lambda objs: rs.members.clear()
         return rs
 

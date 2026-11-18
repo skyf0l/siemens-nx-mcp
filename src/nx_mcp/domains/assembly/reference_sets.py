@@ -1,5 +1,9 @@
 """Custom reference sets of the work part (tool-surface 3.8).
 
+``replace`` gives an existing set (MODEL included) exactly the members asked for: NX's
+modeling templates fill MODEL with every solid body as it is made, tool and envelope
+bodies too.
+
 NX 2406 finding encoded here: in an assembly NX seeds a new reference set with every
 existing component; ``SetAddComponentsAutomatically(False, False)`` affects only later
 additions. Unrequested members are removed and the membership is read back exactly.
@@ -94,10 +98,11 @@ def nx_create_reference_set(
     name: SetName,
     objects: Annotated[list[Member], Items(1, 1000)],
     component: Annotated[ComponentRef, Doc("Its part gets the set")] | None = None,
+    replace: Annotated[bool, Doc("An existing set of that name (e.g. MODEL) gets these")] = False,
 ) -> ReferenceSetData:
-    """Create a reference set of exactly these bodies, curves, datums or sketches (or components
-    of the work part). component: in that component's part, from its occurrences or part
-    objects. Apply with nx_edit_component."""
+    """Create a reference set of exactly these bodies, curves, datums, sketches or components.
+    replace: give an existing one these members (MODEL: what assemblies show). component: in
+    that component's part. Apply with nx_edit_component."""
     if not re.match(NAME_PATTERN, name):
         suggestion = re.sub(r"[^A-Za-z0-9_\-]+", "_", name).strip("_")[:64] or "SET"
         fail(
@@ -115,8 +120,17 @@ def nx_create_reference_set(
             comp = common.in_assembly(tx, component, "/component")
             part = comp.Prototype
             tx.require_owned(part, field="/component")
-        if any(str(r.Name).casefold() == name.casefold() for r in part.GetAllReferenceSets()):
-            fail("NX_ALREADY_EXISTS", f"A reference set {name} already exists", field="/name")
+        existing = next(
+            (r for r in part.GetAllReferenceSets() if str(r.Name).casefold() == name.casefold()),
+            None,
+        )
+        if existing is not None and not replace:
+            fail(
+                "NX_ALREADY_EXISTS",
+                f"A reference set {existing.Name} already exists",
+                field="/name",
+                hint="Pass replace=true to give it exactly these members",
+            )
         values = []
         seen: set[int] = set()
         for i, ref in enumerate(objects):
@@ -131,22 +145,30 @@ def nx_create_reference_set(
             seen.add(int(obj.Tag))
             values.append(obj)
     if comp is None:
-        return _create(tx, part, name, values)
+        return _create(tx, part, name, values, existing)
     tx.touch_part(part)  # the component's part changes: the kernel reads it back too
     with common.working_in(tx, comp):
-        return _create(tx, part, name, values)
+        return _create(tx, part, name, values, existing)
 
 
-def _create(tx, part, name, values) -> ReferenceSetData:
+def _create(tx, part, name, values, existing=None) -> ReferenceSetData:
+    """A new set ``name`` of exactly ``values``, or ``existing`` given exactly them."""
     wanted = {int(v.Tag) for v in values}
     with native(default="NX_BUILD_FAILED"):
-        created = part.CreateReferenceSet()
-        created.SetName(name)
-        created.SetAddComponentsAutomatically(False, False)
-        seeded = [m for m in members(tx, created) if int(m.Tag) not in wanted]
-        if seeded:
-            created.RemoveObjectsFromReferenceSet(seeded)
-        created.AddObjectsToReferenceSet(values)
+        if existing is None:
+            created = part.CreateReferenceSet()
+            created.SetName(name)
+            created.SetAddComponentsAutomatically(False, False)
+        else:
+            created = existing
+        have = members(tx, created)
+        extra = [m for m in have if int(m.Tag) not in wanted]
+        if extra:
+            created.RemoveObjectsFromReferenceSet(extra)
+        held = {int(m.Tag) for m in have}
+        missing = [v for v in values if int(v.Tag) not in held]
+        if missing:
+            created.AddObjectsToReferenceSet(missing)
     model.update(tx)
     got = members(tx, created)
     readback.expect(

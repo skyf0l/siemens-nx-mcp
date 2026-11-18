@@ -214,13 +214,14 @@ Promote component bodies into the work assembly, to cut or drill them there only
 
 **Create reference set** · effect `model` · NX 2406: tested; 163 checks in `acceptance/assembly/components.json`
 
-Create a reference set of exactly these bodies, curves, datums or sketches (or components of the work part). component: in that component's part, from its occurrences or part objects. Apply with nx_edit_component.
+Create a reference set of exactly these bodies, curves, datums, sketches or components. replace: give an existing one these members (MODEL: what assemblies show). component: in that component's part. Apply with nx_edit_component.
 
 | Argument | Type | Default | Notes |
 | --- | --- | --- | --- |
 | `name` | string | required | New set name: letters, digits, _ or - (e.g. SOLID) |
 | `objects` | array[1-1000] of Ref | required |  |
 | `component` | Ref | optional | Its part gets the set |
+| `replace` | boolean | `false` | An existing set of that name (e.g. MODEL) gets these |
 
 ### `nx_create_simplified_assembly`
 
