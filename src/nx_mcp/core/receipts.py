@@ -13,7 +13,10 @@ new receipt links the reverted run (``previous``).
 ``store`` needs ``get(op_id)``, ``put(record)`` and ``path(op_id)``; running receipts
 from an earlier session are turned into ``unknown`` by the store's ``recover()``, which
 reads the ``running/`` markers only and starts the retention pruner
-(:class:`OperationStore`: ``RETENTION_DAYS``, ``MAX_RECEIPTS``).
+(:class:`OperationStore`: ``RETENTION_DAYS``, ``MAX_RECEIPTS``). Each one it turns
+``unknown`` also gets an ``unreconciled/`` marker: ``nx_get_status`` lists them
+(:meth:`OperationStore.unreconciled`) until an ``nx_get_operation`` query of it
+drops the marker (:meth:`OperationStore.acknowledge`).
 """
 
 from __future__ import annotations
@@ -192,6 +195,7 @@ def previous_run(existing: dict) -> dict | None:
 
 RETENTION_DAYS = 7  # receipts older than this (by mtime) are pruned
 MAX_RECEIPTS = 20_000  # at most this many receipts are kept: the newest by mtime
+UNRECONCILED_SHOWN = 5  # nx_get_status lists at most this many unreconciled operations
 PRUNE_PAUSE_EVERY = 500  # deletions between short pauses of the background pruner
 _prune_lock = threading.Lock()  # one pruner per process (a dev reload runs recover again)
 
@@ -218,6 +222,8 @@ class OperationStore:
         self.root = Path(root) / ".nx-mcp" / "operations"
         self.root.mkdir(parents=True, exist_ok=True)
         self.running = self.root / "running"  # in-flight markers, made on first use
+        # Operations recover() turned unknown, until acknowledged (made on first use).
+        self.unreconciled_dir = self.root / "unreconciled"
         self.pruner: threading.Thread | None = None
 
     def path(self, operation_id):
@@ -287,7 +293,50 @@ class OperationStore:
                 mutation_outcome="unknown",
                 reason="NX process restarted before final receipt; manual reconciliation required.",
             )
+            # Before the receipt leaves ``running`` (put drops the running marker): a
+            # crash in between still leaves the running marker to recover again.
+            self.unreconciled_dir.mkdir(exist_ok=True)
+            (self.unreconciled_dir / name).touch()
             self.put(record)
+
+    def unreconciled(self, limit: int = UNRECONCILED_SHOWN) -> tuple[list[dict], int]:
+        """``(rows, total)``: the operations :meth:`recover` turned ``unknown`` that no one
+        acknowledged yet (:meth:`acknowledge`), newest first, at most ``limit`` rows of
+        ``{operation_id, tool, part_file, started_at}``. Reads the ``unreconciled/``
+        markers and the receipts they name only; a marker whose receipt is gone (pruned)
+        or no longer ``unknown`` is dropped. Never raises."""
+        rows: list[dict] = []
+        try:
+            names = os.listdir(self.unreconciled_dir) if self.unreconciled_dir.is_dir() else []
+        except OSError:
+            return [], 0
+        for name in names:
+            try:
+                record = json.loads((self.root / (name + ".json")).read_text(encoding="utf-8"))
+            except (OSError, ValueError):
+                record = None
+            if not isinstance(record, dict) or record.get("state") != "unknown":
+                with contextlib.suppress(OSError):
+                    (self.unreconciled_dir / name).unlink(missing_ok=True)
+                continue
+            rows.append({
+                "operation_id": name,
+                "tool": record.get("tool"),
+                "part_file": record.get("part_file"),
+                "started_at": record.get("started_at"),
+            })  # fmt: skip
+        rows.sort(key=lambda r: str(r.get("started_at") or ""), reverse=True)
+        return rows[: max(0, limit)], len(rows)
+
+    def acknowledge(self, operation_id: str) -> bool:
+        """Drop ``operation_id`` from :meth:`unreconciled` (someone checked the model);
+        False when it was not listed."""
+        marker = self.unreconciled_dir / Path(self.path(operation_id)).stem
+        try:
+            marker.unlink()
+        except OSError:
+            return False
+        return True
 
     def start_pruning(self) -> threading.Thread | None:
         """Run :meth:`prune` in a daemon thread (NX's main thread never waits for it);

@@ -203,12 +203,21 @@ class RunningInfo(TypedDict):
     progress: dict | None  # {completed, total} from the receipt
 
 
+class UnreconciledInfo(TypedDict):
+    # newest first: {operation_id, tool, part_file, started_at}
+    operations: list[dict]
+    total: int  # all of them (operations shows at most 5)
+    hint: str
+
+
 class StatusData(TypedDict, total=False):
     bridge: BridgeInfo
     parts: PartsInfo | None
     control: ControlData | None  # None without the NX MCP panel
     workspace: WorkspaceInfo
     operation: RunningInfo | None  # the call NX is running now
+    # only when any: calls NX restarted under (outcome unknown), until acknowledged
+    unreconciled: UnreconciledInfo
 
 
 class OperationData(TypedDict, total=False):
@@ -235,6 +244,8 @@ class OperationData(TypedDict, total=False):
     result_stale: bool  # true: reverted, the result's refs are stale
     arguments: dict | None  # the request, file contents left out (with full)
     omitted: list[str]  # what full would add: result, arguments
+    # true: it was on nx_get_status's unreconciled list; this query dropped it
+    acknowledged: bool
 
 
 class CancelData(TypedDict):
@@ -363,14 +374,40 @@ def _select(data: dict, include) -> dict:
     return {k: v for k, v in data.items() if k in wanted}
 
 
-def _envelope(data: dict, params: dict, warnings=()) -> dict:
+UNRECONCILED_HINT = (
+    "NX restarted while these ran: outcome unknown. Check each part's model before redoing "
+    "the call; nx_get_operation on an operation_id clears it from this list"
+)
+
+
+def unreconciled_info(store) -> UnreconciledInfo | None:
+    """The operations an NX restart left ``unknown`` and nobody acknowledged yet
+    (``OperationStore.unreconciled``), None when there are none; never raises."""
+    if store is None:
+        return None
+    try:
+        rows, total = store.unreconciled()
+    except Exception:
+        return None
+    if not total:
+        return None
+    return {"operations": rows, "total": total, "hint": UNRECONCILED_HINT}
+
+
+def _with_unreconciled(data: dict, store) -> dict:
+    """``data`` plus ``unreconciled`` when there is any, whatever ``include`` picked."""
+    info = unreconciled_info(store)
+    return {**data, "unreconciled": info} if info else data
+
+
+def _envelope(data: dict, params: dict, warnings=(), store=None) -> dict:
     return {
         "tool": "nx_get_status",
         "operation_id": params.get("operation_id"),
         "ok": True,
         "mutation_outcome": "not_applicable",
         "frame": None,
-        "data": _select(data, params.get("include")),
+        "data": _with_unreconciled(_select(data, params.get("include")), store),
         "warnings": list(warnings),
     }
 
@@ -388,7 +425,7 @@ def envelope_from_snapshot(snapshot: dict, params: dict, *, root, build, store=N
             snapshot, store, params.get("operation_id"), shared=_shared(snapshot.get("parts"))
         ),
     }
-    return _envelope(data, params)
+    return _envelope(data, params, store=store)
 
 
 def sidecar_envelope(
@@ -424,7 +461,13 @@ def sidecar_envelope(
     message = str(health.get("message") or "NX did not answer")
     if error and health.get("state") in ("down", "unknown", "not_answering"):
         message += f" ({error.get('message') or error.get('code')})"
-    return _envelope(data, params, [{"code": "NX_UPDATE_WARNING", "message": message}])
+    store = None
+    with contextlib.suppress(Exception):
+        from nx_mcp.core.receipts import OperationStore
+
+        store = OperationStore(root)
+    warnings = [{"code": "NX_UPDATE_WARNING", "message": message}]
+    return _envelope(data, params, warnings, store=store)
 
 
 def _work_component(tx: Tx, session_parts) -> dict | None:
@@ -502,7 +545,8 @@ def nx_get_status(
             status, services.store, tx.operation_id, shared=len(target.agent_parts(services)) >= 2
         ),
     }
-    return _select(data, include)  # type: ignore[return-value]  # the fields include picks
+    # the fields include picks, and the unreconciled operations whatever it picks
+    return _with_unreconciled(_select(data, include), services.store)  # type: ignore[return-value]
 
 
 # ---------------------------------------------------------------------------
@@ -627,6 +671,12 @@ def nx_get_operation(
     authorizes a blind retry."""
     operation = operation.strip()
     record = _record(tx, operation)
+    # Querying an operation an NX restart left unknown acknowledges it: it leaves
+    # nx_get_status's unreconciled list (whoever started it is gone with that NX).
+    acknowledged = False
+    if record.get("state") == "unknown" and "fingerprint" in record:
+        with contextlib.suppress(Exception):
+            acknowledged = bool(tx.services.store.acknowledge(operation))
     state = str(record.get("state") or "unknown")
     reverted = state == "committed" and bool(record.get("reverted_by"))
     stored = record.get("envelope") if isinstance(record.get("envelope"), dict) else None
@@ -666,6 +716,8 @@ def nx_get_operation(
             omitted.append("arguments")
     if omitted:
         out["omitted"] = omitted
+    if acknowledged:
+        out["acknowledged"] = True
     return out
 
 
