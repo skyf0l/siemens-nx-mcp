@@ -26,6 +26,7 @@ NX 2406 findings encoded here:
 from __future__ import annotations
 
 import contextlib
+import fnmatch
 from pathlib import Path
 from typing import Annotated, Any, Literal, TypedDict, cast
 
@@ -168,6 +169,7 @@ class ComponentListData(TypedDict):
     label="List components",
     summary=lambda a, say: (
         "List components"
+        + (f" named {a['name']}" if a.get("name") else "")
         + (f" named *{a['name_contains']}*" if a.get("name_contains") else "")
         + (" with poses" if a.get("include_poses") else "")
     ),
@@ -179,7 +181,9 @@ class ComponentListData(TypedDict):
 def nx_list_components(
     tx: Tx,
     *,
+    name: Annotated[str, Text(64), Doc("Exact, any case; * glob")] | None = None,
     name_contains: Annotated[str, Text(64), Doc("Case-insensitive name filter")] | None = None,
+    max_depth: Annotated[int, Doc("1: top level")] | None = None,
     suppressed: Annotated[bool, Doc("Only suppressed (true) or unsuppressed (false)")]
     | None = None,
     include_poses: bool = False,
@@ -187,13 +191,19 @@ def nx_list_components(
     limit: PageLimit = 20,
 ) -> ComponentListData:
     """List the work part's component occurrences depth first, paged. Rows: id, path, load
-    state, reference set, suppression and, with include_poses, absolute poses."""
+    state, reference set, suppression; poses with include_poses."""
+    if max_depth is not None and max_depth < 1:
+        fail("NX_INVALID_ARGUMENT", "max_depth is 1 or more", field="/max_depth")
     found = []
     hidden = {
         int(c.Tag): (c, component_state.names_of(c)) for c in component_state.non_geometric(tx)
     }
     for c, names in [*parts.components(tx.part), *hidden.values()]:
+        if name is not None and not fnmatch.fnmatchcase(str(c.Name).casefold(), name.casefold()):
+            continue
         if name_contains and name_contains.casefold() not in str(c.Name).casefold():
+            continue
+        if max_depth is not None and len(names) > max_depth:
             continue
         if suppressed is not None and bool(c.IsSuppressed) != suppressed:
             continue

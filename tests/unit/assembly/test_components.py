@@ -94,6 +94,13 @@ def test_list_components_pages_filters_and_reports_load_state(nx):
     assert "translation" not in rest.data["items"][0]
     assert run(nx, "nx_list_components", part="asm", suppressed=True).page["total"] == 1
     assert run(nx, "nx_list_components", part="asm", name_contains="su").page["total"] == 1
+    assert run(nx, "nx_list_components", part="asm", name="*su*").page["total"] == 1
+    assert run(nx, "nx_list_components", part="asm", max_depth=1).page["total"] == 3
+    exact = run(nx, "nx_list_components", part="asm", name="n")  # not "N" inside "SUB/N" only
+    assert [r["path"] for r in exact.data["items"]] == ["SUB/N"]
+    assert run(nx, "nx_list_components", part="asm", name="S").page["total"] == 0  # no substring
+    bad = run(nx, "nx_list_components", part="asm", max_depth=0)
+    assert bad.error["field"] == "/max_depth"
 
 
 def test_absolute_pose_compensates_the_assembly_origin_pivot(nx):

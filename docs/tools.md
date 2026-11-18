@@ -457,11 +457,13 @@ List the NX component groups of the work part's assembly with their member compo
 
 **List components** · effect `read` · NX 2406: tested; 163 checks in `acceptance/assembly/components.json`
 
-List the work part's component occurrences depth first, paged. Rows: id, path, load state, reference set, suppression and, with include_poses, absolute poses.
+List the work part's component occurrences depth first, paged. Rows: id, path, load state, reference set, suppression; poses with include_poses.
 
 | Argument | Type | Default | Notes |
 | --- | --- | --- | --- |
+| `name` | string | optional | Exact, any case; * glob |
 | `name_contains` | string | optional | Case-insensitive name filter |
+| `max_depth` | integer | optional | 1: top level |
 | `suppressed` | boolean | optional | Only suppressed (true) or unsuppressed (false) |
 | `include_poses` | boolean | `false` |  |
 | `offset` | integer | `0` |  |
