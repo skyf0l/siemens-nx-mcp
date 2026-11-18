@@ -188,6 +188,7 @@ CODES: dict[str, str] = {code: cat for cat, (_r, codes, _h) in CATEGORIES.items(
 # NX_NOTE            an informational note, not a model problem (NX default density, ...)
 # NX_UNVERIFIED      an untested NX build could not answer a check: verify the result
 # NX_FOREIGN_MODIFIED a read or view call left a part the agent does not own modified
+# NX_RESERVED        another agent announced work in this NX (nx_set_presence): the call ran
 WARNING_CODES = frozenset(
     {
         "NX_UPDATE_WARNING",
@@ -201,6 +202,7 @@ WARNING_CODES = frozenset(
         "NX_TARGET_UNCHANGED",  # a combine target the call left as it was
         "NX_OFF_SHEET",  # a drawing object lies partly past the sheet edge
         "NX_FOREIGN_MODIFIED",
+        "NX_RESERVED",  # another caller's nx_set_presence announcement runs (advisory)
     }
 )
 RETRY_VALUES = frozenset(

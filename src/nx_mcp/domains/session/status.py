@@ -24,20 +24,21 @@ from __future__ import annotations
 
 import contextlib
 import json
+import os
 import time
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Annotated, Literal, TypedDict
 
-from nx_mcp.core import catalogue, target
+from nx_mcp.core import catalogue, presence, target
 from nx_mcp.core.catalogue import tool
 from nx_mcp.core.errors import fail
 from nx_mcp.core.tx import Tx
 from nx_mcp.core.types import Doc, Items, Text
 from nx_mcp.kit import files, parts, result
 
-SECTIONS = ("bridge", "parts", "control", "workspace", "operation")
-Section = Literal["bridge", "parts", "control", "workspace", "operation"]
+SECTIONS = ("bridge", "parts", "control", "workspace", "operation", "agents")
+Section = Literal["bridge", "parts", "control", "workspace", "operation", "agents"]
 # No schema pattern: the receipt store checks the id and says exactly what is wrong
 # ("too short: 5 of at least 8 characters") instead of "has an invalid format".
 OperationRef = Annotated[str, Text(160), Doc("operation_id of an earlier changing call")]
@@ -222,6 +223,9 @@ class StatusData(TypedDict, total=False):
     operation: RunningInfo | None  # the call NX is running now
     # only when any: calls NX restarted under (outcome unknown), until acknowledged
     unreconciled: UnreconciledInfo
+    # who else uses this NX: callers of the last 30 min (label and task from nx_set_presence,
+    # last call), and the development lock's owner (scripts take it, MCP calls do not)
+    agents: dict
 
 
 class OperationData(TypedDict, total=False):
@@ -428,6 +432,7 @@ def envelope_from_snapshot(snapshot: dict, params: dict, *, root, build, store=N
         "operation": running_info(
             snapshot, store, params.get("operation_id"), shared=_shared(snapshot.get("parts"))
         ),
+        "agents": presence.section(root, me=_caller_of(params), pid=os.getpid()),
     }
     return _envelope(data, params, store=store)
 
@@ -461,6 +466,7 @@ def sidecar_envelope(
         "control": control_data(beat) if beat and health.get("state") != "down" else None,
         "workspace": workspace_info(root),
         "operation": operation,
+        "agents": presence.section(root, me=_caller_of(params), pid=(beat or {}).get("pid")),
     }
     message = str(health.get("message") or "NX did not answer")
     if error and health.get("state") in ("down", "unknown", "not_answering"):
@@ -472,6 +478,11 @@ def sidecar_envelope(
         store = OperationStore(root)
     warnings = [{"code": "NX_UPDATE_WARNING", "message": message}]
     return _envelope(data, params, warnings, store=store)
+
+
+def _caller_of(params: dict) -> str | None:
+    found = target.check_caller((params or {}).get("caller"))
+    return found["id"] if found else None
 
 
 def _work_component(tx: Tx, session_parts) -> dict | None:
@@ -507,7 +518,7 @@ def _work_component(tx: Tx, session_parts) -> dict | None:
 def nx_get_status(
     tx: Tx,
     *,
-    include: Annotated[list[Section], Items(1, 5), Doc("Sections to return (default all)")]
+    include: Annotated[list[Section], Items(1, 6), Doc("Sections to return (default all)")]
     | None = None,
 ) -> StatusData:
     """NX build, bridge state, panel mode, work/display part, workspace root/rules, running
@@ -548,6 +559,7 @@ def nx_get_status(
         "operation": running_info(
             status, services.store, tx.operation_id, shared=len(target.agent_parts(services)) >= 2
         ),
+        "agents": presence.section(root, me=(tx.caller or {}).get("id"), pid=os.getpid()),
     }
     # the fields include picks, and the unreconciled operations whatever it picks
     return _with_unreconciled(_select(data, include), services.store)  # type: ignore[return-value]

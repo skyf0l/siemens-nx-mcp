@@ -41,12 +41,13 @@ from __future__ import annotations
 import contextlib
 import copy
 import json
+import os
 import time
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, NoReturn, cast
 
-from nx_mcp.core import busy, evidence, parking, switching
+from nx_mcp.core import busy, evidence, parking, presence, switching
 from nx_mcp.core import marks as undo_marks
 from nx_mcp.core import target as targets
 from nx_mcp.core.errors import CATEGORIES, NXError, classify, fail, missing_member, pinpoint
@@ -1335,11 +1336,23 @@ def _scale_by_lists(tx, spec, args) -> None:
 
 
 def run(spec, args, ctx: Context) -> dict:
-    """One call through every gate (:func:`_run`); an unchanged retry of the call that just
-    failed is named in its error (:func:`_note_repeated`)."""
-    envelope = _run(spec, args, ctx)
-    _note_repeated(spec, args, ctx, envelope)
-    return envelope
+    """One call through every gate (:func:`_run`), recorded on the presence board
+    (``core/presence.py``: who uses this NX and for what) at its start and end; an unchanged
+    retry of the call that just failed is named in its error (:func:`_note_repeated`)."""
+    root = _board_root(ctx.services)
+    caller = _caller_key(args, ctx)
+    if root is not None:
+        presence.started(root, os.getpid(), caller, tool=spec.name, intent=ctx.intent,
+                         part=_part_text(args, ctx))  # fmt: skip
+    envelope: dict = {}
+    try:
+        envelope = _run(spec, args, ctx)
+        _note_repeated(spec, args, ctx, envelope)
+        return envelope
+    finally:
+        if root is not None:
+            presence.finished(root, os.getpid(), caller, tool=spec.name,
+                              ok=bool(envelope.get("ok")))  # fmt: skip
 
 
 # A caller sending the very call that just failed again, unchanged and next (the same
@@ -1385,6 +1398,41 @@ def _note_repeated(spec, args, ctx: Context, envelope: dict) -> None:
             f"This exact call failed {count} times in a row with {code}: it fails again "
             "unless an argument or the model changes. " + str(error.get("hint") or "")
         ).strip()
+
+
+def _board_root(services):
+    try:
+        return Path(services.workspace.root)
+    except Exception:  # services without a workspace (tests): no board
+        return None
+
+
+def _caller_key(args, ctx) -> str | None:
+    raw = args.get("caller", ctx.caller) if isinstance(args, dict) else ctx.caller
+    found = targets.check_caller(raw)
+    return found["id"] if found else None
+
+
+def _part_text(args, ctx):
+    value = args.get("part", ctx.part) if isinstance(args, dict) else ctx.part
+    return value if isinstance(value, str) else None
+
+
+def _note_reservation(tx, services, caller) -> None:
+    """``NX_RESERVED`` on a changing call while another caller's announcement runs."""
+    root = _board_root(services)
+    if root is None:
+        return
+    held = presence.reservation(root, caller["id"] if caller else None, pid=os.getpid())
+    if held:
+        who = held.get("label") or held["caller"]
+        tx.warn(
+            "NX_RESERVED",
+            f"{who} announced work in this NX until {held['until']}"
+            + (f": {held['task']}" if held.get("task") else "")
+            + ". This call ran; check nx_get_status agents and agree before changing their "
+            "parts or the display",
+        )
 
 
 def _run(spec, args, ctx: Context) -> dict:
@@ -1493,6 +1541,8 @@ def _run(spec, args, ctx: Context) -> dict:
         tx.bound = bound
         _scale_by_lists(tx, spec, raw_args)
         tx.caller = caller
+        if spec.effect != "read":
+            _note_reservation(tx, services, caller)
         if spec.effect == "model":
             tx.snapshot_part = part  # the part ``before`` is of (``tx.touch_part``)
         for code, message in bound.notes:
