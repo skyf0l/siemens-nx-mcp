@@ -109,7 +109,20 @@ def _plain(tx, key, value):
 
 
 def read_style(tx, view, updates=None):
-    """The view's style; ``updates`` (plain values) are committed first."""
+    """The view's style; ``updates`` (plain values) are committed first.
+
+    A read (no ``updates``) builds its settings builder under ``tx.scratch``: the builder
+    belongs to NX's work part, and a read bound to a background drawing marked the
+    engineer's work part (a component of their displayed assembly) and its assembly
+    modified (NX 2606, background run). The scratch makes the drawing the work part for
+    the read and undoes whatever the builder left."""
+    if not updates:
+        with tx.scratch():
+            return _style(tx, view, None)
+    return _style(tx, view, updates)
+
+
+def _style(tx, view, updates):
     b = tx.part.SettingsManager.CreateDrawingEditViewSettingsBuilder([view])
     try:
         b.InheritSettingsFromSelectedObjects(view)

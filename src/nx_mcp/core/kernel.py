@@ -612,6 +612,41 @@ def _gate_ownership(spec, services: Services, args: dict) -> dict | None:  # gat
     return services.modified_flags()
 
 
+def _foreign_flags(spec, services: Services) -> dict | None:  # gate 6r (before)
+    """IsModified of the parts the agent does not own, before a read or view call: gate 6
+    undoes a model call that changes them; a read cannot be undone that way, so it says
+    so (:func:`_note_foreign`). Found live: reads whose NX calls made objects in the
+    engineer's work part (UF AskArcData, a settings builder) left it modified."""
+    if spec.effect not in ("read", "view"):
+        return None
+    try:
+        return services.modified_flags()
+    except Exception:
+        return None
+
+
+def _note_foreign(services: Services, tx: Tx, flags: dict | None) -> None:  # gate 6r (after)
+    if not flags:
+        return
+    try:
+        after = services.modified_flags()
+    except Exception:
+        return
+    changed = sorted(k for k, was in flags.items() if not was and after.get(k))
+    if not changed:
+        return
+    names = []
+    for key in changed[:5]:
+        with contextlib.suppress(Exception):
+            names.append(targets.file_name(targets.part_by_key(services, key)))
+    tx.warn(
+        "NX_FOREIGN_MODIFIED",
+        f"This {tx.spec.name} call left {', '.join(names) or len(changed)} marked modified, a "
+        "part the agent does not own: NX will ask the engineer to save it on close. Tell "
+        "the engineer it holds no change of yours; report it as an NX MCP bug",
+    )
+
+
 def _check_ownership_after(services: Services, flags: dict | None) -> None:  # gate 6 (after)
     if flags is None:
         return
@@ -1349,6 +1384,7 @@ def run(spec, args, ctx: Context) -> dict:
         )
         _gate_requires(spec, services, explicit=part_text is not None)  # 4
         flags = _gate_ownership(spec, services, checked.args)  # 6
+        foreign = _foreign_flags(spec, services)  # 6r
         part = services.work_part()
         if spec.effect != "read":  # 7
             record, replay = receipts.begin(
@@ -1406,6 +1442,7 @@ def run(spec, args, ctx: Context) -> dict:
             fail("NX_ERROR", f"{spec.name} returned {type(data).__name__}, not an object")
         bound.check()  # 4s (after): the switched target is still the work part
         _check_ownership_after(services, flags)  # 6 (after)
+        _note_foreign(services, tx, foreign)  # 6r (after)
         changes = None
         if spec.effect == "model":
             seen, after = _readback_parts(spec, services, tx, part, before, mark)  # 11

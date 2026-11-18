@@ -379,12 +379,16 @@ def test_refreshers_run_as_before_without_a_switch():
 # none: a read is bound to its part
 
 
-def test_a_read_is_bound_to_its_part_without_any_nx_call():
+def test_a_read_works_in_its_part_quietly_and_puts_the_work_part_back():
+    """A read's NX calls make their objects in the work part: NX 2606 reads bound only by
+    services.bound left the engineer's work part modified. The target is the quiet work
+    part for the call (no redraw), then the engineer's work part comes back."""
     nx = _nx()
     r = call(nx, READ, part="plate")
     assert r.ok and r.data["part"] == "plate", r
-    assert [(nx.plate, nx.part, nx.part, MODELING)] == SEEN and nx.session.calls == []
-    assert services(nx).bound is None and services(nx).work_part() is nx.part
+    assert [(nx.plate, nx.plate, nx.part, MODELING)] == SEEN  # display never moved
+    assert _switches(nx) == ["SetWorkPartQuietly", "SetWork"]
+    assert services(nx).bound is None and _state(nx) == (nx.part, nx.part)
 
 
 def test_a_bound_reads_scratch_geometry_is_built_in_its_part():

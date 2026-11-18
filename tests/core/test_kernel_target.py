@@ -405,7 +405,8 @@ def test_a_read_naming_the_refs_part_that_is_not_the_work_part_runs_there():
     r = run(nx, "nx_get_feature", feature=made.data["feature"]["id"], part="work")
     assert r.ok and r.data["feature"]["id"] == made.data["feature"]["id"], r
     assert r.part == {"id": _ref(nx, nx.part), "file": "work.prt", "from": "part"}
-    assert nx.session.Parts.Work is plate and not nx.session.calls  # a read never switches
+    assert nx.session.Parts.Work is plate  # the engineer's work part is back after the read
+    assert [name for name, _ in nx.session.calls][:1] == ["SetWorkPartQuietly"]  # quiet, no redraw
 
 
 def test_a_ref_of_another_kind_still_pins_its_part():

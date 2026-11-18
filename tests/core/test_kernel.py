@@ -1164,3 +1164,29 @@ def test_builders_first_refusal_is_remembered_on_an_untested_build(tmp_path, mon
     assert failed["error"]["code"] == "NX_VERSION_UNSUPPORTED"
     assert failed["error"]["details"]["member"].endswith("BlockFeatureBuilder.CreateX1|CreateX")
     assert evidence.version_failures()[0]["tool"] == "nx_create_block"
+
+
+def test_a_read_that_leaves_a_foreign_part_modified_says_so(tmp_path, monkeypatch):
+    """Gate 6r: reads cannot be undone like model calls; NX 2606 reads left the engineer's
+    part modified (an object made in NX's work part). The read warns NX_FOREIGN_MODIFIED."""
+    monkeypatch.setattr(evidence, "_CACHE", {"nx_get_count": {"v2406": {}}})
+    svc = FakeServices(tmp_path, owns_all=False)
+    svc.own(svc.part)
+    engineer = FakePart(tmp_path / "engineer.prt")
+    engineer.IsModified = False
+    svc.extra_parts.append(engineer)
+    assert not run(svc, "nx_get_count")["warnings"]  # an honest read: nothing to say
+
+    def sloppy(tx, *, kind="feature"):
+        engineer.IsModified = True
+        return {"count": 0}
+
+    spec = SPECS["nx_get_count"]
+    object.__setattr__(spec, "handler", sloppy)
+    try:
+        read = run(svc, "nx_get_count")
+    finally:
+        object.__setattr__(spec, "handler", tools.nx_get_count)
+    assert read["ok"]
+    codes = [w["code"] for w in read["warnings"]]
+    assert codes == ["NX_FOREIGN_MODIFIED"] and "engineer.prt" in read["warnings"][0]["message"]
