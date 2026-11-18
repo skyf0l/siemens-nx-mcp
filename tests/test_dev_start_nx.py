@@ -152,6 +152,19 @@ def test_nothing_installed_says_how_to_choose(tmp_path, env):
         dev_start_nx.resolve_nx_root(None, env, FakeWinreg({}))
 
 
+def test_a_user_dir_without_the_startup_app_is_refused_before_nx_starts(tmp_path):
+    """Otherwise NX starts without the host and the wait for its bridge runs to --wait."""
+    good = tmp_path / "nx_app"
+    (good / "startup").mkdir(parents=True)
+    (good / "startup" / "nx_mcp_startup.py").write_text("# nx: threaded\n")
+    assert dev_start_nx.user_dir_problem(good) is None
+    assert "has no startup/nx_mcp_startup.py" in dev_start_nx.user_dir_problem(tmp_path)
+    assert "forward slashes" not in dev_start_nx.user_dir_problem(tmp_path)
+    # "D:\work\repo\nx_app" typed in Git Bash arrives without its backslashes.
+    eaten = dev_start_nx.user_dir_problem(Path("D:workreponx_app"))
+    assert "lost its backslashes" in eaten and "forward slashes" in eaten
+
+
 def test_registry_errors_and_missing_winreg_are_not_fatal(tmp_path, env, monkeypatch):
     class Broken(FakeWinreg):
         def OpenKey(self, parent, name):

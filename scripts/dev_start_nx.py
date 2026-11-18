@@ -204,6 +204,29 @@ def nx_pids() -> list[int]:
     return [int(line.split(",")[1].strip('"')) for line in out.splitlines() if "ugraf.exe" in line]
 
 
+STARTUP_APP = Path("startup") / "nx_mcp_startup.py"
+
+
+def user_dir_problem(user_dir: Path) -> str | None:
+    """Why NX started with ``user_dir`` would load no NX MCP host, or None. Checked before
+    NX starts: otherwise NX runs without a bridge and the wait only ends at --wait."""
+    if (user_dir / STARTUP_APP).is_file():
+        return None
+    text = str(user_dir)
+    # "D:\work\repo\nx_app" through Git Bash arrives as "D:workreponx_app".
+    mangled = len(text) > 2 and text[1] == ":" and not any(c in text[2:] for c in "\\/")
+    return (
+        f"--user-dir {text} has no {STARTUP_APP.as_posix()}: NX would start without the NX MCP "
+        "host. Pass the repository's nx_app folder"
+        + (
+            " (the path lost its backslashes: a POSIX shell such as Git Bash removes them; "
+            "write it with forward slashes, C:/.../nx_app, or quote it)"
+            if mangled
+            else ""
+        )
+    )
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
@@ -221,6 +244,10 @@ def main() -> int:
         "--nx-root", type=Path, help="NX installation folder (default: found automatically)"
     )
     args = parser.parse_args()
+    problem = user_dir_problem(args.user_dir) if args.user_dir else None
+    if problem:
+        print(problem)
+        return 2
     if nx_pids():
         print(f"NX is already running: {nx_pids()}")
         return 1
