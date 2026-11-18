@@ -969,6 +969,22 @@ def test_scale_budget_grows_with_the_input_up_to_the_cap():
     assert heavy.budget() == 1800.0
 
 
+def test_the_kernel_scales_the_budget_by_the_longest_list_argument():
+    """Every list-taking tool, not only those that remember tx.scale_budget (30 sketch
+    dimensions in one call hit the fixed 30 s of a light call)."""
+    from nx_mcp.core import kernel
+
+    model = tx_module.Tx(None, SimpleNamespace(cost="light", effect="model"), operation_id=None)
+    kernel._scale_by_lists(model, model.spec, {"items": list(range(30)), "name": "x"})
+    assert model.budget() == 30.0 + 30 * kernel.LIST_ITEM_SECONDS["model"]
+    one = tx_module.Tx(None, SimpleNamespace(cost="light", effect="model"), operation_id=None)
+    kernel._scale_by_lists(one, one.spec, {"items": [1]})
+    assert one.budget() == 30.0  # one item: the cost class alone
+    read = tx_module.Tx(None, SimpleNamespace(cost="light", effect="read"), operation_id=None)
+    kernel._scale_by_lists(read, read.spec, {"items": list(range(500))})
+    assert read.budget() == 30.0  # reads scale where they learn their size (scale_budget)
+
+
 # -- undo, re-run and redo ------------------------------------------------------------
 
 

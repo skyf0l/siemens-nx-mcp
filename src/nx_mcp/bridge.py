@@ -132,9 +132,43 @@ def queue_timeout(method: str, base: float = QUEUE_TIMEOUT) -> float:
     return min(base, READ_QUEUE_TIMEOUT) if _effect(method) == "read" else base
 
 
+# The kernel grows a model or view call's budget with its longest list argument, up to
+# core/tx.py SCALED_BUDGET_CAP_SECONDS (kernel._scale_by_lists, LIST_ITEM_SECONDS): such a
+# call may run that long plus 30 s, like a heavy one, or its caller would stop waiting at
+# DISPATCHER_TIMEOUT while NX still works through a long list (an ``unknown`` outcome).
+LIST_SCALED_EFFECTS = ("model", "view")
+LIST_SCALED_RUN_SECONDS = 330.0
+
+
+def _is_list(hint: Any) -> bool:
+    import types
+    import typing
+
+    origin = typing.get_origin(hint)
+    if origin is typing.Annotated:
+        return _is_list(typing.get_args(hint)[0])
+    if origin in (typing.Union, types.UnionType):
+        return any(_is_list(a) for a in typing.get_args(hint))
+    return origin is list or hint is list
+
+
+def _list_scaled(method: str) -> bool:
+    """Whether the kernel may scale ``method``'s budget by a list argument."""
+    try:
+        from nx_mcp.core import catalogue
+
+        spec = catalogue.get(method)
+    except Exception:
+        return False
+    if getattr(spec, "effect", None) not in LIST_SCALED_EFFECTS:
+        return False
+    return any(_is_list(p.hint) for p in getattr(spec, "params", {}).values())
+
+
 def run_timeout(method: str, base: float = DISPATCHER_TIMEOUT) -> float:
     """How long NX may run ``method`` once started before its caller stops waiting."""
-    return max(base, COST_RUN_SECONDS.get(_cost(method) or "", 0.0))
+    scaled = LIST_SCALED_RUN_SECONDS if _list_scaled(method) else 0.0
+    return max(base, COST_RUN_SECONDS.get(_cost(method) or "", 0.0), scaled)
 
 
 def dev_python_seconds(params: dict[str, Any] | None) -> float:

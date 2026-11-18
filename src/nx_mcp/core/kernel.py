@@ -1317,6 +1317,22 @@ class _Phases(dict):
         self._at = now
 
 
+# Seconds of budget per item of a call's longest list argument (gate 9 budget): a list
+# of 30 sketch dimensions must not hit the fixed 30 s of a light call, and every
+# list-taking tool gets this without remembering ``tx.scale_budget``. A tool that knows
+# a better per-item cost still calls it; the larger budget wins (capped).
+LIST_ITEM_SECONDS = {"model": 2.0, "view": 1.0}
+
+
+def _scale_by_lists(tx, spec, args) -> None:
+    if not isinstance(args, dict):
+        return
+    longest = max((len(v) for v in args.values() if isinstance(v, list)), default=0)
+    per_item = LIST_ITEM_SECONDS.get(spec.effect)
+    if longest > 1 and per_item:
+        tx.scale_budget(longest, per_item)
+
+
 def run(spec, args, ctx: Context) -> dict:
     services = ctx.services
     operation_id = ctx.operation_id or new_operation_id()
@@ -1421,6 +1437,7 @@ def run(spec, args, ctx: Context) -> dict:
         tx.mark = mark
         tx.target = target
         tx.bound = bound
+        _scale_by_lists(tx, spec, raw_args)
         tx.caller = caller
         if spec.effect == "model":
             tx.snapshot_part = part  # the part ``before`` is of (``tx.touch_part``)
