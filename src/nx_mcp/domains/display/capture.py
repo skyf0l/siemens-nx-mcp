@@ -32,7 +32,8 @@ the part unmodified; ``style=studio`` and ``lighting`` mark it modified although
 put back (NX stores them in the part), which ``marks_part_modified`` (true only when this
 capture set the flag; a part modified before stays so) and a warning report.
 ``hidden_sketches`` and ``hidden_datums`` count the sketches and the datum objects (a
-datum CSYS is its planes, axes and point too) blanked for the capture only. A part that
+datum CSYS is its planes, axes and point too) blanked for the capture only; in an
+assembly they include the occurrences in every component. A part that
 is not displayed is shown for the capture (gate 4s) with its own stored camera, which
 may frame something else: ``fit`` then defaults to true.
 
@@ -391,10 +392,10 @@ def _render(tx, part, out, temp, *, on_sheet, fit, aim, quality, style, backdrop
         tx.frame = "display_part_absolute"
     chosen = None if style == "current" else style
     out["style"] = style if on_sheet else chosen or out["camera"].get("style") or style
-    hide = display.capture_clutter(tx, part) if hide_sketches and not on_sheet else []
-    sketches = {int(x.Tag) for x in getattr(part, "Sketches", []) or []}
-    out["hidden_sketches"] = sum(1 for x in hide if int(x.Tag) in sketches)
-    out["hidden_datums"] = len(hide) - out["hidden_sketches"]
+    clutter = display.capture_clutter(tx, part) if hide_sketches and not on_sheet else {}
+    hide = [obj for group in clutter.values() for obj in group]
+    out["hidden_sketches"] = len(clutter.get("sketch", []))
+    out["hidden_datums"] = len(clutter.get("datum", []))
     with tx.scratch() if hide else contextlib.nullcontext():
         try:
             for obj in hide:

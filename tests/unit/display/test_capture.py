@@ -319,6 +319,19 @@ def test_sketches_and_datums_are_hidden_for_the_capture_and_come_back():
     )
 
 
+def test_component_sketches_and_datums_are_hidden_in_an_assembly_capture():
+    from tests.unit.display.test_visibility import assembly_nx
+
+    nx, _asm, comp, comps = assembly_nx()
+    ok = run(nx, "nx_capture_view", part="work")
+    assert ok.ok, ok
+    # One sketch and one datum plane per component occurrence; curves and bodies stay.
+    assert ok.data["hidden_sketches"] == 2 and ok.data["hidden_datums"] == 2
+    shown = [o for c in comps for o in c.occurrences.values()]
+    assert len(shown) == 4 and not any(o.IsBlanked for o in shown)  # put back
+    assert not any(o.IsBlanked for o in [*comp.Sketches, *comp.Datums])  # prototypes untouched
+
+
 def test_nothing_is_hidden_while_a_sketch_is_active():
     nx = display_nx()
     sketch, _datum, _hidden = _clutter(nx)

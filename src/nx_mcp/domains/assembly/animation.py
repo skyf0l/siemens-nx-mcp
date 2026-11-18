@@ -157,7 +157,8 @@ def _fit_motion(tx, view, points) -> None:
 def _clean_view(tx, part, view, hide):
     """Datums, sketches and the WCS hidden for the block (the scratch undo restores the
     blanking too)."""
-    clutter = display.capture_clutter(tx, part) if hide else []
+    found = display.capture_clutter(tx, part) if hide else {}
+    clutter = [obj for group in found.values() for obj in group]
     wcs = getattr(part, "WCS", None) if hide else None
     shown_wcs = False
     try:

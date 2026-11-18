@@ -707,13 +707,22 @@ def in_assembly(part, objects) -> list:
     return out
 
 
-def capture_clutter(tx, part) -> list:
-    """Shown finished sketches and datums of ``part`` (none while a sketch is active:
-    hiding is then skipped, the edited sketch stays as it is)."""
+CLUTTER_KINDS = ("sketch", "datum")
+
+
+def capture_clutter(tx, part) -> dict[str, list]:
+    """``{"sketch": [...], "datum": [...]}``: the shown finished sketches and datums of
+    ``part`` and, in an assembly, their occurrences in every component (a picture of an
+    assembly otherwise keeps each component's sketch lines and datum CSYS). Empty while
+    a sketch is active: hiding is then skipped, the edited sketch stays as it is."""
     if getattr(tx.session, "ActiveSketch", None) is not None:
-        return []
-    values = list(getattr(part, "Sketches", []) or []) + datums(part)
-    return [v for v in values if not bool(getattr(v, "IsBlanked", True))]
+        return {kind: [] for kind in CLUTTER_KINDS}
+    own = of_kinds(part, CLUTTER_KINDS)
+    shown, _partial = component_kinds(tx, part, CLUTTER_KINDS)
+    return {
+        kind: [v for v in own[kind] + shown[kind] if not bool(getattr(v, "IsBlanked", True))]
+        for kind in CLUTTER_KINDS
+    }
 
 
 # ---- dynamic sections -----------------------------------------------------------------------
