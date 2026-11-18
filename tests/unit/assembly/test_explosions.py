@@ -212,6 +212,20 @@ def test_create_and_edit_show_the_explosion_in_the_work_view_unless_display_fals
     assert bad.mutation_outcome == "rolled_back" and bad.error["details"]["check"] == "view"
 
 
+def test_fit_false_shows_an_explosion_and_keeps_the_camera(nx):
+    made = run(nx, "nx_create_explosion", name="E1", fit=False,
+               placements=[{"component": nx.b.ref, "offset": [0, 0, 40]}])  # fmt: skip
+    assert made.ok and made.data["views"] and not nx.fitted, made
+    ex = made.data["explosion"]["id"]
+    edited = run(nx, "nx_edit_explosion", explosion=ex,  # already shown: no fit
+                 placements=[{"component": nx.a.ref, "offset": [0, 0, 5]}])  # fmt: skip
+    run(nx, "nx_set_explosion_display", part="asm", fit=False)
+    shown = run(nx, "nx_set_explosion_display", explosion=ex, fit=False)
+    assert edited.ok and shown.ok and not nx.fitted
+    run(nx, "nx_set_explosion_display", part="asm")
+    assert nx.fitted  # the default still fits
+
+
 def test_explosion_is_not_shown_while_a_drawing_sheet_is_open(nx):
     from types import SimpleNamespace as NS
 

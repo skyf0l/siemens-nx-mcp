@@ -157,6 +157,7 @@ Create a named explosion of the work assembly and show it in its work view. plac
 | `name` | string | required | Object name |
 | `placements` | array[1-1000] of object {component, offset, pose} | optional |  |
 | `display` | boolean | `true` | Show it in the work view; false keeps the view as it is |
+| `fit` | boolean | `true` | false: keep the camera |
 
 ### `nx_create_explosion_trace`
 
@@ -592,6 +593,7 @@ Show an explosion in a view, or the assembled (unexploded) state when explosion 
 | `explosion` | Ref | optional | Explosion id 'ex:N', not its name |
 | `drawing_view` | Ref | optional | Ref: drawing_view |
 | `model_view` | Ref | optional | Modeling view 'mv:N' (nx_get_explosion model_views) |
+| `fit` | boolean | `true` | false: keep the camera |
 
 ### `nx_update_assembly`
 
