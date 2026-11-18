@@ -350,6 +350,7 @@ def test_animation_renders_frames_and_restores_poses(nx, monkeypatch):
 
     monkeypatch.setattr(capture, "studio_png", render)
     _solid(nx, nx.b)
+    nx.regenerated.clear()
     ok = run(nx, "nx_export_explosion_animation", explosion=ex, path="out/e.html", frames=3,
              fps=2, width=320, height=240, fit=False)  # fmt: skip
     assert ok.ok, ok
@@ -357,6 +358,8 @@ def test_animation_renders_frames_and_restores_poses(nx, monkeypatch):
     assert ok.data["frame_count"] == 3 and ok.data["path"] == "out/e.html"
     assert ok.data["trace_count"] == 1
     assert (nx.root / "out" / "e.html").read_text().count("data:image/png;base64,") == 3
+    # one regeneration for the first frame and one on restoring, a cheap refresh between
+    assert len(nx.regenerated) == 2 and len(nx.refreshed) == 2
     assert nx.assembly.explosions[0].pose(nx.b)[0] == pytest.approx([30, 0, 60])
     view = nx.asm.ModelingViews.WorkView
     assert nx.assembly.view_explosion.get(int(view.Tag), 0) == 0

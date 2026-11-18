@@ -102,6 +102,19 @@ def regenerate(tx):
             tx.uf.Disp.RegenerateDisplay()
 
 
+def refresh(tx):
+    """Redraw the graphics window without regenerating it (interactive NX only): enough
+    for a Studio frame after explosion moves or blanking.
+
+    NX 2606 measured on a ~800-component assembly: ``RegenerateDisplay`` 0.67 s,
+    ``Refresh`` 0.01 s; Studio frames after moves, a blank and an unblank were the same
+    image with either and with none."""
+    if not tx.session.IsBatch:
+        with native(default="NX_ERROR"):
+            disp = tx.uf.Disp
+            (disp.Refresh if hasattr(disp, "Refresh") else disp.RegenerateDisplay)()
+
+
 def shifted(shift):
     """A target for :func:`apply`: the inherited pose moved by ``shift`` (assembly axes)."""
     return lambda base: kpose.relative(base, [float(v) for v in shift])

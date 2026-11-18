@@ -268,7 +268,8 @@ def nx_export_explosion_animation(
                     tx.nx.Session.MarkVisibility.Invisible, "NX MCP: animation frame"
                 )
                 exploded.refresh_traces(tx, ex, mark)
-                exploded.regenerate(tx)
+                # one full regeneration, then a refresh per frame (exploded.refresh)
+                (exploded.refresh if index else exploded.regenerate)(tx)
                 if index == 0 and points:
                     _fit_motion(tx, view, points)
                 frame = folder / f"{index:03d}.png"
