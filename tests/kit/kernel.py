@@ -14,7 +14,9 @@ tools is the fake objects' ``IsBlanked``/``Color``/``transparency``/``highlighte
 from __future__ import annotations
 
 import contextlib
+import shutil
 import tempfile
+import weakref
 from pathlib import Path
 from types import SimpleNamespace as NS
 
@@ -134,7 +136,15 @@ class KitServices(Services):
         from nx_mcp.workspace import Workspace
 
         self.fake = fake
-        self.root = Path(root or tempfile.mkdtemp(prefix="nx-kit-")).resolve()  # no 8.3 names
+        if root is None:
+            # A temporary folder of its own, removed with these services (or at exit). The
+            # workspace is one level down so files kept "outside the workspace" (NX's
+            # syslog, tests/kit/parts.py) land in it too: never left in the user's TEMP.
+            base = Path(tempfile.mkdtemp(prefix="nx-kit-"))
+            weakref.finalize(self, shutil.rmtree, base, ignore_errors=True)
+            root = base / "workspace"
+            root.mkdir()
+        self.root = Path(root).resolve()  # no 8.3 names
         self.workspace = Workspace(self.root)
         self.store = OperationStore(self.root)
         self.build = build
