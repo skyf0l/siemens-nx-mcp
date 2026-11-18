@@ -265,7 +265,7 @@ def test_a_self_overlapping_solid_is_an_error_naming_its_faces():
 def test_self_overlap_is_examined_on_a_bounded_number_of_solids(monkeypatch):
     from nx_mcp.domains.inspection import health
 
-    monkeypatch.setattr(health, "CLASH_BODIES", 2)
+    monkeypatch.setattr(health, "CLASH_TOTAL_FACES", 12)  # two 6-face blocks
     nx = inspection_nx()
     for i in range(3):
         nx.block(1, 1, 1, origin=(3 * i, 0, 0))
@@ -279,7 +279,7 @@ def test_self_overlap_is_examined_on_a_bounded_number_of_solids(monkeypatch):
     (note,) = ok.data["issues"]
     assert note["severity"] == "info" and note["kind"] == "self_intersection"
     assert note["message"].startswith("1 solid bodies were not examined for self-overlap")
-    assert "stops at 2 solids" in note["message"] and "clash: true" in note["message"]
+    assert "stops at 12 faces" in note["message"] and "clash: true" in note["message"]
     forced = run(nx, "nx_check_model", clash=True)
     assert forced.data["issues"] == [] and len(seen) == 5
     assert forced.data["complete"] is True and forced.data["skipped"] == []

@@ -12,8 +12,9 @@ volume and box, since a hollow part is often intended); it does not run a model 
 Examine Geometry runs on NX's main thread and one body's check cannot be interrupted; its
 time grows faster than the face count (about an hour on a 17,627-face solid, NX 2406).
 By default it examines solids of at most ``kit.bodies.CLASH_FACES`` faces, and per call
-at most ``CLASH_BODIES`` solids, ``CLASH_TOTAL_FACES`` faces and ``CLASH_SECONDS``
-seconds; every solid left out gets an info issue. The void check reads every edge's faces
+at most ``CLASH_TOTAL_FACES`` faces and ``CLASH_SECONDS`` seconds (no solid count: the
+cost follows faces, so a hundred small fasteners are cheap); every solid left out gets an
+info issue. The void check reads every edge's faces
 (slow on very large solids): it skips solids over ``CLASH_FACES`` faces with an info issue
 too. ``clash=True`` examines every solid for both until the call's cost budget is spent.
 Shared prototypes are checked once. ``healthy`` speaks for what was examined only:
@@ -41,7 +42,6 @@ from nx_mcp.kit import bodies, deform, expr, measure, parts, positioning, result
 from nx_mcp.kit import features as kfeatures
 
 # Self-overlap (Examine Geometry) per call by default; clash=True lifts these limits.
-CLASH_BODIES = 50  # solids examined
 CLASH_TOTAL_FACES = 10_000  # faces of the examined solids, together
 CLASH_SECONDS = 60.0  # no further solid is examined after this
 CLASH_COST = "minutes to an hour per large solid, NX frozen meanwhile"
@@ -216,9 +216,7 @@ def clashes(tx, solids, *, force: bool = False, skipped=None) -> list[Issue]:
             _skip(skipped, "self_intersection", "face_limit", faces)
             continue
         spent = not force and (
-            examined >= CLASH_BODIES
-            or total + faces > CLASH_TOTAL_FACES
-            or time.monotonic() - started > CLASH_SECONDS
+            total + faces > CLASH_TOTAL_FACES or time.monotonic() - started > CLASH_SECONDS
         )
         if not left and not spent and _budget_spent(tx):
             reason = "budget"
@@ -236,7 +234,7 @@ def clashes(tx, solids, *, force: bool = False, skipped=None) -> list[Issue]:
             why = "the call's time budget was spent"
         else:
             why = (
-                f"the check stops at {CLASH_BODIES} solids, {CLASH_TOTAL_FACES:,} faces or "
+                f"the check stops at {CLASH_TOTAL_FACES:,} faces or "
                 f"{CLASH_SECONDS:g} s per call; pass clash: true to examine them all ({CLASH_COST})"
             )
         issues.append(
