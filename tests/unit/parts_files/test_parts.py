@@ -857,3 +857,41 @@ def test_a_drafting_sketch_nx_left_active_does_not_block_the_save(nx, drawing_pa
     ok = call(nx, tools.nx_save_part, part=nx.ref_of(drawing_part, "part"))
     assert ok.ok, ok
     active.Deactivate.assert_called_once()
+
+
+# ---- partially loaded parts ----
+class _Unreadable:
+    """NX's ComponentAssembly of a part it loaded only partially: every read raises."""
+
+    def __getattr__(self, name):
+        raise NXException(641097, "Part is only partially loaded")
+
+
+def test_close_part_skips_parts_whose_structure_nx_did_not_load(nx):
+    """A partially loaded sub-assembly (or a rebuilt file NX refused as a component)
+    raises on ComponentAssembly: closing any other part must not walk into it."""
+    blk = nx.new_part("pl/blk.prt")
+    sub = nx.new_part("pl/sub.prt")
+    sub.IsFullyLoaded = False
+    sub.ComponentAssembly = _Unreadable()
+    ok = call(nx, tools.nx_close_part, part="blk", save=False)
+    assert ok.ok and blk not in nx.session.Parts, ok
+    assert not tools.parts.structure_loaded(sub)
+    with pytest.raises(Exception, match="only partially loaded"):
+        tools.parts.components(sub)  # a clean NX_NOT_LOADED, never NX's 641097
+    closed = call(nx, tools.nx_close_part, part="sub", save=False)  # the partial one itself
+    assert closed.ok and sub not in nx.session.Parts, closed
+
+
+def test_open_part_reports_why_nx_refused_the_file(nx, root):
+    from types import SimpleNamespace as NS
+
+    nx.new_part("pl/rebuilt.prt").Save()
+    nx.session.Parts.remove(next(p for p in nx.session.Parts if p.FullPath.endswith("rebuilt.prt")))
+    nx.session.Parts.OpenBase = lambda path: (None, NS(
+        NumberUnloadedParts=1, GetPartName=lambda i: path, GetStatus=lambda i: 641032,
+        Dispose=lambda: None))  # fmt: skip
+    bad = call(nx, tools.nx_open_part, path="pl/rebuilt.prt")
+    assert bad.error["code"] == "NX_NOT_LOADED" and bad.error["field"] == "/path", bad
+    assert bad.error["details"]["nx_code"] == 641032
+    assert "different part" in bad.error["message"] and "close the assemblies" in bad.error["hint"]

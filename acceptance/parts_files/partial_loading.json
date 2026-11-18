@@ -1,0 +1,31 @@
+{
+ "covers": {"nx_close_part": [], "nx_open_part": [], "nx_save_part": []},
+ "fixture": null,
+ "part": "new",
+ "steps": [
+  {"call": "nx_create_part", "setup": true, "args": {"path": "$run/pl_leaf.prt", "units": "mm"}},
+  {"call": "nx_create_primitive", "setup": true, "args": {"part": "pl_leaf", "shape": "block", "length": 10, "width": 10, "height": 10}},
+  {"call": "nx_save_part", "setup": true, "args": {"part": "pl_leaf"}},
+  {"call": "nx_create_part", "setup": true, "args": {"path": "$run/pl_sub.prt", "units": "mm", "display": true}},
+  {"call": "nx_create_component", "setup": true, "args": {"part": "pl_sub", "path": "$run/pl_leaf.prt", "name": "LEAF"}},
+  {"call": "nx_save_part", "setup": true, "args": {"part": "pl_sub"}},
+  {"call": "nx_create_part", "setup": true, "args": {"path": "$run/pl_top.prt", "units": "mm", "display": true}},
+  {"call": "nx_create_component", "setup": true, "args": {"part": "pl_top", "path": "$run/pl_sub.prt", "name": "SUB"}},
+  {"call": "nx_save_part", "setup": true, "args": {"part": "pl_top"}},
+  {"call": "nx_close_part", "setup": true, "args": {"part": "pl_top"}},
+  {"call": "nx_close_part", "setup": true, "args": {"part": "pl_sub"}},
+  {"call": "nx_close_part", "setup": true, "args": {"part": "pl_leaf"}},
+  {"call": "nx_open_part", "save": "top", "args": {"path": "$run/pl_top.prt"},
+   "expect": {"data.already_loaded": false}},
+  {"call": "nx_list_components", "args": {"part": "pl_top", "name_contains": "sub"},
+   "expect": {"data.items": {"count": 1}, "data.items.0.load_state": "partially_loaded"}},
+  {"call": "nx_create_part", "setup": true, "args": {"path": "$run/pl_other.prt", "units": "mm"}},
+  {"call": "nx_close_part", "args": {"part": "pl_other", "save": false},
+   "expect": {"mutation_outcome": "committed", "data.closed_count": 1}},
+  {"call": "nx_open_part", "args": {"path": "$run/pl_sub.prt", "load_components": true},
+   "expect": {"data.already_loaded": true, "data.components_loaded": 1}},
+  {"call": "nx_list_components", "args": {"part": "pl_top"},
+   "expect": {"data.items": {"count": 2}, "data.items.0.load_state": "fully_loaded", "data.items.1.load_state": "fully_loaded"}},
+  {"call": "nx_close_part", "setup": true, "args": {"part": "pl_top"}}
+ ]
+}

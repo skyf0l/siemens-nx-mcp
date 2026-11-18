@@ -432,7 +432,7 @@ def nx_open_part(
             parts.check_new_name(tx, source)
     already = part is not None
     if already and _foreign(tx, part):
-        return _reused_foreign(tx, part)
+        return _reused_foreign(tx, part, load_components=load_components)
     failed: list[dict] = []
     if part is None:
         with native(), parts.loading_as_saved(tx):  # components: from their saved folders
@@ -441,6 +441,17 @@ def nx_open_part(
         if status is not None and hasattr(status, "Dispose"):
             with contextlib.suppress(Exception):
                 status.Dispose()
+        if part is None:  # NX refused the file itself: its status says why
+            own = [f for f in failed if f["file"].casefold() == source.name.casefold()]
+            first = (own or failed or [{}])[0]
+            fail(
+                "NX_NOT_LOADED",
+                f"NX did not open {source.name}: {first.get('reason') or 'no reason given'}",
+                field="/path",
+                hint="A loaded assembly may hold the part this file replaced: close the "
+                "assemblies that use it (nx_list_parts) and open it again",
+                details={"nx_code": first.get("nx_code"), "unloaded": failed[:20]},
+            )
     tx.worked_in = part
     parts.explicit(tx, part)
     shown = parts.present(tx, part, work=work, display=display)
@@ -474,9 +485,10 @@ def _foreign(tx, part) -> str | None:
     return "other_agent" if busy.other_agent(tx.services, part, tx.caller) else None
 
 
-def _reused_foreign(tx, part) -> OpenData:
-    """nx_open_part of a file the engineer or another agent has loaded: nothing changes
-    (no tab, no work part), and a note says whose it is and how calls reach it."""
+def _reused_foreign(tx, part, *, load_components: bool = False) -> OpenData:
+    """nx_open_part of a file the engineer or another agent has loaded: no tab or work part
+    changes, and a note says whose it is and how calls reach it. ``load_components`` still
+    loads its components: that changes NX's session, never the part."""
     whose = "the engineer's" if _foreign(tx, part) == "engineer" else "another agent's"
     name = Path(str(parts.file_of(part))).name
     tx.warn(
@@ -485,7 +497,12 @@ def _reused_foreign(tx, part) -> OpenData:
         f'change). Read it with "part": "{name}"; to change it, save a copy of your own',
     )
     _report_units(tx, part)
-    return {**_state(tx, part), "already_loaded": True}
+    out: OpenData = {**_state(tx, part), "already_loaded": True}
+    if load_components:
+        out["components_loaded"], failed = parts.load_all(tx, part)
+        if failed:
+            out["unloaded_components"] = failed[:50]  # type: ignore[typeddict-item]
+    return out
 
 
 NOTED = "_shown_notes"  # Services attribute: active tabs an open's note already named
@@ -932,8 +949,11 @@ def _report_closed(tx, part) -> None:
 
 
 def _prototypes(part) -> list:
-    """The loaded component parts of ``part`` (every level), once each."""
+    """The loaded component parts of ``part`` (every level), once each; none for a part
+    whose structure NX did not load (it brought no components in)."""
     found: dict[int, object] = {}
+    if not parts.structure_loaded(part):
+        return []
     for component, _path in parts.components(part):
         prototype = getattr(component, "Prototype", None)
         if prototype is not None and hasattr(prototype, "Tag"):
