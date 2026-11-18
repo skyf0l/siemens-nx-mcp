@@ -1,0 +1,23 @@
+{
+ "description": "An engineer's session: a 100-component assembly of two saved parts, displayed, with the work part in one of its components, and an unsaved part loaded but not displayed.",
+ "assembly": "bg_assembly.prt",
+ "min_components": 100,
+ "steps": [
+  {"call": "nx_create_part", "setup": true, "args": {"path": "$run/bg_block.prt", "units": "mm", "display": false}},
+  {"call": "nx_create_primitive", "args": {"part": "bg_block", "shape": "block", "length": 20, "width": 20, "height": 10}, "expect": {"mutation_outcome": "committed", "data.volume": {"close": 4000, "tol": 1e-06}}},
+  {"call": "nx_save_part", "setup": true, "args": {"part": "bg_block"}},
+  {"call": "nx_create_part", "setup": true, "args": {"path": "$run/bg_pin.prt", "units": "mm", "display": false}},
+  {"call": "nx_create_primitive", "args": {"part": "bg_pin", "shape": "cylinder", "diameter": 8, "height": 30}, "expect": {"mutation_outcome": "committed"}},
+  {"call": "nx_save_part", "setup": true, "args": {"part": "bg_pin"}},
+  {"call": "nx_create_part", "setup": true, "args": {"path": "$run/bg_side.prt", "units": "mm", "display": false}},
+  {"call": "nx_create_primitive", "intent": "Background: an unsaved part loaded beside the assembly, never displayed", "args": {"part": "bg_side", "shape": "block", "length": 50, "width": 40, "height": 30}, "expect": {"mutation_outcome": "committed"}},
+  {"call": "nx_create_part", "setup": true, "args": {"path": "$run/bg_assembly.prt", "units": "mm", "display": true}},
+  {"call": "nx_create_component", "setup": true, "save": "blk", "args": {"part": "bg_assembly", "path": "$run/bg_block.prt", "name": "BLK"}},
+  {"call": "nx_create_component_pattern", "args": {"component": "$blk.data.component.id", "layout": {"linear": {"direction": [1, 0, 0], "count": 10, "spacing": 30, "direction2": [0, 1, 0], "count2": 6, "spacing2": 30}}}, "expect": {"mutation_outcome": "committed", "data.components": {"count": 60}}},
+  {"call": "nx_create_component", "setup": true, "save": "pin", "args": {"part": "bg_assembly", "path": "$run/bg_pin.prt", "name": "PIN", "pose": {"translation": [10, 10, 10]}}},
+  {"call": "nx_create_component_pattern", "args": {"component": "$pin.data.component.id", "layout": {"linear": {"direction": [1, 0, 0], "count": 10, "spacing": 30, "direction2": [0, 1, 0], "count2": 4, "spacing2": 45}}}, "expect": {"mutation_outcome": "committed", "data.components": {"count": 40}}},
+  {"call": "nx_save_part", "setup": true, "args": {"part": "bg_assembly"}},
+  {"call": "nx_list_components", "args": {"part": "bg_assembly", "limit": 1}, "expect": {"page.total": 100}},
+  {"call": "engineer", "intent": "Background: the engineer works in a component (work part != display part)", "args": {"code": "disp = session.Parts.Display\nnote = 'no display part'\nif disp is not None:\n    try:\n        kids = list(disp.ComponentAssembly.RootComponent.GetChildren())\n        pick = [c for c in kids if str(c.Prototype.Leaf).lower() == 'bg_pin'] or kids\n        status = session.Parts.SetWorkComponent(pick[0], NXOpen.PartCollection.RefsetOption.Current, NXOpen.PartCollection.WorkComponentOption.Given)\n        if status is not None and hasattr(status, 'Dispose'):\n            status.Dispose()\n        note = 'work part ' + str(session.Parts.Work.Leaf) + ', display ' + str(disp.Leaf)\n    except Exception as error:\n        note = 'work part unchanged: ' + repr(error)\nprint(note)\nresult = note"}, "expect": {"ok": true}}
+ ]
+}

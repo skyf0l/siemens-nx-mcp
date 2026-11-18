@@ -98,6 +98,7 @@ ROOT = Path(os.environ.get("NX_MCP_SOURCE_ROOT") or Path(__file__).resolve().par
 SCENARIOS = ROOT / "acceptance"
 DEV_LOCK_SCRIPT = ROOT / "scripts" / "dev_lock.py"
 EVIDENCE = SCENARIOS / "evidence"
+BACKGROUNDS = "backgrounds"  # acceptance/backgrounds/<name>.json: run --background fixtures
 STEP_KEYS = {"call", "args", "save", "expect", "setup", "intent", "detail", "direct"}
 ENGINEER = "engineer"  # a step that edits NX as the engineer would (development only)
 # Appended to an engineer step's snippet: the host's own check between agent calls.
@@ -151,7 +152,13 @@ def load_scenario(path: Path) -> dict:
     covers = data.get("covers")
     if not isinstance(covers, dict) or not all(isinstance(v, list) for v in covers.values()):
         raise ScenarioError(f"{path}: 'covers' maps tool names to variant lists")
-    for index, step in enumerate(data["steps"], 1):
+    check_steps(path, data["steps"])
+    return data
+
+
+def check_steps(path: Path, steps: list) -> None:
+    """Each step's format (``call``, known keys, ``expect`` operators)."""
+    for index, step in enumerate(steps, 1):
         if not isinstance(step, dict) or not isinstance(step.get("call"), str):
             raise ScenarioError(f"{path} step {index}: each step needs 'call'")
         unknown = set(step) - STEP_KEYS
@@ -161,7 +168,6 @@ def load_scenario(path: Path) -> dict:
             operators = isinstance(rule, dict) and set(rule) & set(expectations.OPERATORS)
             if operators and not expectations.is_operator(rule):
                 raise ScenarioError(f"{path} step {index}: bad operator for {target}")
-    return data
 
 
 def scenario_files(names: list[str] | None = None) -> list[Path]:
@@ -177,6 +183,11 @@ def scenario_files(names: list[str] | None = None) -> list[Path]:
     for name in names:
         path = Path(name)
         candidates = [path, SCENARIOS / name, SCENARIOS / (name + ".json")]
+        match = next((c for c in candidates if c.is_file() or c.is_dir()), None)
+        if match is not None and match.resolve().is_relative_to(
+            (SCENARIOS / BACKGROUNDS).resolve()
+        ):
+            raise ScenarioError(f"{name}: a background fixture, not a scenario (run --background)")
         match = next((c for c in candidates if c.is_file()), None)
         if match is not None:
             found.append(match.resolve())
@@ -563,14 +574,19 @@ def expand_overflow(outcome: dict, workspace: Path | None) -> dict:
 
 async def run_steps(
     session, steps: list[dict], special: dict, *, label: str, echo=None,
-    workspace: Path | None = None,
+    workspace: Path | None = None, observer=None,
 ):  # fmt: skip
     """Run ``steps`` in order; returns a list of :class:`StepResult`. ``workspace``:
-    results the bridge cut to a preview are read whole from it (:func:`expand_overflow`)."""
+    results the bridge cut to a preview are read whole from it (:func:`expand_overflow`).
+    ``observer`` (``run --background``): ``await observer.before(index, step)`` before each
+    step and ``await observer.after(result, step, args)`` after each step that reached NX,
+    both outside the step's timing."""
     saved: dict[str, Any] = {}
     results: list[StepResult] = []
     for index, step in enumerate(steps, 1):
         tool = step["call"]
+        if observer is not None:
+            await observer.before(index, step)
         start = time.monotonic()
         rules = step.get("expect") or {}
         where = "argument"
@@ -629,6 +645,8 @@ async def run_steps(
         results.append(result)
         if echo:
             echo(result)
+        if observer is not None:
+            await observer.after(result, step, args)
         if step.get("save"):
             saved[step["save"]] = outcome
         if not outcome.get("ok") and not rules:
@@ -924,11 +942,19 @@ def _public_echo(result: StepResult) -> None:
 
 
 async def run_scenario(
-    session, path: Path, *, workspace: Path, run_id: str, build, public: bool = False
+    session,
+    path: Path,
+    *,
+    workspace: Path,
+    run_id: str,
+    build,
+    public: bool = False,
+    observer=None,
 ) -> tuple[dict, dict]:
     """Run one scenario: ``(evidence, details)``, the committed proof and its run-log entry.
     ``public`` (``verify``): the console shows each failure in public terms only
-    (:func:`public_failure`) and cleanup problems as a count."""
+    (:func:`public_failure`) and cleanup problems as a count. ``observer``: see
+    :func:`run_steps` (``run --background``)."""
     data = load_scenario(path)
     domain = path.parent.name
     run_dir = workspace / "smoke" / run_id
@@ -952,6 +978,7 @@ async def run_scenario(
             label=f"{domain}/{path.stem}",
             echo=_public_echo if public else _echo,
             workspace=workspace,
+            observer=observer,
         )
     finally:
         # Keep NX fast: close what the scenario loaded, even when a step failed.
@@ -1693,6 +1720,12 @@ def main(argv: list[str] | None = None) -> int:
         action="store_true",
         help="run while the engineer's own parts are loaded (never touched)",
     )
+    run_parser.add_argument(
+        "--background",
+        metavar="NAME",
+        help="dirty environment: build acceptance/backgrounds/NAME.json first, check "
+        "invariants and timing, write a background report instead of evidence",
+    )
     verify_parser = sub.add_parser(
         "verify",
         help="run every scenario (or the given domains) on this NX build for a contribution",
@@ -1734,6 +1767,18 @@ def main(argv: list[str] | None = None) -> int:
             print("PROBLEM:", problem)
         return 1 if problems else 0
     workspace = Path(args.workspace).resolve()
+    if args.command == "run" and args.background:
+        from nx_mcp.acceptance import background
+
+        return asyncio.run(
+            background.run_background(
+                args.scenarios,
+                background=args.background,
+                workspace=workspace,
+                owner=args.owner,
+                beside_engineer=args.beside_engineer,
+            )
+        )
     if args.command == "run":
         return asyncio.run(
             run(
