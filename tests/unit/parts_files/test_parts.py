@@ -895,3 +895,10 @@ def test_open_part_reports_why_nx_refused_the_file(nx, root):
     assert bad.error["code"] == "NX_NOT_LOADED" and bad.error["field"] == "/path", bad
     assert bad.error["details"]["nx_code"] == 641032
     assert "different part" in bad.error["message"] and "close the assemblies" in bad.error["hint"]
+
+
+def test_a_part_name_with_dots_is_found_without_its_extension(nx):
+    for name in ("B.V2", "b.v2.prt"):  # "B.V2" is the part B.V2, not a file of type .V2
+        part = nx.new_part("pl/B.V2.prt")
+        closed = call(nx, tools.nx_close_part, part=name, save=False)
+        assert closed.ok and part not in nx.session.Parts, closed

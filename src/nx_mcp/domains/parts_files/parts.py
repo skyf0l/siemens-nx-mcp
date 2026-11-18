@@ -240,7 +240,8 @@ def loaded_part(tx, text: str, field: str = "/part"):
     file names, which NX keeps unique."""
     if re.match(REF_PATTERN, text):
         return resolve_part(tx, text, field)
-    name = text if Path(text).suffix else text + ".prt"
+    # "B.V2" is a part named B.V2, not a file of type ".V2": only ".prt" is a suffix here.
+    name = text if Path(text).suffix.casefold() == ".prt" else text + ".prt"
     try:
         target = Path(tx.workspace.resolve(name))
     except Exception as error:
