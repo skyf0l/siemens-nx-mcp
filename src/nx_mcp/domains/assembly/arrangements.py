@@ -23,19 +23,22 @@ NX findings encoded here:
 from __future__ import annotations
 
 import contextlib
+import dataclasses
 import typing
-from typing import Annotated, Literal, TypedDict, cast
+from typing import Annotated, Any, Literal, TypedDict, cast
 
 from nx_mcp.core.catalogue import restorer, tool
 from nx_mcp.core.errors import fail, native
 from nx_mcp.core.tx import Tx
-from nx_mcp.core.types import Doc, Name, Text
+from nx_mcp.core.types import Doc, Items, Name, Text, forbid_extra
 from nx_mcp.domains.assembly import common, structure
 from nx_mcp.domains.assembly.common import ComponentId, ComponentPose, ComponentRow
 from nx_mcp.kit import builders, display, geom, model, readback, result
 from nx_mcp.kit import pose as kpose
 
 MAX_LISTED = 200
+# A pose move, its read-back and the undo note per component (beyond the switches).
+PER_ITEM_SECONDS = 5.0
 _NAME_TEXT = next(m for m in typing.get_args(Name)[1:] if isinstance(m, Text))
 ArrangementName = Annotated[
     str, Doc("Arrangement name (any case); nx_list_arrangements"), _NAME_TEXT
@@ -70,15 +73,45 @@ class ArrangementData(TypedDict):
     components: list[ArrangedComponent]
 
 
-class _ComponentState(TypedDict):
+ArrangementPose = Annotated[ComponentPose, Doc("Absolute pose in this arrangement only")]
+Suppress = Annotated[bool, Doc("Suppress (true) or unsuppress in this arrangement")]
+UsedArrangement = Annotated[
+    str, Doc("Sub-assembly: which of its arrangements it shows"), _NAME_TEXT
+]
+
+
+class _ItemRequired(TypedDict):
+    component: ComponentId
+
+
+class ArrangementItem(_ItemRequired, total=False):
+    """Fields as nx_set_arrangement_component's arguments (documented there, not again)."""
+
+    pose: ComponentPose
+    suppressed: bool
+    used_arrangement: Annotated[str, _NAME_TEXT]
+
+
+forbid_extra(ArrangementItem)
+
+
+class _ArrangedItem(TypedDict):
     component: ComponentRow
-    arrangement: ArrangementRow
     suppressed: bool
     varied: bool
 
 
-class ComponentState(_ComponentState, total=False):
+class ArrangedItem(_ArrangedItem, total=False):
     used_arrangement: str  # a sub-assembly: its own arrangement used in this one
+
+
+class ComponentState(ArrangedItem):
+    arrangement: ArrangementRow
+
+
+class ArrangedItems(TypedDict):
+    arrangement: ArrangementRow
+    items: list[ArrangedItem]  # in the order given
 
 
 # ---------------------------------------------------------------------------
@@ -212,10 +245,11 @@ def varied(tx, component) -> bool | None:
     return _varied(tx, component)
 
 
-def _move_in(tx, component, arrangement, target) -> None:
+def _move_in(tx, component, arrangement, target, *, update: bool = True) -> None:
     """Move ``component`` to the absolute ``target`` pose in ``arrangement`` (the active
     one) through the positioner's move network, as NX's Move Component does
-    (``MoveComponent`` would move a varied component in every arrangement); read back."""
+    (``MoveComponent`` would move a varied component in every arrangement); read back
+    (``update`` false: the caller updates the model once and reads every pose back)."""
     positioner = _assembly(tx).Positioner
     shift, delta = kpose.move_args(structure.pose(component), target)
     with native(default="NX_BUILD_FAILED"):
@@ -240,8 +274,9 @@ def _move_in(tx, component, arrangement, target) -> None:
         finally:
             positioner.ClearNetwork()
             positioner.EndMoveComponent()
-    model.update(tx)
-    structure.expect_pose(structure.pose(component), target)
+    if update:
+        model.update(tx)
+        structure.expect_pose(structure.pose(component), target)
 
 
 # ---------------------------------------------------------------------------
@@ -403,17 +438,178 @@ def nx_edit_arrangement(
     }
 
 
+@contextlib.contextmanager
+def _visiting(tx):
+    """``visit(arrangement)`` activates one in the block, switching only when another one is
+    active; the one active before is active again after it (also when the block fails: the
+    kernel's undo mark then rolls the model back)."""
+    assembly = _assembly(tx)
+    before = assembly.ActiveArrangement
+
+    def visit(arrangement) -> None:
+        if not display.same(assembly.ActiveArrangement, arrangement):
+            _activate(tx, arrangement)
+
+    try:
+        yield visit
+    finally:
+        if before is not None:
+            with contextlib.suppress(Exception):
+                visit(before)
+
+
+@dataclasses.dataclass
+class _Item:
+    """One component to set in the target arrangement, checked before NX changes."""
+
+    ref: str
+    field: str  # "" for the single-component arguments, else "/components/<i>"
+    pose: tuple | None
+    suppressed: bool | None
+    used: str | None
+    component: Any = None
+    sub: Any = None
+    kept: Any = None
+    before: dict = dataclasses.field(default_factory=dict)
+    after: dict = dataclasses.field(default_factory=dict)
+
+
+def _items(raw) -> list[_Item]:
+    """``(field, {component, pose?, suppressed?, used_arrangement?})`` pairs as items,
+    argument checks only (nothing read from NX)."""
+    out: list[_Item] = []
+    seen: set[str] = set()
+    for field, item in raw:
+        ref = item["component"]
+        if ref in seen:
+            fail("NX_INVALID_ARGUMENT", f"{ref} is listed twice", field=field + "/component")
+        seen.add(ref)
+        if all(item.get(k) is None for k in ("pose", "suppressed", "used_arrangement")):
+            fail("NX_INVALID_ARGUMENT", "Give pose, suppressed or used_arrangement",
+                 field=field + "/pose")  # fmt: skip
+        value = item.get("pose")
+        target_pose = common.pose(value, field + "/pose") if value is not None else None
+        out.append(_Item(ref, field, target_pose, item.get("suppressed"),
+                         item.get("used_arrangement")))  # fmt: skip
+    return out
+
+
+def _check_item(tx, target, item: _Item) -> None:
+    """Resolve an item's component (and sub-assembly arrangement) and refuse a pose for a
+    component suppressed there; read-only."""
+    c = item.component = common.component(tx, item.ref, item.field + "/component")
+    if item.used is not None:
+        item.sub = _sub_arrangement(c, item.used, item.field + "/used_arrangement")
+    if item.pose is not None and item.suppressed is None and _suppressed_in(tx, c, target):
+        fail("NX_INVALID_ARGUMENT", f"{item.ref} is suppressed in {target.Name}",
+             field=item.field + "/pose", hint="Pass suppressed=false with the pose")  # fmt: skip
+
+
+def _apply(tx, target, item: _Item) -> None:
+    """Change one item in ``target`` (the active arrangement); the caller updates the model
+    once and reads every item back."""
+    c = item.component
+    if item.suppressed is False:
+        _suppress(tx, c, target, False)
+    if item.pose is not None:
+        if not _varied(tx, c):
+            with native(default="NX_BUILD_FAILED"):
+                c.SetPositioningVaried([c], True)
+            readback.expect(_varied(tx, c) is not False, "varied",
+                            "NX kept the component's pose shared by all arrangements")  # fmt: skip
+        _move_in(tx, c, target, item.pose, update=False)
+    if item.sub is not None:
+        _use(tx, c, target, item.sub, update=False)
+    if item.suppressed is True and item.pose is None:
+        _suppress(tx, c, target, True)  # posed ones: after their pose is read (_set_in)
+
+
+def _read_back(tx, target, item: _Item, names) -> ArrangedItem:
+    """An applied item's result row, its pose and used arrangement checked."""
+    c = item.component
+    if item.pose is not None and item.suppressed is not True:  # those: read before suppressing
+        structure.expect_pose(structure.pose(c), item.pose)
+    if item.sub is not None:
+        _expect_used(tx, c, target, item.sub)
+    row = common.component_row(tx, c, names.get(int(c.Tag)))
+    tx.modified(row)
+    item.after = _component_state(tx, c, target, with_pose=item.pose is not None)
+    out: ArrangedItem = {"component": row, "suppressed": _suppressed_in(tx, c, target),
+                         "varied": bool(_varied(tx, c))}  # fmt: skip
+    if item.after.get("used") is not None:
+        out["used_arrangement"] = item.after["used"]
+    return out
+
+
+def _set_in(tx, arrangement, items: list[_Item]) -> tuple[Any, list[ArrangedItem]]:
+    """Set every item in the arrangement called ``arrangement``: ``(target, rows)``.
+
+    At most four arrangement switches whatever the item count (each makes NX reposition
+    the whole assembly): the kept poses in another arrangement, every change in the target
+    with one model update, the kept poses read back, then the active one again."""
+    tx.scale_budget(len(items), per_item=PER_ITEM_SECONDS)
+    with tx.checks():
+        assembly = _assembly(tx)
+        target = _find(assembly, arrangement, "/arrangement")
+        tags: set[int] = set()
+        for item in items:
+            _check_item(tx, target, item)
+            if int(item.component.Tag) in tags:  # one component under two refs
+                fail("NX_INVALID_ARGUMENT", f"{item.ref} is listed twice",
+                     field=item.field + "/component")  # fmt: skip
+            tags.add(int(item.component.Tag))
+    other = next((a for a in _all(assembly) if not display.same(a, target)), None)
+    posed = [i for i in items if i.pose is not None]
+    names = structure.paths(tx.part)
+    with _visiting(tx) as visit:
+        if posed and other is not None:
+            visit(other)
+            for item in posed:
+                item.kept = structure.pose(item.component)
+        visit(target)
+        for item in items:
+            item.before = _component_state(tx, item.component, target,
+                                           with_pose=item.pose is not None)  # fmt: skip
+        for n, item in enumerate(items):
+            tx.checkpoint(done=n, total=len(items))
+            _apply(tx, target, item)
+        model.update(tx)
+        # Audit: a pose read after its component is suppressed may not be the one set (the
+        # single tool always read it first); such items are checked, then suppressed.
+        hidden = [i for i in posed if i.suppressed is True]
+        for item in hidden:
+            structure.expect_pose(structure.pose(item.component), item.pose)
+            _suppress(tx, item.component, target, True)
+        if hidden:
+            model.update(tx)
+        rows = [_read_back(tx, target, item, names) for item in items]
+        if posed and other is not None:
+            visit(other)
+            for item in posed:
+                readback.expect(kpose.close(structure.pose(item.component), item.kept, tol=1e-6),
+                                "other_pose",
+                                f"The pose of {item.ref} changed in {other.Name}")  # fmt: skip
+    return target, rows
+
+
+def _restore_note(item: _Item) -> dict:
+    return {"component": item.ref, "before": item.before, "after": item.after}
+
+
+_KEYWORDS = (
+    "arrangement position",
+    "arrangement suppression",
+    "component state per arrangement",
+    "vary position",
+    "position in arrangement",
+)
+
+
 @tool(
     effect="model",
     label="Set component in arrangement",
     summary="Set {component} in arrangement {arrangement}",
-    keywords=(
-        "arrangement position",
-        "arrangement suppression",
-        "component state per arrangement",
-        "vary position",
-        "position in arrangement",
-    ),  # fmt: skip
+    keywords=_KEYWORDS,
     requires=_REQUIRES,
     cost="light",
     invalidates="deleted",
@@ -428,80 +624,67 @@ def nx_set_arrangement_component(
     *,
     arrangement: ArrangementName,
     component: ComponentId,
-    pose: Annotated[ComponentPose, Doc("Absolute pose in this arrangement only")] | None = None,
-    suppressed: Annotated[bool, Doc("Suppress (true) or unsuppress in this arrangement")]
-    | None = None,
-    used_arrangement: Annotated[
-        str, Doc("Sub-assembly: which of its arrangements it shows"), _NAME_TEXT
-    ]
-    | None = None,
+    pose: ArrangementPose | None = None,
+    suppressed: Suppress | None = None,
+    used_arrangement: UsedArrangement | None = None,
 ) -> ComponentState:
-    """Set a direct component's pose, suppression or used arrangement in one arrangement
-    only. A pose makes it positioned per arrangement (others keep theirs), absolute in the
-    assembly frame as nx_set_component_pose. Nested mechanism: used_arrangement per level."""
-    if pose is None and suppressed is None and used_arrangement is None:
-        fail("NX_INVALID_ARGUMENT", "Give pose, suppressed or used_arrangement", field="/pose")
-    target_pose = common.pose(pose) if pose is not None else None
-    with tx.checks():
-        assembly = _assembly(tx)
-        target = _find(assembly, arrangement, "/arrangement")
-        c = common.component(tx, component, "/component")
-        sub = _sub_arrangement(c, used_arrangement) if used_arrangement is not None else None
-        if target_pose is not None and suppressed is None and _suppressed_in(tx, c, target):
-            fail("NX_INVALID_ARGUMENT", f"{component} is suppressed in {target.Name}",
-                     field="/pose", hint="Pass suppressed=false with the pose")  # fmt: skip
-    other = next((a for a in _all(assembly) if not display.same(a, target)), None)
-    before = _component_state(tx, c, target, with_pose=target_pose is not None)
-    if suppressed is False:
-        _suppress(tx, c, target, False)
-    if target_pose is not None:
-        kept = None
-        if other is not None:
-            with _active(tx, other):
-                kept = structure.pose(c)
-        if not _varied(tx, c):
-            with native(default="NX_BUILD_FAILED"):
-                c.SetPositioningVaried([c], True)
-            readback.expect(_varied(tx, c) is not False, "varied",
-                            "NX kept the component's pose shared by all arrangements")  # fmt: skip
-        with _active(tx, target):
-            _move_in(tx, c, target, target_pose)
-        if other is not None:
-            with _active(tx, other):
-                got = structure.pose(c)
-            readback.expect(kpose.close(got, kept, tol=1e-6), "other_pose",
-                            f"The pose of {component} changed in {other.Name}")  # fmt: skip
-    if sub is not None:
-        _use(tx, c, target, sub)
-    if suppressed is True:
-        _suppress(tx, c, target, True)
-    model.update(tx)
-    with _active(tx, target):
-        row = common.component_row(tx, c)
-    tx.modified(row)
-    after = _component_state(tx, c, target, with_pose=target_pose is not None)
-    tx.note_restore({"component": component, "arrangement": str(target.Name),
-                     "before": before, "after": after})  # fmt: skip
-    out: ComponentState = {
-        "component": row,
-        "arrangement": _row(tx, target),
-        "suppressed": _suppressed_in(tx, c, target),
-        "varied": bool(_varied(tx, c)),
-    }
-    used = after.get("used")
-    if used is not None:
-        out["used_arrangement"] = used
+    """Set a direct component's pose, suppression or used arrangement in one arrangement.
+    A pose makes it positioned per arrangement (others keep theirs), absolute in the
+    assembly frame as nx_set_component_pose. Nested mechanism: used_arrangement per level.
+    Several: nx_set_arrangement_components."""
+    items = _items([("", {"component": component, "pose": pose, "suppressed": suppressed,
+                          "used_arrangement": used_arrangement})])  # fmt: skip
+    target, rows = _set_in(tx, arrangement, items)
+    tx.note_restore({**_restore_note(items[0]), "arrangement": str(target.Name)})
+    out = cast(ComponentState, dict(rows[0]))
+    out["arrangement"] = _row(tx, target)
     return out
 
 
-def _sub_arrangement(component, name):
+@tool(
+    effect="model",
+    label="Set components in arrangement",
+    summary=lambda a, say: f"Set {say('components')} in arrangement {say('arrangement')}",
+    keywords=(*_KEYWORDS, "several components", "many components", "batch arrangement"),
+    requires=_REQUIRES,
+    cost="light",
+    invalidates="deleted",
+    example={
+        "arrangement": "HATCH_OPEN",
+        "components": [
+            {"component": "o:4", "pose": {"translation": [0, 0, 120]}},
+            {"component": "o:5", "suppressed": True},
+        ],
+    },
+)
+def nx_set_arrangement_components(
+    tx: Tx,
+    *,
+    arrangement: ArrangementName,
+    components: Annotated[
+        list[ArrangementItem],
+        Items(1, MAX_LISTED),
+        Doc("As nx_set_arrangement_component's arguments; a component once"),
+    ],
+) -> ArrangedItems:
+    """Set several direct components' pose, suppression or used arrangement in one arrangement.
+    Far faster than nx_set_arrangement_component per component: one arrangement switch for
+    all. Absolute poses; other arrangements keep theirs; all or nothing."""
+    items = _items([(f"/components/{i}", item) for i, item in enumerate(components)])
+    target, rows = _set_in(tx, arrangement, items)
+    tx.note_restore({"arrangement": str(target.Name),
+                     "items": [_restore_note(i) for i in items]})  # fmt: skip
+    return {"arrangement": _row(tx, target), "items": rows}
+
+
+def _sub_arrangement(component, name, field="/used_arrangement"):
     """The arrangement ``name`` of a sub-assembly component's own part (checked before NX)."""
     prototype = getattr(component, "Prototype", None)
     if prototype is None or not getattr(prototype, "IsFullyLoaded", True):
         fail(
             "NX_NOT_LOADED",
             f"{component.Name}'s part is not fully loaded",
-            field="/used_arrangement",
+            field=field,
             hint="Open the assembly with nx_open_part(load_components=true)",
         )
     assembly = getattr(prototype, "ComponentAssembly", None)
@@ -513,7 +696,7 @@ def _sub_arrangement(component, name):
         fail(
             "NX_NOT_FOUND",
             f"{component.Name}'s part has no arrangement {name!r}",
-            field="/used_arrangement",
+            field=field,
             hint="Only a sub-assembly has arrangements; nx_list_arrangements with its part "
             "lists them",
             details={"available": [str(a.Name) for a in arrangements]},
@@ -532,12 +715,21 @@ def _used(tx, component, arrangement) -> str | None:
     return None
 
 
-def _use(tx, component, arrangement, sub) -> None:
-    """Make ``component`` use its part's arrangement ``sub`` while ``arrangement`` is active."""
+def _use(tx, component, arrangement, sub, *, update: bool = True) -> None:
+    """Make ``component`` use its part's arrangement ``sub`` while ``arrangement`` is active
+    (``update`` false: set only; the caller updates once and reads back with
+    :func:`_expect_used`)."""
     with _active(tx, arrangement):
         with native(default="NX_BUILD_FAILED"):
             component.SetUsedArrangement(sub)
+        if not update:
+            return
         model.update(tx)
+        _expect_used(tx, component, arrangement, sub)
+
+
+def _expect_used(tx, component, arrangement, sub) -> None:
+    with _active(tx, arrangement):
         got = component.UsedArrangement
     readback.expect(
         got is not None and _key(got.Name) == _key(sub.Name),
@@ -709,12 +901,30 @@ def _restore_arrangement(tx: Tx, data: dict, *, apply: bool) -> str:
 
 
 @restorer("nx_set_arrangement_component")
+@restorer("nx_set_arrangement_components")
 def _restore_arrangement_component(tx: Tx, data: dict, *, apply: bool) -> str:
-    """Set a component's pose, suppression and per-arrangement positioning in one
+    """Set components' pose, suppression and per-arrangement positioning in one
     arrangement back to what they were before nx_set_arrangement_component: refused when
-    they changed since."""
-    ref, before, after = data["component"], data["before"], data["after"]
+    any of them changed since (every one is checked before any is set back)."""
     target = _find(_assembly(tx), data["arrangement"], "/arrangement")
+    entries = data.get("items") or [data]
+    found = [(_still_as_set(tx, target, entry), entry) for entry in entries]
+    if apply:
+        for c, entry in reversed(found):
+            _set_back(tx, target, c, entry)
+        model.update(tx)
+    said = []
+    for _c, entry in found:
+        before = entry["before"]
+        state = "suppressed" if before["suppressed"] else "unsuppressed"
+        where = f" at {before['pose'][0]}" if before["pose"] is not None else ""
+        said.append(f"{entry['component']} in {target.Name} back to {state}{where}")
+    return "; ".join(said)
+
+
+def _still_as_set(tx, target, entry: dict):
+    """The component of one restore entry, refused when it changed since the call."""
+    ref, after = entry["component"], entry["after"]
     c = common.component(tx, ref, "/component")
     if _suppressed_in(tx, c, target) != after["suppressed"]:
         _changed_since(f"The suppression of {ref} in {target.Name}")
@@ -726,25 +936,25 @@ def _restore_arrangement_component(tx: Tx, data: dict, *, apply: bool) -> str:
             _changed_since(f"The pose of {ref} in {target.Name}")
     if after.get("used") is not None and _used(tx, c, target) != after["used"]:
         _changed_since(f"The arrangement {ref} uses in {target.Name}")
-    if apply:
-        if before.get("used") is not None and before["used"] != after.get("used"):
-            _use(tx, c, target, _sub_arrangement(c, before["used"]))
-        if after["suppressed"] and before["pose"] is not None:
-            _suppress(tx, c, target, False)  # move it shown; suppressed again below
-        if before["pose"] is not None:
-            pose = (before["pose"][0], before["pose"][1])
+    return c
+
+
+def _set_back(tx, target, c, entry: dict) -> None:
+    before, after = entry["before"], entry["after"]
+    if before.get("used") is not None and before["used"] != after.get("used"):
+        _use(tx, c, target, _sub_arrangement(c, before["used"]))
+    if after["suppressed"] and before["pose"] is not None:
+        _suppress(tx, c, target, False)  # move it shown; suppressed again below
+    if before["pose"] is not None:
+        pose = (before["pose"][0], before["pose"][1])
+        with _active(tx, target):
+            _move_in(tx, c, target, pose)
+        if before["varied"] is False and _varied(tx, c):
+            with native(default="NX_BUILD_FAILED"):
+                c.SetPositioningVaried([c], False)
+            readback.expect(_varied(tx, c) is not True, "varied",
+                            "NX kept the component positioned per arrangement")  # fmt: skip
             with _active(tx, target):
-                _move_in(tx, c, target, pose)
-            if before["varied"] is False and _varied(tx, c):
-                with native(default="NX_BUILD_FAILED"):
-                    c.SetPositioningVaried([c], False)
-                readback.expect(_varied(tx, c) is not True, "varied",
-                                "NX kept the component positioned per arrangement")  # fmt: skip
-                with _active(tx, target):
-                    structure.expect_pose(structure.pose(c), pose, "previous_pose")
-        if _suppressed_in(tx, c, target) != before["suppressed"]:
-            _suppress(tx, c, target, before["suppressed"])
-        model.update(tx)
-    state = "suppressed" if before["suppressed"] else "unsuppressed"
-    where = f" at {before['pose'][0]}" if before["pose"] is not None else ""
-    return f"{ref} in {target.Name} back to {state}{where}"
+                structure.expect_pose(structure.pose(c), pose, "previous_pose")
+    if _suppressed_in(tx, c, target) != before["suppressed"]:
+        _suppress(tx, c, target, before["suppressed"])

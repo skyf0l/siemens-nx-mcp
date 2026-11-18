@@ -171,6 +171,11 @@ def nx():
     nx = assembly_nx()
     nx.lid = place(nx, nx.blk, "lid", translation=(0, 0, 100))
     nx.base = place(nx, nx.pin, "base")
+    return arranged(nx)
+
+
+def arranged(nx):
+    """Arrangements on nx's assembly with its components placed so far."""
     fake = Assembly(nx)
     nx.arr = fake
     ca = nx.asm.ComponentAssembly
@@ -187,7 +192,7 @@ def nx():
 
     ca.SetDefault = set_default
     nx.uf.Assem.AskDefaultArrangement = lambda tag: fake.default.Tag
-    for c in (nx.lid, nx.base):
+    for c in nx.assembly.components():
         c.SetPositioningVaried = lambda comps, on: (
             fake.varied.update(comps) if on else fake.varied.difference_update(comps)
         )
@@ -447,3 +452,129 @@ def test_a_sub_assembly_uses_one_of_its_own_arrangements_per_parent_arrangement(
     assert flat.error["code"] == "NX_NOT_FOUND"  # base's part has no arrangements
     undone = run(nx, "nx_undo_operation", part="asm", mode="compensate")
     assert undone.ok and used["OPEN"] is down, undone
+
+
+# ---------------------------------------------------------------------------
+# Several components in one call
+
+
+@pytest.fixture
+def many():
+    """lid, base and ten pins P0..P9 at x = 10 * i."""
+    nx = assembly_nx()
+    nx.lid = place(nx, nx.blk, "lid", translation=(0, 0, 100))
+    nx.base = place(nx, nx.pin, "base")
+    nx.pins = [place(nx, nx.pin, f"p{i}", translation=(10 * i, 0, 0)) for i in range(10)]
+    return arranged(nx)
+
+
+def _count_switches(nx):
+    """Count every active-arrangement change (each repositions the whole assembly in NX)."""
+    fake, seen = nx.arr, []
+    activate = fake.activate
+
+    def counted(a):
+        seen.append(a.Name)
+        activate(a)
+
+    fake.activate = counted
+    return seen
+
+
+def _lifted(pins, dz):
+    return [{"component": c.ref, "pose": {"translation": [c.t[0], 0, dz]}} for c in pins]
+
+
+@pytest.mark.parametrize("active", ["Arrangement 1", "OPEN", "WIDE"])
+def test_switches_stay_constant_whatever_the_item_count(many, active):
+    for name in ("OPEN", "WIDE"):
+        assert run(many, "nx_create_arrangement", part="asm", name=name).ok
+    run(many, "nx_edit_arrangement", part="asm", arrangement=active, action="activate")
+    seen = _count_switches(many)
+    one = run(many, "nx_set_arrangement_components", part="asm", arrangement="OPEN",
+              components=_lifted(many.pins[:1], 5))  # fmt: skip
+    assert one.ok, one
+    per_call = len(seen)
+    seen.clear()
+    ten = run(many, "nx_set_arrangement_components", part="asm", arrangement="OPEN",
+              components=_lifted(many.pins, 7))  # fmt: skip
+    assert ten.ok, ten
+    assert len(seen) == per_call <= 4, seen
+    assert many.arr.active.Name == active
+    single = run(many, "nx_set_arrangement_component", part="asm", arrangement="OPEN",
+                 component=many.lid.ref, pose={"translation": [0, 0, 300]})  # fmt: skip
+    assert single.ok and len(seen) == 2 * per_call, seen  # the single form: the same path
+
+
+def test_list_form_sets_poses_and_suppression_in_one_arrangement_only(many):
+    run(many, "nx_create_arrangement", part="asm", name="OPEN")
+    args = [*_lifted(many.pins[:3], 50),
+            {"component": many.base.ref, "suppressed": True},
+            {"component": many.lid.ref, "pose": {"translation": [0, 0, 150],
+                                                  "rotation": {"axis": "x", "angle": 90}},
+             "suppressed": True}]  # fmt: skip
+    ok = run(many, "nx_set_arrangement_components", part="asm", arrangement="open",
+             components=args)  # fmt: skip
+    assert ok.ok and ok.mutation_outcome == "committed", ok
+    assert ok.data["arrangement"] == {"name": "OPEN", "active": False, "default": False}
+    assert "component" not in ok.data
+    items = ok.data["items"]
+    assert [r["component"]["name"] for r in items] == ["P0", "P1", "P2", "BASE", "LID"]
+    assert [r["suppressed"] for r in items] == [False, False, False, True, True]
+    assert [r["varied"] for r in items] == [True, True, True, False, True]
+    assert items[1]["component"]["translation"] == pytest.approx([10, 0, 50])
+    assert sum(items[4]["component"]["rotation"], []) == pytest.approx(sum(RX90, []))
+    assert len(ok.changes["modified"]) == 5, ok.changes
+    # The active arrangement keeps every pose and shows them all.
+    assert [c.t for c in many.pins[:3]] == [[0, 0, 0], [10, 0, 0], [20, 0, 0]]
+    assert many.lid.t == pytest.approx([0, 0, 100]) and not many.lid.IsSuppressed
+    assert _pose_in(many, many.pins[2], "OPEN") == pytest.approx([20, 0, 50])
+    opened = many.arr.arrangements[1]
+    assert many.arr.suppressed(many.base, opened) and many.arr.suppressed(many.lid, opened)
+    undo = run(many, "nx_undo_operation", part="asm", mode="compensate")
+    assert undo.ok and undo.data["compensated"], undo
+    said = undo.data["restored"][0]
+    assert said.count("back to unsuppressed") == 5, said
+    assert _pose_in(many, many.pins[2], "OPEN") == pytest.approx([20, 0, 0])
+    assert _pose_in(many, many.lid, "OPEN") == pytest.approx([0, 0, 100])
+    assert not many.arr.suppressed(many.base, opened)
+    assert not many.arr.suppressed(many.lid, opened)
+    assert not {many.lid, *many.pins[:3]} & many.arr.varied
+
+
+def test_list_form_refusals_name_the_item(many):
+    run(many, "nx_create_arrangement", part="asm", name="OPEN")
+    lid, pin = many.lid.ref, many.pins[0].ref
+    cases = [
+        ({"components": [{"component": pin, "suppressed": True},
+                         {"component": pin, "suppressed": False}]}, "/components/1/component"),
+        ({"components": [{"component": pin}]}, "/components/0/pose"),
+        ({"components": [{"component": pin, "suppressed": True},
+                         {"component": "o:999", "suppressed": True}]},
+         "/components/1/component"),
+        ({"components": [{"component": pin, "suppressed": True},
+                         {"component": lid, "used_arrangement": "UP"}]},
+         "/components/1/used_arrangement"),
+    ]  # fmt: skip
+    for args, field in cases:
+        bad = run(many, "nx_set_arrangement_components", part="asm", arrangement="OPEN", **args)
+        assert bad.error["field"] == field and bad.mutation_outcome == "not_started", (args, bad)
+    many.arr.set_suppressed([many.lid], [many.arr.arrangements[1]], True)
+    hidden = run(many, "nx_set_arrangement_components", part="asm", arrangement="OPEN",
+                 components=[{"component": pin, "pose": {"translation": [1, 2, 3]}},
+                             {"component": lid, "pose": {"translation": [1, 2, 3]}}])  # fmt: skip
+    assert hidden.error["field"] == "/components/1/pose", hidden
+    assert _pose_in(many, many.pins[0], "OPEN") == pytest.approx([0, 0, 0])
+
+
+def test_list_form_rolls_back_every_item_when_one_fails(many):
+    run(many, "nx_create_arrangement", part="asm", name="OPEN")
+    many.pins[3].SetPositioningVaried = lambda comps, on: None  # NX refuses to vary it
+    bad = run(many, "nx_set_arrangement_components", part="asm", arrangement="OPEN",
+              components=_lifted(many.pins[:5], 40))  # fmt: skip
+    assert bad.error["category"] == "verification_failed", bad
+    assert bad.mutation_outcome == "rolled_back"
+    assert many.arr.active.Name == "Arrangement 1"
+    for c in many.pins[:5]:
+        assert _pose_in(many, c, "OPEN")[2] == pytest.approx(0)
+        assert c.t[2] == pytest.approx(0)
