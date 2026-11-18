@@ -149,6 +149,33 @@ def test_nx_open_without_a_host_says_so_and_names_the_start_journal(tmp_path, nx
     assert "Alt+F8" in health["hint"] and "start.py" in health["hint"]
 
 
+def test_nx_that_died_says_where_it_crashed_from_its_syslog(tmp_path, nx):
+    """The heartbeat names NX's syslog; once NX is gone the status quotes the crash."""
+    syslog = tmp_path / "nx.syslog"
+    syslog.write_text(
+        "&MACRO WINDOW RESIZE 1.0 23.0 13.3\nShutting down WebView2 Environment\n"
+        "+++ Exception c0000005 occurred in native CPython code\n"
+        "*** EXCEPTION: O/S ERROR: signal  11 in line 3117 of o:\\error.cxx at Tue Nov 17 "
+        "14:07:14 2026 W. Europe Standard Time\n"
+        "[ 1] 7FF927C19D03          (libsyss) \n[ 2] 015543FD1A6E          (webviewbrowser) \n",
+        encoding="utf-8",
+    )
+    beat(tmp_path)
+    path = tmp_path / ".nx-mcp" / "ui-state.json"
+    state = json.loads(path.read_text(encoding="utf-8"))
+    path.write_text(json.dumps({**state, "nx_syslog": str(syslog)}), encoding="utf-8")
+    nx.alive = False
+    health = heartbeat.assess(tmp_path, PID)
+    assert health["state"] == "down"
+    assert health["crash"]["modules"] == ["libsyss", "webviewbrowser"]
+    assert health["crash"]["before"][-1] == "Shutting down WebView2 Environment"
+    assert "it crashed at Tue Nov 17 14:07:14 2026" in health["message"]
+    assert health["hint"].startswith("Tell the engineer NX crashed")
+    syslog.write_text("WebView2 Environment Shutdown Complete\n", encoding="utf-8")
+    closed = heartbeat.assess(tmp_path, PID)  # closed normally: no crash to report
+    assert "crash" not in closed and "crashed" not in closed["message"]
+
+
 def test_a_modal_dialog_is_reported_as_such(tmp_path, nx):
     beat(tmp_path, seconds=30)
     nx.dialogs = [BOX]

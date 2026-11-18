@@ -42,7 +42,7 @@ import time
 from pathlib import Path
 from typing import Any
 
-from nx_mcp.host import dialogs
+from nx_mcp.host import crashlog, dialogs
 
 STATE_FILE = "ui-state.json"
 # An idle interactive host rewrites the heartbeat about twice a second; this much
@@ -357,6 +357,13 @@ def assess(
     }
     reloading = reload_state(root, now=now) if registered else None
     health.update(_verdict(registered, process, call, age, found, reloading))
+    if health["state"] == "down" and process.get("alive") is False:
+        crash = crashlog.evidence(beat)
+        if crash is not None:  # NX died, not closed: what its syslog and the host saw
+            health["crash"] = crash
+            when = f" at {crash['at']}" if crash.get("at") else ""
+            health["message"] += f": it crashed{when} (crash: NX's last lines and the error)"
+            health["hint"] = "Tell the engineer NX crashed and quote crash; " + health["hint"]
     return health
 
 

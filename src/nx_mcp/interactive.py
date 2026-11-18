@@ -708,6 +708,12 @@ class InteractiveHost:
         self.state_dir.mkdir(exist_ok=True)
         self.stop_file = self.state_dir / "ui-stop"
         self.stop_file.unlink(missing_ok=True)
+        # If NX dies, nx_get_status shows its syslog's crash (host/crashlog.py): the path
+        # travels in the heartbeat.
+        try:
+            self.nx_syslog = str(self.session.LogFile.FileName)
+        except Exception:
+            self.nx_syslog = None
         self.mode = "auto"
         self.requested_mode = None
         self.busy = False
@@ -1285,6 +1291,7 @@ class InteractiveHost:
             "running_started_at": self.current_started_at if self.running_method else None,
             "running_progress": self.current_progress if self.running_method else None,
             "session_id": getattr(getattr(self, "services", None), "session_id", None),
+            "nx_syslog": getattr(self, "nx_syslog", None),
             "blocked_by_dialog": self.blocked_by,
             "operation_elapsed_seconds": (
                 time.monotonic() - self.operation_started
