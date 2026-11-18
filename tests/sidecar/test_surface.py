@@ -747,6 +747,26 @@ async def test_find_searches_close_spellings_of_unknown_words(tmp_path, every_to
     assert data["results"][0]["tools"][0]["name"] == "nx_capture_view"
 
 
+async def test_find_matches_nothing_when_no_word_is_understood(tmp_path, every_tool):
+    """A query in another language once matched no word and listed every tool
+    alphabetically, which an agent read as "no such tool"."""
+    agent = server(tmp_path)
+    data = body(await agent.call_tool("nx_find_tools", {"query": "钣金 折弯"}))["data"]
+    assert data["tools"] == [] and "domains" in data
+    assert "English" in data["language"] and "钣金, 折弯" in data["language"]
+    data = body(await agent.call_tool("nx_find_tools", {"queries": ["钣金", "fillet 圆角"]}))
+    first, second = data["data"]["results"]
+    assert first["total"] == 0 and "钣金" in first["language"]
+    assert second["tools"][0]["name"] == "nx_create_blend" and "圆角" in second["language"]
+    data = body(await agent.call_tool("nx_find_tools", {"query": "fillet"}))["data"]
+    assert "language" not in data
+
+
+def test_not_understood_lists_words_without_search_words():
+    assert gateways.not_understood("钣金 bend Ø10 - 折弯") == ["钣金", "折弯"]
+    assert gateways.not_understood("sheet metal") == []
+
+
 async def test_empty_find_returns_a_domain_overview(tmp_path):
     every = {
         n: {"v2406": {"variants": list(s.variant_values())}} for n, s in catalogue.load().items()

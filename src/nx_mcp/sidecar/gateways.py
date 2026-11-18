@@ -71,6 +71,11 @@ SYNONYMS = {
     "bore": ("hole",),
     "center": ("centre",),  # "center of gravity": the mass tools' "centre of gravity"
 }
+# A query none of whose words the search understands (another language: words are a-z and
+# 0-9) once ranked every tool alphabetically, which an agent read as "no such tool".
+NOT_ENGLISH = (
+    "Tool names and descriptions are English: search with English words. Not understood: {words}"
+)
 WEIGHTS = {"name": 8, "keyword": 4, "variant": 4, "label": 4, "description": 1}
 SYNONYM, PREFIX = 0.75, 0.5  # a synonym or a word's prefix ranks below the word itself
 EXACT = 0.5  # the word itself is in the name, a keyword or the label (fillet: blend first)
@@ -385,6 +390,11 @@ def _raw(text: str) -> list[str]:
 def _clip(text: str, limit: int) -> str:
     text = " ".join(str(text).split())
     return text if len(text) <= limit else text[: limit - 1].rstrip() + "…"
+
+
+def not_understood(query: str) -> list[str]:
+    """The query's words with letters or digits but no search word (``a-z``, ``0-9``)."""
+    return [w for w in str(query).split() if not _raw(w) and any(c.isalnum() for c in w)]
 
 
 def query_words(query: str) -> list[tuple[str, str]]:
