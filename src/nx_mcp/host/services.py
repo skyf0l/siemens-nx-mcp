@@ -240,6 +240,8 @@ class NXServices(Services):
     def shown_parts(self) -> tuple:
         """``(display part, work part)`` now, for :meth:`show_parts` after a failure."""
         parts = self.session.Parts
+        if cae_shown(self) is not None:
+            return parts.BaseDisplay, parts.BaseWork
         return getattr(parts, "Display", None), getattr(parts, "Work", None)
 
     def show_parts(self, shown: tuple) -> None:
@@ -254,9 +256,10 @@ class NXServices(Services):
         def same(a, b) -> bool:
             return a is not None and b is not None and int(a.Tag) == int(b.Tag)
 
-        if display is not None and not same(getattr(parts, "Display", None), display):
+        current_display = self.shown_parts()[0]
+        if display is not None and not same(current_display, display):
             kit_parts.show(self.nx, parts, display)  # keeps NX's undo marks
-        if work is not None and not same(getattr(parts, "Work", None), work):
+        if work is not None and not same(self.shown_parts()[1], work):
             parts.SetWork(work)
 
     def part_key(self, part) -> str:
