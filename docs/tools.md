@@ -3351,7 +3351,7 @@ Pattern features or whole bodies: linear, circular, along a curve, polygon, spir
 | --- | --- |
 | `linear` | direction, count, spacing, direction2?, count2?, spacing2? |
 | `circular` | axis, count, angle |
-| `along_curve` | curve, count, spacing |
+| `along_curve` | curve, count, spacing, chain?, reverse?, path_method? |
 | `polygon` | axis, sides, count_per_side, size? |
 | `spiral` | normal, reference, angle, pitch, spacing, hand? |
 | `fill` | boundary, direction, spacing, spacing2?, margin? |

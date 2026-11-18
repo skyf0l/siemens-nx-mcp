@@ -46,7 +46,7 @@ from nx_mcp.core.types import (
     RefTo,
     forbid_extra,
 )
-from nx_mcp.domains.modeling import common, hooks
+from nx_mcp.domains.modeling import common, hooks, pattern_path
 from nx_mcp.kit import args, builders, expr, geom, measure, readback, result, select
 
 BodyList = Annotated[list[BodyRef], Items(1, 50)]
@@ -425,13 +425,25 @@ class CircularForm(TypedDict):
     ]
 
 
-class AlongCurveForm(TypedDict):
-    curve: Annotated[
-        Annotated[str, RefTo("edge", "curve")],
-        Doc("Path edge or curve; the seed should project inside it"),
-    ]
+PathRef = Annotated[str, RefTo("edge", "curve")]
+PATH_METHODS = ("rigid", "offset", "translate")
+
+
+class _AlongCurveRequired(TypedDict):
+    curve: Annotated[PathRef, Doc("Path edge or curve; the seed should project inside it")]
     count: Count
     spacing: Annotated[Length, Doc("Arc length between instances")]
+
+
+class AlongCurveForm(_AlongCurveRequired, total=False):
+    chain: Annotated[
+        list[PathRef], Items(1, 50), Doc("More connected curves of the path (a line, then its arc)")
+    ]
+    reverse: Annotated[bool, Doc("Copies toward the path end nearer the seed (default: farther)")]
+    path_method: Annotated[
+        Literal["rigid", "offset", "translate"],
+        Doc("NX path method: rigid (default) follows the path, offset/translate a moved copy"),
+    ]
 
 
 class _PolygonRequired(TypedDict):
@@ -648,15 +660,14 @@ def _circular(tx, service, G, p):
 def _resolve(tx, layout, p):
     """Resolve and check the layout's own references before any builder exists."""
     if layout == "along_curve":
-        path = select.one(tx, p["curve"], "edge", "curve", field="/parameters/curve")
-        length = measure.length(tx, path)  # part units, like spacing
-        if (p["count"] - 1) * p["spacing"] > length * (1 + 1e-9):
+        path = pattern_path.resolve(tx, p)
+        if (p["count"] - 1) * p["spacing"] > path.length * (1 + 1e-9):
             fail(
                 "NX_INVALID_ARGUMENT",
-                f"(count - 1) * spacing exceeds the path length {length:.6g}",
+                f"(count - 1) * spacing exceeds the path length {path.length:.6g}",
                 field="/parameters/spacing",
             )
-        p["curve"] = path
+        p["path"] = path
     elif layout == "spiral":
         normal = select.direction(tx, p["normal"], "/parameters/normal")
         reference = select.direction(tx, p["reference"], "/parameters/reference")
@@ -682,12 +693,28 @@ def _resolve(tx, layout, p):
         p.update(boundary=face, second=geom.cross(normal, first), counts=counts, pitch=pitch)
 
 
+def _plan_path(tx, layout, p, features=None, bodies=None):
+    """Along a curve: the seed's place, and the section start that sends the copies along
+    the path from it (``pattern_path.plan``); None for other layouts."""
+    if layout != "along_curve":
+        return None
+    seed = pattern_path.seed_point(tx, features=features, bodies=bodies)
+    p["path_start"], p["path_order"] = pattern_path.plan(
+        tx, p["path"], seed, int(p["count"]), float(p["spacing"]), p.get("reverse")
+    )
+    return seed
+
+
 def _along_curve(tx, service, G, p):
-    path = p["curve"]
+    path = p["path"]
     service.PatternType = G.PatternDefinition.PatternEnum.AlongPath
     d = service.AlongPathDefinition
-    builders.curve_section(tx, [path], into=d.XPath)
-    d.XPathOption = G.AlongPathPattern.PathOptions.Rigid
+    # The section starts at the path end the copies leave from (pattern_path.plan).
+    order = p.get("path_order") or path.pieces
+    builders.curve_section(tx, order, start=p.get("path_start"), into=d.XPath)
+    d.XPathOption = getattr(
+        G.AlongPathPattern.PathOptions, (p.get("path_method") or "rigid").capitalize()
+    )
     spacing = d.XOnPathSpacing
     spacing.SpaceType = G.PatternSpacing.SpacingType.Offset
     pitch = spacing.OnPathPitchDistance
@@ -812,11 +839,13 @@ def _pattern_features(tx, refs, layout, p, total, unite, unite_into):
     with tx.checks():
         seeds = _seeds(tx, refs)
         _resolve(tx, layout, p)
+        _plan_path(tx, layout, p, features=seeds)
         hosts = _hosts(seeds)
         host = _unite_host(hosts, unite)
         into = _into(tx, unite_into, unite)
     before = measure.volume(tx, list(hosts.values())) if hosts else 0.0
     existing = {int(b.Tag) for b in tx.part.Bodies}
+    old_faces = pattern_path.body_faces(tx.part.Bodies) if layout == "along_curve" else {}
     G = tx.nx.GeometricUtilities
     try:
         with builders.build(tx, tx.part.Features.CreatePatternFeatureBuilder, None) as b:
@@ -831,6 +860,12 @@ def _pattern_features(tx, refs, layout, p, total, unite, unite_into):
         raise
     count = instance_count(feature)
     _expect_count(count, total)
+    if layout == "along_curve":
+        added = pattern_path.body_faces(tx.part.Bodies)
+        pattern_path.check_copy_faces(
+            tx, p["path"], pattern_path.faces_of(seeds),
+            [f for tag, f in added.items() if tag not in old_faces], p.get("path_method"),
+        )  # fmt: skip
     # NX 2406 patterns a seed that made its own body (an extrude without combine) as new
     # bodies, one per instance, and leaves the seed body unchanged: count them in.
     new = [b for b in tx.part.Bodies if int(b.Tag) not in existing]
@@ -852,6 +887,7 @@ def _pattern_bodies(tx, refs, layout, p, total, unite, unite_into):
     with tx.checks():
         sources = common.solids(tx, refs, "/bodies")
         _resolve(tx, layout, p)
+        seed = _plan_path(tx, layout, p, bodies=sources)
         hosts = {int(b.Tag): b for b in sources}
         host = _unite_host(hosts, unite)
         into = _into(tx, unite_into, unite)
@@ -865,6 +901,9 @@ def _pattern_bodies(tx, refs, layout, p, total, unite, unite_into):
         CONFIGURE[layout](tx, b.PatternService, G, p)
         feature = b.commit()
     new = [x for x in tx.part.Bodies if int(x.Tag) not in existing]
+    if layout == "along_curve" and len(sources) == 1:
+        points = [pattern_path.seed_point(tx, bodies=[x]) for x in new]
+        pattern_path.check_on_path(tx, p["path"], seed, points)
     per, left = divmod(len(new), len(sources))
     readback.expect(not left, "bodies", "NX built a copy count that is not a whole number "
                     "per body", copies=len(new), sources=len(sources))  # fmt: skip
