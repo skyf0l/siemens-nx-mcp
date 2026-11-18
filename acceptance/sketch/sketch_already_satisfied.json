@@ -1,0 +1,918 @@
+{
+ "covers": {
+  "nx_create_sketch_constraints": [
+   "horizontal",
+   "vertical",
+   "parallel",
+   "perpendicular",
+   "collinear",
+   "equal_length",
+   "concentric",
+   "equal_radius",
+   "tangent",
+   "coincident",
+   "midpoint",
+   "point_on_curve",
+   "symmetric"
+  ]
+ },
+ "fixture": null,
+ "part": "new",
+ "steps": [
+  {
+   "call": "nx_create_part",
+   "setup": true,
+   "args": {
+    "path": "$part",
+    "units": "mm"
+   }
+  },
+  {
+   "call": "nx_create_sketch",
+   "setup": true,
+   "save": "sk",
+   "args": {
+    "placement": {
+     "principal": "xy"
+    }
+   }
+  },
+  {
+   "call": "nx_create_sketch_curves",
+   "setup": true,
+   "save": "c",
+   "args": {
+    "sketch": "$sk.data.sketch.id",
+    "curves": [
+     {
+      "type": "line",
+      "start": [
+       0,
+       0
+      ],
+      "end": [
+       40,
+       0
+      ]
+     },
+     {
+      "type": "line",
+      "start": [
+       0,
+       10
+      ],
+      "end": [
+       0,
+       30
+      ]
+     },
+     {
+      "type": "line",
+      "start": [
+       10,
+       10
+      ],
+      "end": [
+       30,
+       10
+      ]
+     },
+     {
+      "type": "line",
+      "start": [
+       50,
+       0
+      ],
+      "end": [
+       50,
+       20
+      ]
+     },
+     {
+      "type": "line",
+      "start": [
+       60,
+       0
+      ],
+      "end": [
+       80,
+       0
+      ]
+     },
+     {
+      "type": "line",
+      "start": [
+       10,
+       20
+      ],
+      "end": [
+       50,
+       20
+      ]
+     },
+     {
+      "type": "circle",
+      "center": [
+       100,
+       0
+      ],
+      "radius": 5
+     },
+     {
+      "type": "circle",
+      "center": [
+       100,
+       0
+      ],
+      "radius": 8
+     },
+     {
+      "type": "circle",
+      "center": [
+       120,
+       0
+      ],
+      "radius": 5
+     },
+     {
+      "type": "line",
+      "start": [
+       0,
+       40
+      ],
+      "end": [
+       20,
+       40
+      ]
+     },
+     {
+      "type": "line",
+      "start": [
+       20,
+       40
+      ],
+      "end": [
+       20,
+       60
+      ]
+     },
+     {
+      "type": "line",
+      "start": [
+       30,
+       40
+      ],
+      "end": [
+       50,
+       40
+      ]
+     },
+     {
+      "type": "line",
+      "start": [
+       40,
+       40
+      ],
+      "end": [
+       40,
+       60
+      ]
+     },
+     {
+      "type": "line",
+      "start": [
+       60,
+       40
+      ],
+      "end": [
+       90,
+       40
+      ]
+     },
+     {
+      "type": "line",
+      "start": [
+       70,
+       40
+      ],
+      "end": [
+       70,
+       50
+      ]
+     },
+     {
+      "type": "line",
+      "start": [
+       100,
+       30
+      ],
+      "end": [
+       100,
+       60
+      ]
+     },
+     {
+      "type": "line",
+      "start": [
+       90,
+       35
+      ],
+      "end": [
+       90,
+       55
+      ]
+     },
+     {
+      "type": "line",
+      "start": [
+       110,
+       35
+      ],
+      "end": [
+       110,
+       55
+      ]
+     },
+     {
+      "type": "line",
+      "start": [
+       130,
+       0
+      ],
+      "end": [
+       150,
+       0
+      ]
+     },
+     {
+      "type": "circle",
+      "center": [
+       140,
+       5
+      ],
+      "radius": 5
+     }
+    ]
+   }
+  },
+  {
+   "call": "nx_create_sketch_constraints",
+   "intent": "horizontal on geometry that satisfies it already: no solve that moves curves, no NX dialog",
+   "args": {
+    "sketch": "$sk.data.sketch.id",
+    "constraints": [
+     {
+      "type": "horizontal",
+      "curves": [
+       "$c.data.curves.0.curve.id"
+      ]
+     }
+    ]
+   },
+   "expect": {
+    "mutation_outcome": "committed",
+    "data.constraints": {
+     "count": 1
+    },
+    "data.constraints.0.residual": {
+     "close": 0,
+     "tol": 1e-09
+    }
+   }
+  },
+  {
+   "call": "nx_create_sketch_constraints",
+   "intent": "vertical on geometry that satisfies it already: no solve that moves curves, no NX dialog",
+   "args": {
+    "sketch": "$sk.data.sketch.id",
+    "constraints": [
+     {
+      "type": "vertical",
+      "curves": [
+       "$c.data.curves.1.curve.id"
+      ]
+     }
+    ]
+   },
+   "expect": {
+    "mutation_outcome": "committed",
+    "data.constraints": {
+     "count": 1
+    },
+    "data.constraints.0.residual": {
+     "close": 0,
+     "tol": 1e-09
+    }
+   }
+  },
+  {
+   "call": "nx_create_sketch_constraints",
+   "intent": "parallel on geometry that satisfies it already: no solve that moves curves, no NX dialog",
+   "args": {
+    "sketch": "$sk.data.sketch.id",
+    "constraints": [
+     {
+      "type": "parallel",
+      "curves": [
+       "$c.data.curves.0.curve.id",
+       "$c.data.curves.2.curve.id"
+      ]
+     }
+    ]
+   },
+   "expect": {
+    "mutation_outcome": "committed",
+    "data.constraints": {
+     "count": 1
+    },
+    "data.constraints.0.residual": {
+     "close": 0,
+     "tol": 1e-09
+    }
+   }
+  },
+  {
+   "call": "nx_create_sketch_constraints",
+   "intent": "perpendicular on geometry that satisfies it already: no solve that moves curves, no NX dialog",
+   "args": {
+    "sketch": "$sk.data.sketch.id",
+    "constraints": [
+     {
+      "type": "perpendicular",
+      "curves": [
+       "$c.data.curves.0.curve.id",
+       "$c.data.curves.3.curve.id"
+      ]
+     }
+    ]
+   },
+   "expect": {
+    "mutation_outcome": "committed",
+    "data.constraints": {
+     "count": 1
+    },
+    "data.constraints.0.residual": {
+     "close": 0,
+     "tol": 1e-09
+    }
+   }
+  },
+  {
+   "call": "nx_create_sketch_constraints",
+   "intent": "collinear on geometry that satisfies it already: no solve that moves curves, no NX dialog",
+   "args": {
+    "sketch": "$sk.data.sketch.id",
+    "constraints": [
+     {
+      "type": "collinear",
+      "curves": [
+       "$c.data.curves.0.curve.id",
+       "$c.data.curves.4.curve.id"
+      ]
+     }
+    ]
+   },
+   "expect": {
+    "mutation_outcome": "committed",
+    "data.constraints": {
+     "count": 1
+    },
+    "data.constraints.0.residual": {
+     "close": 0,
+     "tol": 1e-09
+    }
+   }
+  },
+  {
+   "call": "nx_create_sketch_constraints",
+   "intent": "equal_length on geometry that satisfies it already: no solve that moves curves, no NX dialog",
+   "args": {
+    "sketch": "$sk.data.sketch.id",
+    "constraints": [
+     {
+      "type": "equal_length",
+      "curves": [
+       "$c.data.curves.0.curve.id",
+       "$c.data.curves.5.curve.id"
+      ]
+     }
+    ]
+   },
+   "expect": {
+    "mutation_outcome": "committed",
+    "data.constraints": {
+     "count": 1
+    },
+    "data.constraints.0.residual": {
+     "close": 0,
+     "tol": 1e-09
+    }
+   }
+  },
+  {
+   "call": "nx_create_sketch_constraints",
+   "intent": "concentric on geometry that satisfies it already: no solve that moves curves, no NX dialog",
+   "args": {
+    "sketch": "$sk.data.sketch.id",
+    "constraints": [
+     {
+      "type": "concentric",
+      "curves": [
+       "$c.data.curves.6.curve.id",
+       "$c.data.curves.7.curve.id"
+      ]
+     }
+    ]
+   },
+   "expect": {
+    "mutation_outcome": "committed",
+    "data.constraints": {
+     "count": 1
+    },
+    "data.constraints.0.residual": {
+     "close": 0,
+     "tol": 1e-09
+    }
+   }
+  },
+  {
+   "call": "nx_create_sketch_constraints",
+   "intent": "equal_radius on geometry that satisfies it already: no solve that moves curves, no NX dialog",
+   "args": {
+    "sketch": "$sk.data.sketch.id",
+    "constraints": [
+     {
+      "type": "equal_radius",
+      "curves": [
+       "$c.data.curves.6.curve.id",
+       "$c.data.curves.8.curve.id"
+      ]
+     }
+    ]
+   },
+   "expect": {
+    "mutation_outcome": "committed",
+    "data.constraints": {
+     "count": 1
+    },
+    "data.constraints.0.residual": {
+     "close": 0,
+     "tol": 1e-09
+    }
+   }
+  },
+  {
+   "call": "nx_create_sketch_constraints",
+   "intent": "tangent on geometry that satisfies it already: no solve that moves curves, no NX dialog",
+   "args": {
+    "sketch": "$sk.data.sketch.id",
+    "constraints": [
+     {
+      "type": "tangent",
+      "curves": [
+       "$c.data.curves.18.curve.id",
+       "$c.data.curves.19.curve.id"
+      ]
+     }
+    ]
+   },
+   "expect": {
+    "mutation_outcome": "committed",
+    "data.constraints": {
+     "count": 1
+    },
+    "data.constraints.0.residual": {
+     "close": 0,
+     "tol": 1e-09
+    }
+   }
+  },
+  {
+   "call": "nx_create_sketch_constraints",
+   "intent": "coincident on geometry that satisfies it already: no solve that moves curves, no NX dialog",
+   "args": {
+    "sketch": "$sk.data.sketch.id",
+    "constraints": [
+     {
+      "type": "coincident",
+      "points": [
+       {
+        "curve": "$c.data.curves.9.curve.id",
+        "point": "end"
+       },
+       {
+        "curve": "$c.data.curves.10.curve.id",
+        "point": "start"
+       }
+      ]
+     }
+    ]
+   },
+   "expect": {
+    "mutation_outcome": "committed",
+    "data.constraints": {
+     "count": 1
+    },
+    "data.constraints.0.residual": {
+     "close": 0,
+     "tol": 1e-09
+    }
+   }
+  },
+  {
+   "call": "nx_create_sketch_constraints",
+   "intent": "midpoint on geometry that satisfies it already: no solve that moves curves, no NX dialog",
+   "args": {
+    "sketch": "$sk.data.sketch.id",
+    "constraints": [
+     {
+      "type": "midpoint",
+      "points": [
+       {
+        "curve": "$c.data.curves.12.curve.id",
+        "point": "start"
+       }
+      ],
+      "curves": [
+       "$c.data.curves.11.curve.id"
+      ]
+     }
+    ]
+   },
+   "expect": {
+    "mutation_outcome": "committed",
+    "data.constraints": {
+     "count": 1
+    },
+    "data.constraints.0.residual": {
+     "close": 0,
+     "tol": 1e-09
+    }
+   }
+  },
+  {
+   "call": "nx_create_sketch_constraints",
+   "intent": "point_on_curve on geometry that satisfies it already: no solve that moves curves, no NX dialog",
+   "args": {
+    "sketch": "$sk.data.sketch.id",
+    "constraints": [
+     {
+      "type": "point_on_curve",
+      "points": [
+       {
+        "curve": "$c.data.curves.14.curve.id",
+        "point": "start"
+       }
+      ],
+      "curves": [
+       "$c.data.curves.13.curve.id"
+      ]
+     }
+    ]
+   },
+   "expect": {
+    "mutation_outcome": "committed",
+    "data.constraints": {
+     "count": 1
+    },
+    "data.constraints.0.residual": {
+     "close": 0,
+     "tol": 1e-09
+    }
+   }
+  },
+  {
+   "call": "nx_create_sketch_constraints",
+   "intent": "symmetric on geometry that satisfies it already: no solve that moves curves, no NX dialog",
+   "args": {
+    "sketch": "$sk.data.sketch.id",
+    "constraints": [
+     {
+      "type": "symmetric",
+      "curves": [
+       "$c.data.curves.16.curve.id",
+       "$c.data.curves.17.curve.id"
+      ],
+      "centerline": "$c.data.curves.15.curve.id"
+     }
+    ]
+   },
+   "expect": {
+    "mutation_outcome": "committed",
+    "data.constraints": {
+     "count": 1
+    },
+    "data.constraints.0.residual": {
+     "close": 0,
+     "tol": 1e-09
+    }
+   }
+  },
+  {
+   "call": "nx_create_sketch_constraints",
+   "intent": "The same parallel again: the persistent constraint exists, the item is a no-op",
+   "args": {
+    "sketch": "$sk.data.sketch.id",
+    "constraints": [
+     {
+      "type": "parallel",
+      "curves": [
+       "$c.data.curves.0.curve.id",
+       "$c.data.curves.2.curve.id"
+      ]
+     }
+    ]
+   },
+   "expect": {
+    "ok": true
+   }
+  },
+  {
+   "call": "nx_get_sketch",
+   "intent": "No curve moved",
+   "args": {
+    "sketch": "$sk.data.sketch.id",
+    "include": [
+     "geometry"
+    ]
+   },
+   "expect": {
+    "data.curves.0.start": {
+     "close": [
+      0,
+      0
+     ],
+     "tol": 1e-06
+    },
+    "data.curves.0.end": {
+     "close": [
+      40,
+      0
+     ],
+     "tol": 1e-06
+    },
+    "data.curves.1.start": {
+     "close": [
+      0,
+      10
+     ],
+     "tol": 1e-06
+    },
+    "data.curves.1.end": {
+     "close": [
+      0,
+      30
+     ],
+     "tol": 1e-06
+    },
+    "data.curves.2.start": {
+     "close": [
+      10,
+      10
+     ],
+     "tol": 1e-06
+    },
+    "data.curves.2.end": {
+     "close": [
+      30,
+      10
+     ],
+     "tol": 1e-06
+    },
+    "data.curves.3.start": {
+     "close": [
+      50,
+      0
+     ],
+     "tol": 1e-06
+    },
+    "data.curves.3.end": {
+     "close": [
+      50,
+      20
+     ],
+     "tol": 1e-06
+    },
+    "data.curves.4.start": {
+     "close": [
+      60,
+      0
+     ],
+     "tol": 1e-06
+    },
+    "data.curves.4.end": {
+     "close": [
+      80,
+      0
+     ],
+     "tol": 1e-06
+    },
+    "data.curves.5.start": {
+     "close": [
+      10,
+      20
+     ],
+     "tol": 1e-06
+    },
+    "data.curves.5.end": {
+     "close": [
+      50,
+      20
+     ],
+     "tol": 1e-06
+    },
+    "data.curves.6.center": {
+     "close": [
+      100,
+      0
+     ],
+     "tol": 1e-06
+    },
+    "data.curves.6.radius": {
+     "close": 5,
+     "tol": 1e-06
+    },
+    "data.curves.7.center": {
+     "close": [
+      100,
+      0
+     ],
+     "tol": 1e-06
+    },
+    "data.curves.7.radius": {
+     "close": 8,
+     "tol": 1e-06
+    },
+    "data.curves.8.center": {
+     "close": [
+      120,
+      0
+     ],
+     "tol": 1e-06
+    },
+    "data.curves.8.radius": {
+     "close": 5,
+     "tol": 1e-06
+    },
+    "data.curves.9.start": {
+     "close": [
+      0,
+      40
+     ],
+     "tol": 1e-06
+    },
+    "data.curves.9.end": {
+     "close": [
+      20,
+      40
+     ],
+     "tol": 1e-06
+    },
+    "data.curves.10.start": {
+     "close": [
+      20,
+      40
+     ],
+     "tol": 1e-06
+    },
+    "data.curves.10.end": {
+     "close": [
+      20,
+      60
+     ],
+     "tol": 1e-06
+    },
+    "data.curves.11.start": {
+     "close": [
+      30,
+      40
+     ],
+     "tol": 1e-06
+    },
+    "data.curves.11.end": {
+     "close": [
+      50,
+      40
+     ],
+     "tol": 1e-06
+    },
+    "data.curves.12.start": {
+     "close": [
+      40,
+      40
+     ],
+     "tol": 1e-06
+    },
+    "data.curves.12.end": {
+     "close": [
+      40,
+      60
+     ],
+     "tol": 1e-06
+    },
+    "data.curves.13.start": {
+     "close": [
+      60,
+      40
+     ],
+     "tol": 1e-06
+    },
+    "data.curves.13.end": {
+     "close": [
+      90,
+      40
+     ],
+     "tol": 1e-06
+    },
+    "data.curves.14.start": {
+     "close": [
+      70,
+      40
+     ],
+     "tol": 1e-06
+    },
+    "data.curves.14.end": {
+     "close": [
+      70,
+      50
+     ],
+     "tol": 1e-06
+    },
+    "data.curves.15.start": {
+     "close": [
+      100,
+      30
+     ],
+     "tol": 1e-06
+    },
+    "data.curves.15.end": {
+     "close": [
+      100,
+      60
+     ],
+     "tol": 1e-06
+    },
+    "data.curves.16.start": {
+     "close": [
+      90,
+      35
+     ],
+     "tol": 1e-06
+    },
+    "data.curves.16.end": {
+     "close": [
+      90,
+      55
+     ],
+     "tol": 1e-06
+    },
+    "data.curves.17.start": {
+     "close": [
+      110,
+      35
+     ],
+     "tol": 1e-06
+    },
+    "data.curves.17.end": {
+     "close": [
+      110,
+      55
+     ],
+     "tol": 1e-06
+    },
+    "data.curves.18.start": {
+     "close": [
+      130,
+      0
+     ],
+     "tol": 1e-06
+    },
+    "data.curves.18.end": {
+     "close": [
+      150,
+      0
+     ],
+     "tol": 1e-06
+    },
+    "data.curves.19.center": {
+     "close": [
+      140,
+      5
+     ],
+     "tol": 1e-06
+    },
+    "data.curves.19.radius": {
+     "close": 5,
+     "tol": 1e-06
+    }
+   }
+  },
+  {
+   "call": "nx_finish_sketch",
+   "setup": true,
+   "args": {
+    "sketch": "$sk.data.sketch.id"
+   }
+  }
+ ]
+}

@@ -108,6 +108,23 @@ def test_tangent_line_and_circle():
     assert pytest.approx(2) == circle.CenterPoint.Y
 
 
+def test_an_already_tangent_pair_gets_the_constraint_without_a_make_tangent_solve():
+    """NX 2606: a tangent on an already tangent line and arc made NX show its modal
+    "Update Sketch" box. Geometry that holds already takes the persistent constraint
+    directly (it never moves anything); the relation builder runs only when it must move."""
+    nx = sketch_nx()
+    sk = nx.sketch(active=True)
+    line = nx.line(sk, (0, 0, 0), (10, 0, 0))
+    arc = nx.arc(sk, (10, 5, 0), 5, -90, 0)
+    made = []
+    nx.on_commit("SketchMakeTangentBuilder", lambda b: made.append(b))
+    ok = _constrain(nx, sk, {"type": "tangent", "curves": [nx.cref(line), nx.cref(arc)]})
+    assert ok.ok, ok
+    assert made == [] and [c.ConstraintType for c in sk.constraints] == [CT.Tangent]
+    assert ok.data["constraints"][0]["residual"] == pytest.approx(0, abs=1e-9)
+    assert arc.CenterPoint.Y == 5 and "moved" not in ok.data
+
+
 def test_fixed_curve_uses_fully_fixed_and_point_fix_uses_the_vertex():
     nx = sketch_nx()
     sk = nx.sketch(active=True)

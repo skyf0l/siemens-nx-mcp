@@ -841,6 +841,44 @@ def constraint_geometry(tx, curve, which=None):
     return g
 
 
+def tangent_point(tx, a, b):
+    """Work-part point where line/arc ``a`` and ``b`` touch (or would): the foot of the
+    arc's center on the line, else the point on the line of centers at the first radius."""
+    if curve_kind(tx, a) != "line" and curve_kind(tx, b) == "line":
+        a, b = b, a
+    cb, rb = point(tx, b, "center"), float(b.Radius)
+    if curve_kind(tx, a) == "line":
+        s, e = point(tx, a, "start"), point(tx, a, "end")
+        d = geom.sub(e, s)
+        return geom.add(s, geom.scale(d, geom.dot(geom.sub(cb, s), d) / geom.dot(d, d)))
+    ca, ra = point(tx, a, "center"), float(a.Radius)
+    v = geom.sub(cb, ca)
+    n = geom.norm(v)
+    if n <= 1e-12:  # concentric: any point of the smaller circle
+        return geom.add(ca, [min(ra, rb), 0.0, 0.0])
+    if abs(n - abs(ra - rb)) < abs(n - ra - rb) and ra < rb:
+        return geom.sub(ca, geom.scale(v, ra / n))  # inside the larger one, on its far side
+    return geom.add(ca, geom.scale(v, ra / n))
+
+
+def create_tangent(tx, sk, a, b):
+    """``Sketch.CreateTangentConstraint`` between line/arc ``a`` and ``b``: it never moves
+    geometry. NX 2606 takes each curve with a help point (``geom, help, geom, help``):
+    where they touch."""
+    nx = tx.nx
+    at = tangent_point(tx, a, b)
+    helps = []
+    for _ in (a, b):
+        h = nx.Sketch.ConstraintGeometryHelp()
+        h.Type = nx.Sketch.ConstraintGeometryHelpType.Point
+        h.Point = nx.Point3d(*at)
+        h.Parameter = 0.0
+        helps.append(h)
+    return _sketch_of(sk).CreateTangentConstraint(
+        constraint_geometry(tx, a), helps[0], constraint_geometry(tx, b), helps[1]
+    )
+
+
 def dimension_geometry(tx, curve, which=None):
     """A ``Sketch.DimensionGeometry`` for a curve (``which`` None) or one of its points."""
     nx = tx.nx

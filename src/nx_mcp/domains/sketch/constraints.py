@@ -400,6 +400,17 @@ def _make_relation(tx, sk, kind, objs, field=None):
     ksketch.require_kept(sk, kept, field)
 
 
+def _tangent_in_place(tx, sk, objs, field=None):
+    """Tangency the geometry has already: the persistent constraint alone, no Make Tangent.
+    The relation builder solves and moves the second curve even when nothing needs to
+    move; NX 2606 answered a tangent on an already tangent line and arc with its modal
+    "Update Sketch" box (the arc turned into a full circle), which blocks NX for every
+    caller. ``Create<Kind>Constraint`` never moves geometry."""
+    a, c = objs["curves"]
+    with _refusal("tangent constraint", field):
+        ksketch.create_tangent(tx, sk, a, c)
+
+
 def _symmetric(tx, sk, objs, field=None):
     (a, c), centerline = objs["curves"], objs["centerline"]
     kept = ksketch.curve_labels(sk)
@@ -798,6 +809,8 @@ def _apply(tx, sk, kind, objs, row, field):
         _symmetric(tx, sk, objs, field)
     elif kind in ("midpoint", "point_on_curve"):
         row["drag_status"] = _create_and_drag(tx, sk, kind, objs, field)
+    elif kind == "tangent" and _holds(tx, sk, kind, objs):
+        _tangent_in_place(tx, sk, objs, field)
     else:
         _make_relation(tx, sk, kind, objs, field)
     with native(default="NX_UPDATE_FAILED"):
