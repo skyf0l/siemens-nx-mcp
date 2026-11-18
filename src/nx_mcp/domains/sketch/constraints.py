@@ -67,6 +67,9 @@ from nx_mcp.kit import builders, expr, geom, readback, result, units
 from nx_mcp.kit import sketch as ksketch
 
 VERTEX = ("start", "end", "center")
+# Seconds added to the light budget per constraint or dimension item: each one is
+# created, solved and read back on its own, and a solve grows with the sketch.
+PER_ITEM_SECONDS = 5.0
 
 
 class Vertex(TypedDict):
@@ -697,6 +700,7 @@ def nx_create_sketch_constraints(
         named, CONSTRAINT_TYPES, "type", "/constraints", "nx_create_sketch_constraints"
     )
     tx.frame = "sketch_local"
+    tx.scale_budget(len(items), per_item=PER_ITEM_SECONDS)
     with tx.checks():  # every ref and curve kind before the sketch is opened
         pre = ksketch.Editing(tx, ksketch.resolve(tx, sketch), False)
         for i, item in enumerate(items):
@@ -1355,6 +1359,7 @@ def nx_create_sketch_dimensions(
         named, DIMENSION_TYPES, "kind", "/dimensions", "nx_create_sketch_dimensions"
     )
     tx.frame = "sketch_local"
+    tx.scale_budget(len(items), per_item=PER_ITEM_SECONDS)
     later: set[int] = set()  # items whose formula names a dimension made earlier in the call
     with tx.checks():  # every ref, curve kind, name and value before the sketch is opened
         pre = ksketch.Editing(tx, ksketch.resolve(tx, sketch), False)
@@ -1449,7 +1454,8 @@ def _dimension(tx, sk, dim, item, i, made, fixed) -> DimensionRow:
     if value is not None and not reference:
         with native(default="NX_INVALID_FORMULA"):
             tx.part.Expressions.EditExpression(exp, expr.rhs(value))
-        ksketch.solve(tx, sk, [exp])
+        # The status is read once, by require_solved after the last item.
+        ksketch.solve(tx, sk, [exp], check_status=False)
     measured = dim.measure()
     if not dim.matches(measured, target):
         fail(

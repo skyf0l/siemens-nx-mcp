@@ -468,3 +468,31 @@ def test_the_geometry_is_checked_before_the_value():
     line = nx.line(sk, (0, 0, 0), (10, 0, 0))
     bad = _dimension(nx, sk, {"kind": "radius", "first": nx.cref(line), "value": -5})
     assert bad.error["code"] == "NX_WRONG_GEOMETRY", bad
+
+
+def test_a_dimension_batch_reads_the_sketch_status_once_and_scales_its_budget(monkeypatch):
+    """NX 2606: 30 dimensions in one call stopped at the 30 s light budget. Each item is
+    solved and checked on its own, the status (as costly as the solve) only once at the
+    end, and the budget grows with the item count."""
+    from nx_mcp.core.tx import Tx
+
+    budgets: list[float] = []
+    real = Tx.scale_budget
+
+    def spy(self, items, per_item=0.2):
+        real(self, items, per_item)
+        budgets.append(self.budget())
+
+    monkeypatch.setattr(Tx, "scale_budget", spy)
+    nx = sketch_nx()
+    sk = nx.sketch(active=True)
+    lines = [nx.line(sk, (0, 10 * i, 0), (10, 10 * i, 0)) for i in range(6)]
+    reads = []
+    calculate = type(sk).CalculateStatus
+    monkeypatch.setattr(type(sk), "CalculateStatus", lambda s: (reads.append(1), calculate(s)))
+    items = [{"kind": "length", "first": nx.cref(c), "value": 20 + i} for i, c in enumerate(lines)]
+    ok = _dimension(nx, sk, *items)
+    assert ok.ok, ok
+    assert [r["measured"] for r in ok.data["dimensions"]] == pytest.approx([20, 21, 22, 23, 24, 25])
+    assert len(reads) == 2  # the fully-constrained check and require_solved, not one per item
+    assert budgets[-1] == 30.0 + 6 * 5.0  # the light budget plus 5 s per item
