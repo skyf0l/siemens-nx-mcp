@@ -273,6 +273,8 @@ class Session:
         self.Parts.GetDisplayedParts = self.displayed
         self.tabs: list = []  # NX window tabs, the most recently active first
         self.Parts.SetWork = self._set_work
+        self.Parts.WorkComponent = None  # NX: SetWork clears it, a quiet switch keeps it
+        self.Parts.SetWorkComponent = self._set_work_component
         self.calls: list = []
         self.strict_work = False
         self.fail_set_work = 0
@@ -314,6 +316,13 @@ class Session:
         if self.strict_work and not self._under_display(part):
             raise NXException(3, "Part or occurrence is not a descendant of the root part.")
         self.Parts.Work = part
+        self.Parts.WorkComponent = None
+
+    def _set_work_component(self, component, *_options):
+        """``Parts.SetWorkComponent``: the component's part is the work part in context."""
+        self.calls.append(("SetWorkComponent", component))
+        self.Parts.Work = component.Prototype
+        self.Parts.WorkComponent = component
 
     def set_work_quietly(self, tag):
         """``uf.Assem.SetWorkPartQuietly``: any loaded part becomes the work part."""

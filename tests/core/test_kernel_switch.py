@@ -42,6 +42,7 @@ BEHAVIOUR: dict = {}  # "fail": raise after the change; "leave": work part to le
 def _handler(tx: Tx) -> Out:
     parts = tx.session.Parts
     SEEN.append((tx.part, parts.Work, parts.Display, tx.session.ApplicationName))
+    BEHAVIOUR.setdefault("components", []).append(getattr(parts, "WorkComponent", None))
     if tx.spec.effect == "model":
         tx.part.Features.append(Feature("THING"))
     if BEHAVIOUR.get("leave") is not None:
@@ -169,6 +170,24 @@ def test_a_background_part_becomes_the_work_part_quietly_and_comes_back():
     entry = services(nx).switch_log()[-1]
     assert entry["mode"] == "work" and entry["primitive"] == "quiet" and entry["restored"]
     assert entry["switch_ms"] >= 0 and entry["restore_ms"] >= 0
+
+
+def test_the_engineers_work_component_is_cleared_for_a_quiet_switch_and_set_back():
+    """NX 2606 (background run): SetWorkPartQuietly keeps the engineer's work component,
+    and assembly builders then worked in it (new components went into the engineer's
+    assembly). The call sees none; the engineer gets the component back."""
+    nx = _nx()
+    pin = _part(nx, "pin.prt")
+    nx.attach(nx.part, pin)
+    component = next(iter(nx.part.ComponentAssembly.RootComponent.GetChildren()))
+    nx.session.Parts.SetWorkComponent(component)
+    nx.session.calls.clear()
+    r = call(nx, MODEL, part="plate")
+    assert r.ok, r
+    assert BEHAVIOUR["components"] == [None]  # the call ran without a work occurrence
+    assert _switches(nx)[:2] == ["SetWork", "SetWorkPartQuietly"]
+    parts = nx.session.Parts
+    assert parts.Work is pin and parts.WorkComponent is component  # set back
 
 
 def test_a_component_prototype_under_the_display_uses_set_work():

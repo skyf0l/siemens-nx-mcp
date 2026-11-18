@@ -144,6 +144,13 @@ class Switch:
                 parts.SetWork(part)  # the official switch: the display part or a prototype
                 self.primitive = "SetWork"
             else:
+                if self.component is not None:
+                    # NX 2606: SetWorkPartQuietly keeps the engineer's work component (work
+                    # occurrence), and assembly builders then work in that occurrence: new
+                    # components went into the engineer's assembly (NX_PART_NOT_GRANTED),
+                    # pattern and cut builders failed ("not work part"). The display root
+                    # as work part clears it; restore sets the component again (_work).
+                    parts.SetWork(self.display)
                 quiet_work(tx, part)
                 self.primitive = "quiet"
             if not same(parts.Work, part):
