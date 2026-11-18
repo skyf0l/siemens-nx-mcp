@@ -284,6 +284,7 @@ def _restore_presentation(tx, path: Path, skip_missing: bool = False) -> Restore
             made = display.write_section(
                 tx, part, view, section=current, origin=section["origin"],
                 normal=section["normal"], cap=bool(section.get("cap", True)),
+                cap_color=section.get("cap_color"),
                 name=None if current is not None else "Presentation section",
             )  # fmt: skip
             display.set_sectioning(view, made, True)
@@ -367,7 +368,7 @@ def nx_save_presentation(
     section = None
     if active is not None:
         state = display.section_state(tx, part, view, active)
-        section = {k: state[k] for k in ("origin", "normal", "cap")}
+        section = {k: state[k] for k in ("origin", "normal", "cap", "cap_color")}
     cam = display.camera(tx, view)
     data = {
         "format": FORMAT,

@@ -1,0 +1,30 @@
+{
+ "covers": {"nx_create_section_view": [], "nx_edit_section_view": []},
+ "part": null,
+ "fixture": null,
+ "steps": [
+  {"call": "nx_create_part", "setup": true, "args": {"path": "$run/scc/scc_pin.prt", "units": "mm"}},
+  {"call": "nx_create_sketch", "setup": true, "save": "sk", "args": {"part": "scc_pin", "placement": {"principal": "xy"}}},
+  {"call": "nx_create_sketch_curves", "setup": true, "args": {"sketch": "$sk.data.sketch.id", "curves": [{"type": "circle", "center": [0, 0], "radius": 5}]}},
+  {"call": "nx_finish_sketch", "setup": true, "args": {"sketch": "$sk.data.sketch.id"}},
+  {"call": "nx_create_extrude", "setup": true, "args": {"sketch": "$sk.data.sketch.id", "end": {"type": "distance", "value": 20}}},
+  {"call": "nx_save_part", "setup": true, "args": {"part": "scc_pin"}},
+  {"call": "nx_create_part", "setup": true, "args": {"path": "$run/scc/scc_plate.prt", "units": "mm"}},
+  {"call": "nx_create_sketch", "setup": true, "save": "sk2", "args": {"part": "scc_plate", "placement": {"principal": "xy"}}},
+  {"call": "nx_create_sketch_curves", "setup": true, "args": {"sketch": "$sk2.data.sketch.id", "curves": [{"type": "rectangle", "corner1": [-15, -15], "corner2": [15, 15]}]}},
+  {"call": "nx_finish_sketch", "setup": true, "args": {"sketch": "$sk2.data.sketch.id"}},
+  {"call": "nx_create_extrude", "setup": true, "args": {"sketch": "$sk2.data.sketch.id", "end": {"type": "distance", "value": 10}}},
+  {"call": "nx_save_part", "setup": true, "args": {"part": "scc_plate"}},
+  {"call": "nx_create_part", "setup": true, "args": {"path": "$run/scc/scc_asm.prt", "units": "mm"}},
+  {"call": "nx_create_component", "setup": true, "args": {"reference_set": "Entire Part", "part": "scc_asm", "path": "$run/scc/scc_pin.prt", "name": "PIN", "pose": {"translation": [0, 0, 10]}}},
+  {"call": "nx_create_component", "setup": true, "args": {"reference_set": "Entire Part", "part": "scc_asm", "path": "$run/scc/scc_plate.prt", "name": "PLATE"}},
+  {"call": "nx_create_section_view", "save": "sec", "args": {"part": "scc_asm", "plane": "xz", "cap_color": "body"},
+   "intent": "A pin on a plate cut through both: body paints each cut face in its body's colour",
+   "expect": {"mutation_outcome": "committed", "data.cap": true, "data.cap_color": "body"}},
+  {"call": "nx_edit_section_view", "args": {"part": "scc_asm", "section": "$sec.data.section.id", "cap_color": "single"},
+   "expect": {"mutation_outcome": "committed", "data.cap_color": "single", "data.cap": true,
+              "data.origin": {"close": [0, 0, 0], "tol": 1e-9}}},
+  {"call": "nx_edit_section_view", "args": {"part": "scc_asm", "section": "$sec.data.section.id", "cap_color": "body", "enabled": false},
+   "expect": {"mutation_outcome": "committed", "data.cap_color": "body", "data.enabled": false}}
+ ]
+}

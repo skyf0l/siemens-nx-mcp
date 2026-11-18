@@ -22,7 +22,7 @@ from __future__ import annotations
 
 import contextlib
 import re
-from typing import Annotated, TypedDict
+from typing import Annotated, Literal, TypedDict
 
 from nx_mcp.core.catalogue import deleter, lister, tool
 from nx_mcp.core.errors import NXError, fail
@@ -48,11 +48,23 @@ class SectionPlane(TypedDict, total=False):
     normal: Vec3
 
 
+CapColor = Annotated[
+    Literal["body", "single"],
+    Doc("body: each cut face in its body's colour; single: one colour (default)"),
+]
+
+
+def _expect_cap_color(out, cap_color) -> None:
+    if cap_color is not None:
+        readback.expect(out["cap_color"] == cap_color, "cap_color", cap_color=out["cap_color"])
+
+
 class SectionData(TypedDict):
     section: Row
     origin: list[float]
     normal: list[float]
     cap: bool
+    cap_color: str  # body: each cut face in its body's colour; single: one cap colour
     enabled: bool
     active: bool
     sectioning: bool
@@ -217,7 +229,7 @@ def guarded(tx, part, view):
                 if display.section_state(tx, part, view, section) != state:
                     display.write_section(
                         tx, part, view, section=section, origin=state["origin"],
-                        normal=state["normal"], cap=state["cap"],
+                        normal=state["normal"], cap=state["cap"], cap_color=state["cap_color"],
                     )  # fmt: skip
         with contextlib.suppress(Exception):
             if active is not None:
@@ -235,6 +247,7 @@ def _data(tx, part, view, section) -> SectionData:
         "origin": state["origin"],
         "normal": state["normal"],
         "cap": state["cap"],
+        "cap_color": state["cap_color"],
         "enabled": state["active"] and sectioning,  # it cuts the view now
         "active": state["active"],  # the view's current section, cutting or not
         "sectioning": sectioning,
@@ -302,9 +315,11 @@ def nx_create_section_view(
     offset: Length | None = None,
     name: Name | None = None,
     cap: bool = True,
+    cap_color: CapColor | None = None,
 ) -> SectionData:
     """Cut the model view with a section plane, {origin, normal} or 'xz'; offset moves it
     along the normal. The model is unchanged. The normal's side is hidden (hidden_side).
+    cap_color body tells an assembly's parts apart on the cut.
     Saved with the part until nx_delete_objects (remove_with). One cuts at a time: a new one needs the cutting one
     switched off (nx_edit_section_view enabled=false), which enabled=true turns back on."""
     origin, normal = _plane(plane, offset)
@@ -323,12 +338,14 @@ def nx_create_section_view(
             )
     with guarded(tx, part, view):
         section = display.write_section(
-            tx, part, view, origin=origin, normal=normal, cap=cap, name=name or "MCP section"
-        )
+            tx, part, view, origin=origin, normal=normal, cap=cap, cap_color=cap_color,
+            name=name or "MCP section",
+        )  # fmt: skip
         display.set_sectioning(view, section, True)
         out = _data(tx, part, view, section)
         _expect_plane(out, origin, normal)
         readback.expect(out["cap"] == cap, "cap", cap=out["cap"])
+        _expect_cap_color(out, cap_color)
         readback.expect(out["active"] and out["sectioning"], "active", active=out["active"])
     _misses_note(tx, out["origin"], geom.unit(out["normal"]))
     _remember(tx, part, section, out)
@@ -361,12 +378,14 @@ def nx_edit_section_view(
     offset: Length | None = None,
     enabled: bool | None = None,
     cap: bool | None = None,
+    cap_color: CapColor | None = None,
 ) -> SectionData:
-    """Move a section plane, switch its cap, or enable/disable it. A plane with only origin
-    or normal keeps the other. offset moves the given or current origin along the normal
-    (relative); with a plane name it is the absolute position, as on create."""
-    if plane is None and offset is None and enabled is None and cap is None:
-        fail("NX_INVALID_ARGUMENT", "Give plane, offset, enabled or cap", field="/plane")
+    """Move a section plane, switch its cap or cap colour, or enable/disable it. A plane
+    with only origin or normal keeps the other. offset moves the given or current origin
+    along the normal (relative); with a plane name it is the absolute position, as on create."""
+    if all(v is None for v in (plane, offset, enabled, cap, cap_color)):
+        fail("NX_INVALID_ARGUMENT", "Give plane, offset, enabled, cap or cap_color",
+             field="/plane")  # fmt: skip
     with tx.checks():
         part, view = _context(tx)
         _note_reverts(tx, part, view)
@@ -377,9 +396,9 @@ def nx_edit_section_view(
             current = display.section_state(tx, part, view, target)
             origin, normal = _plane(plane, offset, current)
     with guarded(tx, part, view):
-        if moved or cap is not None:
+        if moved or cap is not None or cap_color is not None:
             display.write_section(tx, part, view, section=target, origin=origin, normal=normal,
-                                  cap=cap)  # fmt: skip
+                                  cap=cap, cap_color=cap_color)  # fmt: skip
         if enabled is not None:
             display.set_sectioning(view, target, enabled)
         out = _data(tx, part, view, target)
@@ -387,6 +406,7 @@ def nx_edit_section_view(
             _expect_plane(out, origin, normal)
         if cap is not None:
             readback.expect(out["cap"] == cap, "cap", cap=out["cap"])
+        _expect_cap_color(out, cap_color)
         if enabled is not None:
             on = out["active"] and out["sectioning"]
             readback.expect(on == enabled, "enabled", active=out["active"],

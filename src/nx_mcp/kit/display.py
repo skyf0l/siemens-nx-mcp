@@ -812,13 +812,16 @@ def sections(part) -> list:
 
 
 def section_state(tx, part, view, section) -> dict:
-    """``{origin, normal, cap, clip, active, name}`` of one section (read through a builder
-    that is never committed)."""
+    """``{origin, normal, cap, cap_color, clip, active, name}`` of one section (read through
+    a builder that is never committed). ``cap_color``: ``body`` when each cut face takes
+    its body's colour, ``single`` when all take the section's one cap colour."""
+    by_body = tx.nx.Display.DynamicSectionTypes.CapColorOption.Body
     with builders.build(tx, part.DynamicSections.CreateSectionBuilder, section, view) as b:
         state = {
             "origin": [float(v) for v in geom.xyz(b.GetOrigin())],
             "normal": [float(v) for v in geom.xyz(b.GetNormal())],
             "cap": bool(b.ShowCap),
+            "cap_color": "body" if b.CapColorOption == by_body else "single",
             "clip": bool(b.ShowClip),
         }
     state["active"] = same(view.ActiveDynamicSection, section)
@@ -826,12 +829,16 @@ def section_state(tx, part, view, section) -> dict:
     return state
 
 
-def write_section(tx, part, view, *, section=None, origin=None, normal=None, cap=None, name=None):
+def write_section(
+    tx, part, view, *, section=None, origin=None, normal=None, cap=None, cap_color=None, name=None
+):
     """Create (``section=None``) or edit a one-plane section and commit it; returns it.
 
     Absolute coordinates; the material on the normal's positive side is cut away. A new
     section is built from ``DynamicSection.Null``: ``CreateSectionBuilder(view)`` edits
-    the view's active section, also one switched off (NX 2406)."""
+    the view's active section, also one switched off (NX 2406). ``cap_color`` ``body``
+    paints each cut face in its body's colour, ``single`` all in the section's one cap
+    colour (NX's default; NX 2606 measured: an assembly's parts then cut to one colour)."""
     types = tx.nx.Display.DynamicSectionTypes
     factory = part.DynamicSections.CreateSectionBuilder
     args = (section if section is not None else tx.nx.Display.DynamicSection.Null, view)
@@ -851,6 +858,10 @@ def write_section(tx, part, view, *, section=None, origin=None, normal=None, cap
             b.SetOrigin(tx.nx.Point3d(*(float(v) for v in origin)))
         if cap is not None:
             b.ShowCap = bool(cap)
+        if cap_color is not None:
+            b.CapColorOption = (
+                types.CapColorOption.Body if cap_color == "body" else types.CapColorOption.Any
+            )
         made = b.commit()
     return made if made is not None else section
 

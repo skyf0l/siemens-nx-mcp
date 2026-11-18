@@ -32,7 +32,9 @@ def test_save_writes_camera_section_and_appearance(saved):
     data = json.loads(path.read_text(encoding="utf-8"))
     assert data["format"] == "nx-mcp-presentation" and data["version"] == 2
     assert data["camera"]["origin"] == [2, 3, 4] and data["camera"]["scale"] == 2
-    assert data["section"] == {"origin": [0, 0, 0.5], "normal": [0, 0, 1], "cap": True}
+    assert data["section"] == {
+        "origin": [0, 0, 0.5], "normal": [0, 0, 1], "cap": True, "cap_color": "single",
+    }  # fmt: skip
     face = next(
         r for r in data["display"] if r["locator"]["journal_id"] == body.faces[0].JournalIdentifier
     )

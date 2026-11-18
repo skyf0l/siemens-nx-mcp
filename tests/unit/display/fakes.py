@@ -203,6 +203,7 @@ class Section(Object):
     def __init__(self, name):
         super().__init__(name)
         self.origin, self.normal, self.cap, self.clip = [0.0, 0.0, 0.0], [0.0, 0.0, 1.0], True, True
+        self.cap_color = 1  # CapColorOption.Any: NX's default
 
 
 class SectionBuilder:
@@ -211,6 +212,7 @@ class SectionBuilder:
         state = section or Section("")
         self.origin, self.normal = list(state.origin), list(state.normal)
         self.ShowCap, self.ShowClip, self.name = state.cap, state.clip, state.Name
+        self.CapColorOption = state.cap_color
         self.destroyed = False
 
     def GetOrigin(self):
@@ -235,6 +237,7 @@ class SectionBuilder:
         target.origin = list(self.origin)
         target.normal = self.fake.section_normal or list(self.normal)
         target.cap, target.clip, target.Name = self.ShowCap, self.ShowClip, self.name
+        target.cap_color = self.CapColorOption
         sections = self.fake.part.DynamicSections
         if target not in sections:
             sections.append(target)
@@ -342,7 +345,10 @@ def display_nx(units="mm"):
     nx.nx.Display = NS(
         DynamicSection=NS(Null=None),
         DynamicSectionTypes=NS(
-            Type=NS(OnePlane=1), CoordinateSystem=NS(Absolute=1), Clip=NS(Section=1)
+            Type=NS(OnePlane=1),
+            CoordinateSystem=NS(Absolute=1),
+            Clip=NS(Section=1),
+            CapColorOption=NS(Body=0, Any=1),
         ),
     )
     nx.uf.Disp = NS(

@@ -311,3 +311,20 @@ def test_deleting_a_section_raises_no_reverted_note():
     removed = run(nx, "nx_delete_objects", objects=[made.data["section"]["id"]])
     assert removed.ok, removed.error
     assert not [w for w in removed.warnings if w["code"] == "NX_NOTE" and "gone" in w["message"]]
+
+
+def test_cap_colour_follows_the_bodies_on_request():
+    """NX cuts every body to one cap colour by default; body tells an assembly's parts
+    apart on the cut (live NX 2606)."""
+    nx = display_nx()
+    plain = run(nx, "nx_create_section_view", plane=PLANE)
+    assert plain.ok and plain.data["cap_color"] == "single"
+    ref = plain.data["section"]["id"]
+    by_body = run(nx, "nx_edit_section_view", section=ref, cap_color="body")
+    assert by_body.ok and by_body.data["cap_color"] == "body" and by_body.data["cap"] is True
+    assert by_body.data["origin"] == plain.data["origin"]  # the plane stays
+    run(nx, "nx_edit_section_view", section=ref, enabled=False)
+    made = run(nx, "nx_create_section_view", plane="xz", cap_color="body")
+    assert made.ok and made.data["cap_color"] == "body"
+    bad = run(nx, "nx_edit_section_view", section=ref, cap_color="rainbow")
+    assert bad.error["category"] == "invalid_argument"
