@@ -1,0 +1,21 @@
+{
+  "covers": {"nx_create_sketch_curves": ["slot"]},
+  "fixture": null,
+  "part": "new",
+  "steps": [
+    {"call": "nx_create_part", "setup": true, "args": {"path": "$part", "units": "mm"}},
+    {"call": "nx_create_sketch", "setup": true, "save": "sl", "args": {"placement": {"principal": "xy"}}},
+    {"call": "nx_create_sketch_curves",
+     "args": {"sketch": "$sl.data.sketch.id", "curves": [{"type": "slot", "center": [50, 0], "width": 30, "height": 10, "rotation": 90}]},
+     "expect": {"mutation_outcome": "committed", "data.curves": {"count": 4},
+                "data.curves.0.start": {"close": [55, -10], "tol": 1e-9}, "data.curves.0.end": {"close": [55, 10], "tol": 1e-9},
+                "data.curves.1.type": "arc", "data.curves.1.center": {"close": [50, 10], "tol": 1e-9},
+                "data.curves.3.center": {"close": [50, -10], "tol": 1e-9}}},
+    {"call": "nx_create_sketch_curves",
+     "args": {"sketch": "$sl.data.sketch.id", "curves": [{"type": "slot", "center": [0, 0], "width": 10, "height": 30}]},
+     "expect": {"error.field": "/curves/0/width", "error.hint": {"contains": "rotation 90"}, "mutation_outcome": "not_started"}},
+    {"call": "nx_finish_sketch", "setup": true, "args": {"sketch": "$sl.data.sketch.id"}},
+    {"call": "nx_create_extrude", "args": {"sketch": "$sl.data.sketch.id", "end": {"type": "distance", "value": 10}},
+     "expect": {"data.volume": {"close": 2785.3981634, "tol": 1e-4}}}
+  ]
+}

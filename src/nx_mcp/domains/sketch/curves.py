@@ -99,11 +99,17 @@ class PolygonCurve(_Polygon, total=False):
     rotation: Annotated[float, Range(ge=-3600, le=3600), Doc("Direction of the first vertex")]
 
 
-class SlotCurve(TypedDict):
+class _Slot(TypedDict):
     type: Literal["slot"]
     center: Point2
-    width: Annotated[float, Range(gt=0), Doc("Overall length along sketch x")]
+    width: Annotated[float, Range(gt=0), Doc("Overall length along sketch x (before rotation)")]
     height: Annotated[float, Range(gt=0), Doc("Width across; end radius is height/2")]
+
+
+class SlotCurve(_Slot, total=False):
+    rotation: Annotated[
+        float, Range(ge=-3600, le=3600), Doc("CCW about center, degrees (90: along y)")
+    ]
 
 
 class _Polyline(TypedDict):
@@ -182,7 +188,7 @@ class CurveSpec(_CurveType, total=False):
     height: Annotated[Size, Doc("Along sketch y (slot: width across; end radius = height/2)")]
     start_angle: Degrees
     end_angle: Degrees
-    rotation: Degrees
+    rotation: Annotated[Degrees, Doc("Ellipse, polygon, slot: CCW degrees (slot 90: along y)")]
     sides: Annotated[int, Range(ge=3, le=64)]
     inscribed: bool
     points: Annotated[list[XY], Items(2, 100)]
@@ -348,20 +354,27 @@ def plan(item, field):
     left, right, bottom, top = cx - w / 2, cx + w / 2, cy - h / 2, cy + h / 2
     if kind == "slot":
         if w <= h:
-            fail("NX_INVALID_ARGUMENT", "A slot needs width > height", field=field + "/width")
+            fail(
+                "NX_INVALID_ARGUMENT",
+                "A slot needs width > height",
+                field=field + "/width",
+                hint="width is the overall length; for a slot along y add rotation 90",
+            )
         r = h / 2
-        return [
+        prims = [
             ("line", [left + r, bottom], [right - r, bottom]),
             ("arc", [right - r, cy], r, -90.0, 90.0),
             ("line", [right - r, top], [left + r, top]),
             ("arc", [left + r, cy], r, 90.0, 270.0),
-        ], "loop"
+        ]
+        return _rotated(prims, [cx, cy], item.get("rotation", 0.0)), "loop"
     r = item["radius"]
     if r >= min(w, h) / 2:
         fail(
             "NX_INVALID_ARGUMENT",
             "Corner radius must be less than half the shortest side",
             field=field + "/radius",
+            hint="A radius of half the shorter side is a slot: use type slot",
         )
     return [
         ("line", [left + r, bottom], [right - r, bottom]),
@@ -373,6 +386,27 @@ def plan(item, field):
         ("line", [left, top - r], [left, bottom + r]),
         ("arc", [left + r, bottom + r], r, 180.0, 270.0),
     ], "loop"
+
+
+def _rotated(prims, center, degrees):
+    """Line and arc primitives turned ``degrees`` CCW about ``center`` (pure)."""
+    if not degrees % 360.0:
+        return prims
+    t = math.radians(degrees)
+    cos, sin = math.cos(t), math.sin(t)
+
+    def turn(p):
+        dx, dy = p[0] - center[0], p[1] - center[1]
+        return [center[0] + cos * dx - sin * dy, center[1] + sin * dx + cos * dy]
+
+    out = []
+    for prim in prims:
+        if prim[0] == "line":
+            out.append(("line", turn(prim[1]), turn(prim[2])))
+        else:
+            _, c, r, s, e = prim
+            out.append(("arc", turn(c), r, s + degrees, e + degrees))
+    return out
 
 
 def _arc_end(c, r, angle):
