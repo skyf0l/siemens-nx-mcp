@@ -3273,7 +3273,7 @@ Loft a body through 2-20 sections in order (NX Through Curves; Swept along guide
 
 **Create measurement** · effect `model` · NX 2406: tested (all variants); 4 checks in `acceptance/modeling/measure_feature_refs.json`
 
-Create an associative measure feature whose expression updates with the model, to drive other features ('gap*2'). distance: minimum between first and second; length: total of curves; body: surface_area, volume, mass, weight and radius_of_gyration (value: volume). Name the main expression to use it; nx_get_feature reads the values after edits and nx_update_model. For a one-off value use nx_measure_distance.
+Create an associative measure feature whose expression updates with the model, to drive other features ('gap*2'). distance: minimum between first and second; length: total of curves; body: surface_area, volume, mass, weight and radius_of_gyration (value: volume). Name the main expression to use it. It is added last: only later features can use it unless before places it earlier. For a one-off value use nx_measure_distance.
 
 | Argument | Type | Default | Notes |
 | --- | --- | --- | --- |
@@ -3283,6 +3283,7 @@ Create an associative measure feature whose expression updates with the model, t
 | `curves` | array[1-100] of Ref | optional | length: curves/edges, summed |
 | `bodies` | array[1-50] of Ref | optional | body: solid bodies |
 | `name` | string | optional | Rename the main expression (distance, length or volume) |
+| `before` | Ref | optional | Put it before this feature (a sketch that uses its value) |
 
 ### `nx_create_mirror`
 

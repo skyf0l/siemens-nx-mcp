@@ -29,7 +29,7 @@ from __future__ import annotations
 import contextlib
 import math
 import re
-from typing import Annotated, Literal, TypedDict
+from typing import Annotated, Any, Literal, TypedDict
 
 from nx_mcp.core.catalogue import hooks, restorer, tool
 from nx_mcp.core.errors import NXError, counted, fail, native
@@ -1149,47 +1149,11 @@ def nx_set_feature_order(
     if feature == ref:
         fail("NX_INVALID_ARGUMENT", "feature and anchor must differ", field=field)
     with tx.checks():  # lookups and refusals: nothing changed yet (not_started)
-        part = tx.part
         moved, target = _feature(tx, feature), _feature(tx, ref, field)
-        key, at = int(moved.Tag), int(target.Tag)
-        if key == at:
-            fail("NX_INVALID_ARGUMENT", "feature and anchor must differ", field=field)
-        old = states(tx, part)
-        order = list(old)
-        _keep_base_first(tx, old, key, at, where, field)
-        was = getattr(part, "CurrentFeature", None)
-        # The timeline's end stays its end; a rolled-back one keeps its current feature.
-        keep = None if was is None or int(was.Tag) == order[-1] else int(was.Tag)
-        names = {tag: display_name(f) for tag, (f, _, _) in old.items()}
-        parents = {key: {int(p.Tag) for p in moved.GetParents()}}
-        children = {key: child_map(list(part.Features)).get(key, set())}
-        conflicts = reorder_conflicts(order, parents, children, key, at, where)
-        if conflicts:
-            relation = "after its child" if conflicts[0][1] == "child" else "before its parent"
-            fail(
-                "NX_DEPENDENCY_ORDER",
-                f"Moving {names[key]} {where} {names[at]} would put it {relation} "
-                + ", ".join(names[k] for k, _ in conflicts),
-                field=field,
-                hint="Pick an anchor that keeps the feature after its parents and before its "
-                "children (details.conflicts)",
-                details={
-                    "conflicts": [{**_row(tx, old[k][0]), "relation": r} for k, r in conflicts]
-                },
-            )
-    wanted = expected_order(order, key, at, where)
-    new = old
-    if wanted != order:
-        kinds = tx.nx.Features.FeatureCollection.ReorderType
-        # NX 2406 refuses some moves natively (670529 "being referenced").
-        with native(default="NX_DEPENDENCY_ORDER"):
-            part.Features.ReorderFeature(
-                [moved], target, kinds.Before if where == "before" else kinds.After
-            )
-        update(tx)
-        _keep_current(tx, part, keep if keep is not None else wanted[-1])
-        new = states(tx, part)
-        readback.expect(list(new) == wanted, "order", "NX timeline order differs from the request")
+        plan = plan_move(tx, moved, target, where, field)
+    new = apply_move(tx, plan)
+    part, key, at, old = tx.part, plan["key"], plan["at"], plan["old"]
+    order, wanted, was, names = plan["order"], plan["wanted"], plan["was"], plan["names"]
     # Rows from the refreshed timeline: NX renumbers names after a move.
     fresh = {tag: f for tag, (f, _, _) in new.items()}
     if wanted != order:
@@ -1211,6 +1175,67 @@ def nx_set_feature_order(
         "renamed": renamed,
         **_activity(tx, part, old, new),
     }
+
+
+_FROM_PART: Any = object()
+
+
+def plan_move(tx, moved, target, where: str, field: str, *, keep=_FROM_PART) -> dict:
+    """Check moving feature ``moved`` ``where`` ("before"/"after") ``target``: refuses a move
+    past a parent or a child (``NX_DEPENDENCY_ORDER``) or off the base datum CSYS. Changes
+    nothing; ``apply_move`` makes the move. ``keep``: the feature tag to leave current, or
+    None for the timeline's end, when the part's current feature is not the one to keep
+    (a feature the call just made became current: :func:`current_to_keep` before it)."""
+    part = tx.part
+    key, at = int(moved.Tag), int(target.Tag)
+    if key == at:
+        fail("NX_INVALID_ARGUMENT", "feature and anchor must differ", field=field)
+    old = states(tx, part)
+    order = list(old)
+    _keep_base_first(tx, old, key, at, where, field)
+    was = getattr(part, "CurrentFeature", None)
+    if keep is _FROM_PART:
+        # The timeline's end stays its end; a rolled-back one keeps its current feature.
+        keep = None if was is None or int(was.Tag) == order[-1] else int(was.Tag)
+    names = {tag: display_name(f) for tag, (f, _, _) in old.items()}
+    parents = {key: {int(p.Tag) for p in moved.GetParents()}}
+    children = {key: child_map(list(part.Features)).get(key, set())}
+    conflicts = reorder_conflicts(order, parents, children, key, at, where)
+    if conflicts:
+        relation = "after its child" if conflicts[0][1] == "child" else "before its parent"
+        fail(
+            "NX_DEPENDENCY_ORDER",
+            f"Moving {names[key]} {where} {names[at]} would put it {relation} "
+            + ", ".join(names[k] for k, _ in conflicts),
+            field=field,
+            hint="Pick an anchor that keeps the feature after its parents and before its "
+            "children (details.conflicts)",
+            details={"conflicts": [{**_row(tx, old[k][0]), "relation": r} for k, r in conflicts]},
+        )
+    return {
+        "moved": moved, "target": target, "where": where, "key": key, "at": at, "old": old,
+        "order": order, "was": was, "keep": keep, "names": names,
+        "wanted": expected_order(order, key, at, where),
+    }  # fmt: skip
+
+
+def apply_move(tx, plan: dict) -> dict:
+    """Make the move ``plan_move`` checked; the timeline's states after it."""
+    part, wanted = tx.part, plan["wanted"]
+    if wanted == plan["order"]:
+        return plan["old"]
+    kinds = tx.nx.Features.FeatureCollection.ReorderType
+    # NX 2406 refuses some moves natively (670529 "being referenced").
+    with native(default="NX_DEPENDENCY_ORDER"):
+        part.Features.ReorderFeature(
+            [plan["moved"]], plan["target"],
+            kinds.Before if plan["where"] == "before" else kinds.After,
+        )  # fmt: skip
+    update(tx)
+    _keep_current(tx, part, plan["keep"] if plan["keep"] is not None else wanted[-1])
+    new = states(tx, part)
+    readback.expect(list(new) == wanted, "order", "NX timeline order differs from the request")
+    return new
 
 
 def base_csys(old) -> int | None:
@@ -1623,3 +1648,14 @@ def nx_update_model(tx: Tx) -> HealthData:
         "inactive": inactive,
         "bodies_checked": len(bodies) if check is not None else 0,
     }
+
+
+def current_to_keep(tx):
+    """The ``keep`` of :func:`plan_move` for a feature about to be made: the current
+    feature's tag, or None when the timeline is at its end (NX makes a new feature current
+    and inserts it after the current one, so plan_move would keep the new one and leave the
+    features between the anchor and the old current one inactive)."""
+    part = tx.part
+    was = getattr(part, "CurrentFeature", None)
+    order = list(states(tx, part))
+    return None if was is None or not order or int(was.Tag) == order[-1] else int(was.Tag)
