@@ -16,7 +16,13 @@ from nx_mcp.workspace import Workspace
 RESULT = {
     "ok": True,
     "mutation_outcome": "committed",
-    "data": {"origin": [0, 0, 25.0000001], "normal": [0, 0, 1], "name": "MID_PLANE", "on": True},
+    "data": {
+        "origin": [0, 0, 25.0000001],
+        "normal": [0, 0, 1],
+        "name": "MID_PLANE",
+        "on": True,
+        "empty": [],
+    },
     "changes": {"created": [{"kind": "feature"}, {"kind": "datum_plane"}]},
     "page": {"total": 5},
 }
@@ -37,6 +43,9 @@ RESULT = {
         ("data.on", True),
         ("page.total", {"equals": 5}),
         ("page.total", {"matches": r"^[1-9]\d*$"}),  # a number matches as its text
+        ("data.name", {"not_matches": "^x"}),
+        ("changes.created.*.kind", {"not_matches": "^body$"}),  # every text of a list
+        ("data.empty", {"not_matches": "."}),  # an empty list passes
     ],
 )
 def test_operators_pass(path, rule):
@@ -56,6 +65,8 @@ def test_operators_pass(path, rule):
         ("data.on", {"matches": "True"}),  # booleans are not text
         ("error.code", "NX_ERROR"),  # missing path
         ("data.origin.7", 0),
+        ("changes.created.*.kind", {"not_matches": "^datum"}),  # one item matches
+        ("data.on", {"not_matches": "x"}),  # not text
     ],
 )
 def test_operators_fail_with_a_message(path, rule):
