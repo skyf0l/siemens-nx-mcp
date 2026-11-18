@@ -29,7 +29,7 @@ from __future__ import annotations
 import contextlib
 import math
 import re
-from typing import Annotated, Any, Literal, TypedDict
+from typing import Annotated, Any, Literal, TypedDict, cast
 
 from nx_mcp.core.catalogue import hooks, restorer, tool
 from nx_mcp.core.errors import NXError, counted, fail, native
@@ -45,8 +45,10 @@ ExpressionName = Annotated[
 Formula = Annotated[
     float | Annotated[str, Text(4096)], Doc("NX formula ('p3*2', '25'), a number, or '10 mm'")
 ]
+Units = Literal["mm", "in", "deg", "rad", "unitless"]
 MAX_FEATURES = 100
 MAX_DRIVEN = 50
+MAX_EXPRESSIONS = 200
 # NX 2406 refuses some new values only at the update ("Update undo happened", 670024) and
 # names no parameter: an inner diameter at or above the outer, a negative size.
 UPDATE_HINT = (
@@ -1379,61 +1381,172 @@ def nx_set_expression(
     *,
     name: ExpressionName,
     formula: Formula,
-    units: Literal["mm", "in", "deg", "rad", "unitless"] | None = None,
+    units: Units | None = None,
 ) -> ExpressionData:
     """Create a named Number expression or change its formula ('10 mm' converts to the
-    expression's units). units apply to a new one only. Lists the features it drives."""
+    expression's units). units apply to a new one only. Lists the features it drives.
+    Several: nx_set_expressions (one model update)."""
+    rows, note = _set_expressions(tx, [("", {"name": name, "formula": formula, "units": units})])
+    tx.note_restore(note[0])
+    return rows[0]
+
+
+class _ExpressionSetRequired(TypedDict):
+    name: ExpressionName
+    formula: Formula
+
+
+class ExpressionSet(_ExpressionSetRequired, total=False):
+    units: Units
+
+
+forbid_extra(ExpressionSet)
+
+
+class ExpressionsData(TypedDict):
+    items: list[ExpressionData]
+
+
+@tool(
+    effect="model",
+    label="Set expressions",
+    summary=lambda a, say: f"Set {say('expressions')}",
+    keywords=("expressions", "several expressions", "parameters", "design table", "batch"),
+    requires=("work_part",),
+    cost="heavy",
+    previewable=True,
+    example={
+        "expressions": [
+            {"name": "width", "formula": "40 mm"},
+            {"name": "wall", "formula": "width/20"},
+        ]
+    },  # fmt: skip
+)
+def nx_set_expressions(
+    tx: Tx,
+    *,
+    expressions: Annotated[
+        list[ExpressionSet],
+        Items(1, MAX_EXPRESSIONS),
+        Doc("As nx_set_expression's arguments, set in order (a later one may use an earlier one)"),
+    ],
+) -> ExpressionsData:
+    """Create or change several Number expressions with one model update. Far faster than
+    nx_set_expression per value on a large model. All or nothing; lists the features each
+    drives."""
+    seen: set[str] = set()
     with tx.checks():
-        existing = expr.find(tx, name)
-        if existing is not None and not expr.editable(existing):
-            _read_only(tx, existing)
-        number, unit = _formula_value(existing, formula, units)
-        plain = literal(formula)
-        if plain is not None and not math.isfinite(plain):
-            fail("NX_INVALID_FORMULA", f"{str(formula).strip()!r} is not a finite number",
-                 field="/formula", hint=FORMULA_HINT)  # fmt: skip
-    text = formula if number is None else number_text(number)
-    before = str(existing.RightHandSide) if existing is not None else None
+        for i, item in enumerate(expressions):
+            if item["name"] in seen:
+                fail("NX_INVALID_ARGUMENT", f"{item['name']} is listed twice",
+                     field=f"/expressions/{i}/name")  # fmt: skip
+            seen.add(item["name"])
+    rows, notes = _set_expressions(
+        tx, [(f"/expressions/{i}", item) for i, item in enumerate(expressions)]
+    )
+    tx.note_restore({"items": notes})
+    return {"items": rows}
+
+
+@contextlib.contextmanager
+def _under(prefix: str):
+    """Errors of one list item name its field under ``prefix`` ('/expressions/2/formula')."""
     try:
-        exp = _set(tx, existing, name, text, unit)
+        yield
     except NXError as error:
-        if error.code == "NX_INVALID_FORMULA":
-            error.field = error.field or "/formula"
-            error.hint = FORMULA_HINT  # _name_missing may name the unknown words
-            _name_missing(tx, error, name, text)
+        if prefix and error.field and error.field.startswith("/"):
+            error.field = prefix + error.field
         raise
-    if existing is None and unit in (None, "unitless") and units is None:
-        tx.warn(
-            "NX_NOTE",
-            f"{name} was created unitless: pass units 'mm' (or a formula like '10 mm') for a "
-            "length, 'deg' for an angle",
-        )
+
+
+def _set_expressions(tx, items) -> tuple[list[ExpressionData], list[dict]]:
+    """Set ``[(field prefix, {name, formula, units})]`` in order, update once, read back.
+    Returns the result rows and the restore notes."""
+    plans = []
+    with tx.checks():
+        for prefix, item in items:
+            name, formula, units = item["name"], item["formula"], item.get("units")
+            with _under(prefix):
+                existing = expr.find(tx, name)
+                if existing is not None and not expr.editable(existing):
+                    _read_only(tx, existing)
+                number, unit = _formula_value(existing, formula, units)
+                plain = literal(formula)
+                if plain is not None and not math.isfinite(plain):
+                    fail("NX_INVALID_FORMULA", f"{str(formula).strip()!r} is not a finite "
+                         "number", field="/formula", hint=FORMULA_HINT)  # fmt: skip
+            text = formula if number is None else number_text(number)
+            before = str(existing.RightHandSide) if existing is not None else None
+            plans.append((prefix, name, units, existing, number, unit, plain, text, before))
+    done = []
+    for prefix, name, units, existing, number, unit, plain, text, before in plans:
+        with _under(prefix):
+            try:
+                exp = _set(tx, existing, name, text, unit)
+            except NXError as error:
+                if error.code == "NX_INVALID_FORMULA":
+                    error.field = error.field or "/formula"
+                    error.hint = FORMULA_HINT  # _name_missing may name the unknown words
+                    _name_missing(tx, error, name, text)
+                raise
+        if existing is None and unit in (None, "unitless") and units is None:
+            tx.warn(
+                "NX_NOTE",
+                f"{name} was created unitless: pass units 'mm' (or a formula like '10 mm') for "
+                "a length, 'deg' for an angle",
+            )
+        done.append((prefix, name, existing, number, plain, before, exp))
     update(tx)
-    if existing is not None:
-        solve_driven_sketch(tx, [exp])
-    value = expr.value(tx, exp)
-    if number is not None:
-        readback.expect_close(value, number, "value")
-    if number is None and plain is None:
-        _fresh(tx, exp, "/formula")
-    if isinstance(value, float) and not math.isfinite(value):
-        fail("NX_INVALID_FORMULA", f"{name} = {exp.RightHandSide} does not evaluate to a "
-             "finite number", field="/formula", hint=FORMULA_HINT)  # fmt: skip
-    detached = sorted(_names_in(tx, before) - _names_in(tx, str(exp.RightHandSide)) - {name})
-    if detached:
-        tx.warn("NX_NOTE", f"{name} no longer follows {', '.join(detached[:5])} (its formula was "
-                f"{before!r})")  # fmt: skip
-    if existing is not None:
-        tx.modified(exp, "expression")
-    tx.note_restore({"name": str(exp.Name), "before": before, "after": str(exp.RightHandSide)})
-    return {
-        "expression": tx.ref(exp, kind="expression"),
-        "formula": str(exp.RightHandSide),
-        "value": value,
-        "units": expr.units(exp),
-        "created": existing is None,
-        "features": driven_features(tx, [exp]),
-    }
+    solve_driven_sketch(tx, [d[6] for d in done if d[2] is not None])
+    rows: list[ExpressionData] = []
+    notes: list[dict] = []
+    drives = _driven_each(tx, [d[-1] for d in done])
+    for (prefix, name, existing, number, plain, before, exp), features in zip(
+        done, drives, strict=True
+    ):
+        with _under(prefix):
+            value = expr.value(tx, exp)
+            if number is not None:
+                readback.expect_close(value, number, "value")
+            if number is None and plain is None:
+                _fresh(tx, exp, "/formula")
+            if isinstance(value, float) and not math.isfinite(value):
+                fail("NX_INVALID_FORMULA", f"{name} = {exp.RightHandSide} does not evaluate to "
+                     "a finite number", field="/formula", hint=FORMULA_HINT)  # fmt: skip
+        after = str(exp.RightHandSide)
+        detached = sorted(_names_in(tx, before) - _names_in(tx, after) - {name})
+        if detached:
+            tx.warn("NX_NOTE", f"{name} no longer follows {', '.join(detached[:5])} (its formula "
+                    f"was {before!r})")  # fmt: skip
+        if existing is not None:
+            tx.modified(exp, "expression")
+        notes.append({"name": str(exp.Name), "before": before, "after": after})
+        rows.append(cast(ExpressionData, {
+            "expression": tx.ref(exp, kind="expression"),
+            "formula": after,
+            "value": value,
+            "units": expr.units(exp),
+            "created": existing is None,
+            "features": features,
+        }))  # fmt: skip
+    return rows, notes
+
+
+def _driven_each(tx, expressions) -> list[list[result.Row]]:
+    """:func:`driven_features` of each expression, in one pass over the timeline."""
+    if len(expressions) == 1:
+        return [driven_features(tx, expressions)]
+    closures = [ksketch._expression_closure([e]) for e in expressions]
+    out: list[list[result.Row]] = [[] for _ in expressions]
+    for f in timeline(tx.part):
+        query = getattr(f, "GetExpressions", None)
+        if query is None:
+            continue
+        tags = {int(getattr(e, "Tag", -1)) for e in query()}
+        for rows, closure in zip(out, closures, strict=True):
+            if len(rows) < MAX_DRIVEN and tags & closure:
+                rows.append(tx.ref(f, kind="feature"))
+    return out
 
 
 @restorer("nx_set_expression")
@@ -1441,40 +1554,65 @@ def _restore_expression(tx: Tx, data: dict, *, apply: bool) -> str:
     """Set back the formula an ``nx_set_expression`` replaced, or delete the expression it
     created (the compensating undo); refused when the formula changed since, or when a
     created expression is in use."""
-    name, before, after = str(data["name"]), data.get("before"), str(data["after"])
-    exp = expr.find(tx, name)
-    if exp is None:
-        fail("NX_NOT_FOUND", f"Expression {name} no longer exists", details={"name": name})
-    now = str(exp.RightHandSide)
-    if now.strip() != after.strip():
-        fail(
-            "NX_DEPENDENCY_ORDER",
-            f"{name} changed since: it reads {now!r}, the operation set {after!r}",
-            details={"name": name, "formula": now},
-        )
-    if before is None:
-        users = [str(e.Name) for e in expr.dependents(exp)] + [
-            str(r.get("name")) for r in driven_features(tx, [exp])
-        ]
-        if users:
+    return _restore_items(tx, [data], apply=apply)
+
+
+@restorer("nx_set_expressions")
+def _restore_expressions(tx: Tx, data: dict, *, apply: bool) -> str:
+    """The compensating undo of ``nx_set_expressions``: every item as nx_set_expression's,
+    all checked before any is set back, with one model update."""
+    return _restore_items(tx, list(data["items"]), apply=apply)
+
+
+def _restore_items(tx, items: list[dict], *, apply: bool) -> str:
+    listed = {str(d["name"]) for d in items}  # set back or deleted together
+    found = []
+    for d in items:
+        name, after = str(d["name"]), str(d["after"])
+        exp = expr.find(tx, name)
+        if exp is None:
+            fail("NX_NOT_FOUND", f"Expression {name} no longer exists", details={"name": name})
+        now = str(exp.RightHandSide)
+        if now.strip() != after.strip():
             fail(
                 "NX_DEPENDENCY_ORDER",
-                f"{name}, which the operation created, is used by {', '.join(users[:5])}",
-                details={"name": name, "used_by": users[:20]},
+                f"{name} changed since: it reads {now!r}, the operation set {after!r}",
+                details={"name": name, "formula": now},
             )
-        if apply:
+        if d.get("before") is None:
+            users = [str(e.Name) for e in expr.dependents(exp)] + [
+                str(r.get("name")) for r in driven_features(tx, [exp])
+            ]
+            users = [u for u in users if u not in listed]
+            if users:
+                fail(
+                    "NX_DEPENDENCY_ORDER",
+                    f"{name}, which the operation created, is used by {', '.join(users[:5])}",
+                    details={"name": name, "used_by": users[:20]},
+                )
+        found.append((name, d.get("before"), exp))
+    said = [f"expression {n} deleted (the operation created it)" if b is None
+            else f"{n} back to {b}" for n, b, _e in found]  # fmt: skip
+    if not apply:
+        return "; ".join(said)
+    edited = []
+    for name, before, exp in found:
+        if before is not None:
+            expr.set_formula(tx, exp, str(before))
+            edited.append((name, before, exp))
+    for name, before, exp in reversed(found):  # later ones may use earlier ones
+        if before is None:
             with native(default="NX_DEPENDENCY_ORDER"):
                 tx.part.Expressions.Delete(exp)
             readback.expect(expr.find(tx, name) is None, "deleted", f"{name} is still present")
-        return f"expression {name} deleted (the operation created it)"
-    if apply:
-        expr.set_formula(tx, exp, str(before))
+    if edited:
         update(tx)
-        solve_driven_sketch(tx, [exp])
+        solve_driven_sketch(tx, [e for *_, e in edited])
+    for name, before, exp in edited:
         got = str(exp.RightHandSide)
         readback.expect(got.strip() == str(before).strip(), "formula",
                         f"{name} reads {got!r}, not {before!r}", formula=got)  # fmt: skip
-    return f"{name} back to {before}"
+    return "; ".join(said)
 
 
 # NX formula words that are not expressions: functions and constants.
