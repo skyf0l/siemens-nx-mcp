@@ -58,6 +58,11 @@ from nx_mcp.kit import pose as kpose
 from nx_mcp.kit import units as kit_units
 
 BUILT_IN_SETS = ("Entire Part", "Empty")
+# A saved part added without reference_set shows this set when its part has one: NX's
+# modeling templates carry MODEL with the part's solid bodies only (NX 2606: a new part's
+# MODEL held its bodies, no datum CSYS or sketch). Entire Part brought every component's
+# datums and sketches into the assembly: hundreds of axes in a 100-part model.
+DEFAULT_SET = "MODEL"
 TEMPORARY_PART = 720027  # NX: "Part is temporary" (a replaced part never saved)
 RefSetName = Annotated[str, Doc("e.g. MODEL or Entire Part (any case)"), Text(132, r"^\S(.*\S)?$")]
 SET_HINT = (
@@ -390,7 +395,8 @@ def nx_create_component(
     reference_set: RefSetName | None = None,
 ) -> CreateComponentData:
     """Add a saved part (from_file) or a new empty part (new_in_context) as a component of the
-    work part. reference_set defaults to Entire Part (from_file) or the template's.
+    work part. reference_set defaults to MODEL when the part has it (solids only), else
+    Entire Part (from_file); new_in_context: the template's.
     new_in_context may move bodies into the new part; save it with nx_save_part. Use the
     returned component and part ids."""
     target = common.pose(pose)
@@ -440,11 +446,15 @@ def nx_create_component(
         "part_path": common.relative_path(tx, path),
         "part": tx.ref(c.Prototype, "part"),
     }
-    return _finish_create(tx, data, c, reference_set)
+    return _finish_create(tx, data, c, reference_set, prefer=DEFAULT_SET)
 
 
-def _finish_create(tx, data, component, reference_set) -> CreateComponentData:
-    """Apply the requested reference set and report the one the component uses."""
+def _finish_create(tx, data, component, reference_set, *, prefer=None) -> CreateComponentData:
+    """Apply the requested reference set (else ``prefer`` when the part has it) and report
+    the one the component uses."""
+    if reference_set is None and prefer is not None:
+        names = _reference_sets(component) or []
+        reference_set = next((n for n in names if _set_key(n) == _set_key(prefer)), None)
     if reference_set is not None:
         chosen = _resolve_set(component, reference_set, "/reference_set")
         _use_set(tx, component, chosen)

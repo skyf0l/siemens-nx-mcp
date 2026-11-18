@@ -382,3 +382,20 @@ def test_a_new_in_context_component_displays_its_assembly():
     spec = catalogue.load()["nx_create_component"]
     assert spec.switch_for({"mode": "new_in_context", "new_path": "parts/n.prt"}) == "display"
     assert spec.switch_for({"mode": "from_file", "path": "parts/pin.prt"}) != "display"
+
+
+def test_a_component_shows_the_parts_model_set_by_default(nx):
+    """NX's templates give a part MODEL (solids only); Entire Part brought every
+    component's datum CSYS and sketches into the assembly."""
+    from types import SimpleNamespace as NS
+
+    from tests.unit.assembly.fakes import reference_sets
+
+    reference_sets(nx, nx.pin, [NS(Name="MODEL")])
+    ok = run(nx, "nx_create_component", part="asm", path="parts/pin.prt")
+    assert ok.ok and ok.data["component"]["reference_set"] == "MODEL", ok
+    whole = run(nx, "nx_create_component", part="asm", path="parts/pin.prt",
+                reference_set="Entire Part")  # fmt: skip
+    assert whole.data["component"]["reference_set"] == "Entire Part"
+    plain = run(nx, "nx_create_component", part="asm", path="parts/blk.prt")  # no MODEL
+    assert plain.data["component"]["reference_set"] == "Entire Part"

@@ -1,0 +1,23 @@
+{
+ "covers": {"nx_create_component": ["from_file"], "nx_create_reference_set": []},
+ "fixture": null,
+ "part": "new",
+ "steps": [
+  {"call": "nx_create_part", "setup": true, "args": {"path": "$run/mr_part.prt", "units": "mm"}},
+  {"call": "nx_create_primitive", "setup": true, "args": {"part": "mr_part", "shape": "block", "length": 10, "width": 10, "height": 10}},
+  {"call": "nx_create_primitive", "setup": true, "args": {"part": "mr_part", "shape": "block", "origin": [0, 0, 20], "length": 4, "width": 4, "height": 4}},
+  {"call": "nx_list_objects", "setup": true, "save": "b", "args": {"part": "mr_part", "kind": "body"}},
+  {"call": "nx_create_reference_set", "args": {"part": "mr_part", "name": "MODEL", "objects": ["$b.data.items.0.id"]},
+   "expect": {"error.code": "NX_ALREADY_EXISTS", "error.hint": {"contains": "replace=true"}, "mutation_outcome": "not_started"}},
+  {"call": "nx_create_reference_set", "args": {"part": "mr_part", "name": "model", "objects": ["$b.data.items.0.id"], "replace": true},
+   "expect": {"mutation_outcome": "committed", "data.member_count": 1, "data.reference_set.name": "MODEL"}},
+  {"call": "nx_save_part", "setup": true, "args": {"part": "mr_part"}},
+  {"call": "nx_create_part", "setup": true, "args": {"path": "$run/mr_assy.prt", "units": "mm", "display": true}},
+  {"call": "nx_create_component", "args": {"part": "mr_assy", "path": "$run/mr_part.prt", "name": "SHOWN"},
+   "expect": {"data.component.reference_set": "MODEL"}},
+  {"call": "nx_create_component", "args": {"part": "mr_assy", "path": "$run/mr_part.prt", "name": "WHOLE", "reference_set": "Entire Part", "pose": {"translation": [30, 0, 0]}},
+   "expect": {"data.component.reference_set": "Entire Part"}},
+  {"call": "nx_measure_bounds", "args": {"part": "mr_assy"},
+   "expect": {"data.min": {"close": [0, 0, 0], "tol": 1e-6}, "data.max": {"close": [40, 10, 24], "tol": 1e-6}, "data.bodies": {"count": 3}}}
+ ]
+}

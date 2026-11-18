@@ -14,8 +14,8 @@
   {"call": "nx_create_spline", "setup": true, "save": "spl", "args": {"points": [[0, 0, 10], [10, 5, 12], [20, 0, 10]]}},
   {"call": "nx_save_part", "setup": true, "args": {}},
   {"call": "nx_create_part", "setup": true, "save": "asm", "args": {"path": "$run/visasm/visa_asm.prt", "units": "mm"}},
-  {"call": "nx_create_component", "setup": true, "save": "c1", "args": {"part": "visa_asm", "path": "$run/visasm/visa_comp.prt", "name": "c1"}},
-  {"call": "nx_create_component", "setup": true, "save": "c2", "args": {"part": "visa_asm", "path": "$run/visasm/visa_comp.prt", "name": "c2", "pose": {"translation": [40, 0, 0]}}},
+  {"call": "nx_create_component", "setup": true, "save": "c1", "args": {"reference_set": "Entire Part", "part": "visa_asm", "path": "$run/visasm/visa_comp.prt", "name": "c1"}},
+  {"call": "nx_create_component", "setup": true, "save": "c2", "args": {"reference_set": "Entire Part", "part": "visa_asm", "path": "$run/visasm/visa_comp.prt", "name": "c2", "pose": {"translation": [40, 0, 0]}}},
   {"call": "nx_save_part", "setup": true, "args": {"part": "visa_asm"}},
 
   {"call": "nx_set_visibility", "save": "types", "args": {"part": "visa_asm", "mode": "hide", "types": ["sketch", "curve"], "scope": "assembly"},

@@ -86,7 +86,7 @@ Create a named clearance analysis set stored in the work assembly, and run it. R
 
 **Add component** · effect `model` · NX 2406: tested (all variants); 42 checks in `acceptance/assembly/new_component.json`
 
-Add a saved part (from_file) or a new empty part (new_in_context) as a component of the work part. reference_set defaults to Entire Part (from_file) or the template's. new_in_context may move bodies into the new part; save it with nx_save_part. Use the returned component and part ids.
+Add a saved part (from_file) or a new empty part (new_in_context) as a component of the work part. reference_set defaults to MODEL when the part has it (solids only), else Entire Part (from_file); new_in_context: the template's. new_in_context may move bodies into the new part; save it with nx_save_part. Use the returned component and part ids.
 
 | Argument | Type | Default | Notes |
 | --- | --- | --- | --- |

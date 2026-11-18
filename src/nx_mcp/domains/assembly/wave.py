@@ -332,7 +332,8 @@ def _source(tx, ref, kind, component, field, part):
             "NX_NOT_FOUND",
             f"The component does not show {ref}",
             field=field,
-            hint="Show it in the component's reference set (Entire Part)",
+            hint="Components show their part's MODEL set (solids) by default: set this one "
+            "to Entire Part with nx_edit_component(reference_set='Entire Part'), then link",
         )
     return [(occurrence, component)]
 
