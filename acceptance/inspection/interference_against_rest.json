@@ -1,0 +1,28 @@
+{
+ "covers": {"nx_check_interference": []},
+ "fixture": null,
+ "part": "new",
+ "steps": [
+  {"call": "nx_create_part", "setup": true, "args": {"path": "$run/ar_block.prt", "units": "mm"}},
+  {"call": "nx_create_primitive", "setup": true, "args": {"part": "ar_block", "shape": "block", "length": 10, "width": 10, "height": 10}},
+  {"call": "nx_save_part", "setup": true, "args": {"part": "ar_block"}},
+  {"call": "nx_create_part", "setup": true, "args": {"path": "$run/ar_top.prt", "units": "mm", "display": true}},
+  {"call": "nx_create_component", "setup": true, "save": "a", "args": {"part": "ar_top", "path": "$run/ar_block.prt", "name": "A"}},
+  {"call": "nx_create_component", "setup": true, "save": "c", "args": {"part": "ar_top", "path": "$run/ar_block.prt", "name": "C", "pose": {"translation": [5, 5, 5]}}},
+  {"call": "nx_create_component", "setup": true, "save": "b", "args": {"part": "ar_top", "path": "$run/ar_block.prt", "name": "B", "pose": {"translation": [20, 0, 0]}}},
+  {"call": "nx_create_component", "setup": true, "save": "d", "args": {"part": "ar_top", "path": "$run/ar_block.prt", "name": "D", "pose": {"translation": [40, 0, 0]}}},
+  {"call": "nx_check_interference", "args": {"part": "ar_top"},
+   "expect": {"data.bodies": 4, "data.pair_count": 6, "data.counts.penetration": 1,
+              "data.isolated_count": 2}},
+  {"call": "nx_check_interference", "args": {"part": "ar_top", "objects": ["$c.data.component.id"], "against_rest": true},
+   "expect": {"data.bodies": 4, "data.pair_count": 3, "data.counts.penetration": 1,
+              "data.pairs.0.overlap_volume": {"close": 125, "tol": 1e-3}}},
+  {"call": "nx_check_interference", "args": {"part": "ar_top", "objects": ["$b.data.component.id", "$c.data.component.id"], "against_rest": true, "clearance": 6},
+   "expect": {"data.pair_count": 5, "data.counts.penetration": 1, "data.counts.below_clearance": 1,
+              "data.pairs": {"count": 2}}},
+  {"call": "nx_check_interference", "args": {"part": "ar_top", "objects": ["$d.data.component.id"], "against_rest": true},
+   "expect": {"data.pair_count": 3, "data.counts.penetration": 0, "data.isolated_count": 1}},
+  {"call": "nx_check_interference", "args": {"part": "ar_top", "against_rest": true},
+   "expect": {"error.category": "invalid_argument", "error.field": "/against_rest"}}
+ ]
+}

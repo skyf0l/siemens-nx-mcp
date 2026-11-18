@@ -286,3 +286,57 @@ def test_report_repeats_its_pair_table_and_takes_include_clear(monkeypatch):
     with zipfile.ZipFile(root / "b.zip") as archive:
         report = json.loads(archive.read("report.json"))
     assert report["interference"]["pairs"] == every.data["pairs"]
+
+
+def test_isolated_bodies_are_the_ones_touching_nothing():
+    nx = inspection_nx()
+    *_rest, far = assembly(
+        nx,
+        ("A", [0, 0, 0, 10, 10, 10]),
+        ("C", [5, 5, 5, 15, 15, 15]),  # overlaps A
+        ("E", [100, 0, 0, 110, 10, 10]),  # floats
+    )
+    ok = run(nx, "nx_check_interference")
+    assert ok.ok, ok
+    assert ok.data["isolated_count"] == 1
+    assert (
+        ok.data["isolated"][0]["id"] == run(nx, "nx_check_interference").data["isolated"][0]["id"]
+    )
+    touching = run(nx, "nx_check_interference", objects=[nx.ref_of(c, "component") for c in _rest])
+    assert "isolated" not in touching.data  # A and C touch each other
+
+
+def test_against_rest_checks_the_objects_against_everything_else_only():
+    """After changing a few parts: the changed ones against each other and the rest,
+    never the unchanged rest among itself (A-B, A-D, B-D are not checked)."""
+    nx = inspection_nx()
+    a, b, c, d = _asm(nx)
+    ok = run(nx, "nx_check_interference", objects=[nx.ref_of(c, "component")], against_rest=True)
+    assert ok.ok, ok
+    assert ok.data["pair_count"] == 3 and ok.data["bodies"] == 4  # C-A, C-B, C-D
+    assert ok.data["counts"]["penetration"] == 2  # C overlaps A and D
+    assert "isolated" not in ok.data  # C touches A; untouched rest is not "isolated"
+    two = run(nx, "nx_check_interference", against_rest=True,
+              objects=[nx.ref_of(x, "component") for x in (b, c)])  # fmt: skip
+    assert two.data["pair_count"] == 5  # B-C, then B and C against A and D
+    bad = run(nx, "nx_check_interference", against_rest=True)
+    assert bad.error["field"] == "/against_rest" and bad.error["code"] == "NX_INVALID_ARGUMENT"
+
+
+def test_one_object_is_checked_inside_itself():
+    from tests.unit.inspection.fakes import Body, Component
+
+    nx = inspection_nx()
+    (a,) = assembly(nx, ("A", [0, 0, 0, 10, 10, 10]))
+    root = a.parent if hasattr(a, "parent") else None
+    sub = Component("SUB", [Body("P", [0, 0, 0, 10, 10, 10]), Body("Q", [5, 0, 0, 15, 10, 10])],
+                    parent=root)  # fmt: skip
+    for occurrence in sub.occurrences.values():
+        occurrence.OwningPart = nx.part
+        nx.remember(occurrence)
+    nx.remember(sub)
+    ok = run(nx, "nx_check_interference", objects=[nx.ref_of(sub, "component")])
+    assert ok.ok and ok.data["pair_count"] == 1, ok
+    assert ok.data["counts"]["penetration"] == 1
+    lone = run(nx, "nx_check_interference", objects=[nx.ref_of(a, "component")])
+    assert lone.error["code"] == "NX_INVALID_ARGUMENT" and "one solid body" in lone.error["message"]

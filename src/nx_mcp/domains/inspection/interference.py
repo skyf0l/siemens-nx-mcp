@@ -50,7 +50,8 @@ SKIPPED_REASON = (
     "so they cannot touch; {how}"
 )
 CHECK_ALL = "include_clear=true checks and lists every pair"
-Objects = Annotated[list[Annotated[str, RefTo("body", "feature", "component")]], Items(2, 500)]
+Objects = Annotated[list[Annotated[str, RefTo("body", "feature", "component")]], Items(1, 500)]
+MAX_ISOLATED = 50  # isolated bodies listed
 MaxPairs = Annotated[int, Range(ge=1, le=MAX_PAIRS), Doc("Native pair checks allowed")]
 Clearance = Annotated[Length, Doc("Minimum clearance, part units; 0 = interference only")]
 
@@ -78,6 +79,10 @@ class _InterferenceData(TypedDict):
 
 class InterferenceData(_InterferenceData, total=False):
     skipped_reason: str  # why skipped pairs were not checked (with skipped_pairs > 0)
+    # Bodies touching none of the other checked bodies (no contact or penetration): a
+    # floating part when the whole assembly is checked. First MAX_ISOLATED; count: all.
+    isolated: list[result.Row]
+    isolated_count: int
 
 
 def _envelope_gap(a, b):
@@ -148,9 +153,10 @@ def _overlap(tx, a, b):
 
 def analyze(
     tx, found, pairs, *, clearance, max_pairs, include_clear, include_contact, sheets=(),
-    check_all=CHECK_ALL,
+    check_all=CHECK_ALL, isolated_among=None,
 ):  # fmt: skip
-    """Classify body pairs: penetration, contact, below_clearance or clear."""
+    """Classify body pairs: penetration, contact, below_clearance or clear.
+    ``isolated_among``: body tags isolated is reported for (default: every paired body)."""
     with native():
         boxes = {
             int(b.Tag): [float(v) for v in tx.uf.ModlGeneral.AskBoundingBox(b.Tag)] for b in found
@@ -174,6 +180,7 @@ def analyze(
     # Skipped pairs are not counted as clear: only a native check classifies a pair.
     counts = {"penetration": 0, "contact": 0, "below_clearance": 0, "clear": 0, "skipped": skipped}
     reports = []
+    touching: set[int] = set()
     for index, (a, b) in enumerate(checked):
         tx.checkpoint(index, len(checked))
         with native():
@@ -183,6 +190,8 @@ def analyze(
         if kind == "clear" and distance < clearance:
             kind = "below_clearance"
         counts[kind] += 1
+        if kind in ("penetration", "contact"):
+            touching.update((int(a.Tag), int(b.Tag)))
         if kind == "clear" and not include_clear or kind == "contact" and not include_contact:
             continue
         pair = {
@@ -208,6 +217,13 @@ def analyze(
     }
     if skipped:
         out["skipped_reason"] = SKIPPED_REASON.format(clearance=clearance, how=check_all)
+    paired = {int(x.Tag) for pair in pairs for x in pair}  # bodies that were in some pair
+    if isolated_among is not None:
+        paired &= set(isolated_among)
+    alone = [b for b in found if int(b.Tag) in paired and int(b.Tag) not in touching]
+    if alone:
+        out["isolated"] = [tx.ref(b, kind="body") for b in alone[:MAX_ISOLATED]]
+        out["isolated_count"] = len(alone)
     return out
 
 
@@ -215,10 +231,21 @@ def _is_sheet(body) -> bool:
     return not getattr(body, "IsSolidBody", False)
 
 
-def _groups(tx, objects):
+def _groups(tx, objects, rest=False):
     """``(bodies, pairs, sheets)``: body groups per reference, or every solid body of the
-    work part and its loaded components (sheet bodies skipped and returned as rows)."""
+    work part and its loaded components (sheet bodies skipped and returned as rows).
+    ``rest``: the objects against each other and against every other solid of the
+    assembly, never the rest against itself (after changing a few parts). ``chosen``:
+    with ``rest``, the tags of the objects' bodies (isolated is reported among them only),
+    else None."""
     sheets = []  # rows of the sheet bodies a whole-model check skips
+    chosen = None
+    if rest and objects is None:
+        fail(
+            "NX_INVALID_ARGUMENT",
+            "against_rest needs objects: the parts to check against the rest",
+            field="/against_rest",
+        )
     if objects is None:
         everything = kbodies.require(kbodies.scope(tx, "assembly"))
         sheets = [tx.ref(b, kind="body") for b in everything if _is_sheet(b)]
@@ -249,21 +276,34 @@ def _groups(tx, objects):
                 )
             groups.append(group)
         found = list({int(b.Tag): b for g in groups for b in g}.values())
+        if len(groups) == 1 and not rest:  # one object (a subassembly, a part): inside it
+            groups = [[b] for b in found]
     pairs, seen = [], set()
-    for first, second in itertools.combinations(groups, 2):
+
+    def add(first, second):
         for a in first:
             for b in second:
                 key = tuple(sorted((int(a.Tag), int(b.Tag))))
                 if key[0] != key[1] and key not in seen:
                     seen.add(key)
                     pairs.append((a, b))
+
+    for first, second in itertools.combinations(groups, 2):
+        add(first, second)
+    if rest:
+        chosen = {int(b.Tag) for b in found}
+        everything = kbodies.scope(tx, "assembly")
+        others = [b for b in everything if not _is_sheet(b) and int(b.Tag) not in chosen]
+        sheets = [tx.ref(b, kind="body") for b in everything if _is_sheet(b)]
+        add(found, others)
+        found = found + others
     if not pairs:
         fail(
             "NX_INVALID_ARGUMENT",
             "The objects resolve to one solid body only; interference needs two",
             field="/objects",
         )
-    return found, pairs, sheets
+    return found, pairs, sheets, chosen
 
 
 @tool(
@@ -297,16 +337,18 @@ def nx_check_interference(
     max_pairs: MaxPairs = DEFAULT_PAIRS,
     include_clear: bool = False,
     include_contact: bool = True,
+    against_rest: Annotated[bool, Doc("Objects vs all other solids only")] = False,
 ) -> InterferenceData:
-    """Check interference and clearance between the solid bodies of objects. No objects: every
-    solid of the work part and loaded components (sheets skipped). Pair points are closest
-    points, equal when bodies touch or overlap (see overlap_box). contact: touching without
-    overlap volume (faces lying on each other); penetration: overlap volume over 0."""
+    """Check interference and clearance between solid bodies. No objects: every solid of the
+    work part and loaded components (sheets skipped); one object: the bodies inside it;
+    several: each against the others. isolated: bodies touching none of the others.
+    contact: touching, no overlap volume; penetration: overlap volume over 0. Pair points
+    are closest points."""
     common.note_exploded(tx)
     clearance = float(clearance)  # the kernel converted the quantity to part units
     if clearance < 0:
         fail("NX_INVALID_ARGUMENT", "clearance must not be negative", field="/clearance")
-    found, pairs, sheets = _groups(tx, objects)
+    found, pairs, sheets, chosen = _groups(tx, objects, against_rest)
     return analyze(
         tx,
         found,
@@ -316,6 +358,7 @@ def nx_check_interference(
         include_clear=include_clear,
         include_contact=include_contact,
         sheets=sheets,
+        isolated_among=chosen,
     )
 
 
@@ -550,7 +593,7 @@ def nx_export_inspection_report(
             geom.unit(plane["normal"], f"/section_planes/{i}/normal")
         if clearance < 0:
             fail("NX_INVALID_ARGUMENT", "clearance must not be negative", field="/clearance")
-        found, pairs, sheets = _groups(tx, objects)
+        found, pairs, sheets, _chosen = _groups(tx, objects)
         checks = analyze(
             tx,
             found,

@@ -2489,15 +2489,16 @@ Run NX's Examine Geometry checks and name the objects that fail. For imported or
 
 **Check interference** · effect `read` · NX 2406: tested; 52 checks in `acceptance/inspection/measure_details.json`
 
-Check interference and clearance between the solid bodies of objects. No objects: every solid of the work part and loaded components (sheets skipped). Pair points are closest points, equal when bodies touch or overlap (see overlap_box). contact: touching without overlap volume (faces lying on each other); penetration: overlap volume over 0.
+Check interference and clearance between solid bodies. No objects: every solid of the work part and loaded components (sheets skipped); one object: the bodies inside it; several: each against the others. isolated: bodies touching none of the others. contact: touching, no overlap volume; penetration: overlap volume over 0. Pair points are closest points.
 
 | Argument | Type | Default | Notes |
 | --- | --- | --- | --- |
-| `objects` | array[2-500] of Ref | optional |  |
+| `objects` | array[1-500] of Ref | optional |  |
 | `clearance` | number or string | `0` | Minimum clearance, part units; 0 = interference only |
 | `max_pairs` | integer | `100` | Native pair checks allowed |
 | `include_clear` | boolean | `false` |  |
 | `include_contact` | boolean | `true` |  |
+| `against_rest` | boolean | `false` | Objects vs all other solids only |
 
 ### `nx_check_minimum_radius`
 
@@ -2603,7 +2604,7 @@ Write a .zip of interference and clearance results (index.html, report.json, PNG
 | Argument | Type | Default | Notes |
 | --- | --- | --- | --- |
 | `path` | string | required | Workspace path (.zip) |
-| `objects` | array[2-500] of Ref | optional |  |
+| `objects` | array[1-500] of Ref | optional |  |
 | `clearance` | number or string | `0` | Minimum clearance, part units; 0 = interference only |
 | `max_pairs` | integer | `100` | Native pair checks allowed |
 | `section_planes` | array[1-6] of object {origin, normal} | optional |  |
