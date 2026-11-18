@@ -100,12 +100,17 @@ def failure(
         body["retry"] = retry
     if outcome == "unknown":
         body["retry"] = "after_status_check"
-        body["hint"] = (
-            "NX may still be running or have finished; query nx_get_operation with "
-            f"operation_id {operation_id} before retrying"
-            if operation_id
-            else "NX may still be running or have finished; check the model before retrying"
-        )
+        if error.code == "NX_MODAL_DIALOG_OPEN" and "nx_get_operation" in str(
+            body.get("hint") or ""
+        ):
+            pass  # a dialog's own hint: ask the engineer first, then the status query
+        else:
+            body["hint"] = (
+                "NX may still be running or have finished; query nx_get_operation with "
+                f"operation_id {operation_id} before retrying"
+                if operation_id
+                else "NX may still be running or have finished; check the model before retrying"
+            )
     envelope: dict[str, Any] = {"ok": False, "tool": tool}
     if operation_id:
         envelope["operation_id"] = operation_id
@@ -473,6 +478,21 @@ STATUS_HELD_SECONDS = 5.0
 # responding during one call that has run this long: it could not start before that
 # call ends, and a changing call expires after the bridge's queue time anyway.
 HELD_REFUSE_SECONDS = 120.0
+# While a call waits for NX, the sidecar looks every DIALOG_LOOK_SECONDS whether a modal
+# NX dialog holds that call (``_dialog_holds``). One still there DIALOG_ANSWER_SECONDS
+# after it was first seen answers the caller at once (NX_MODAL_DIALOG_OPEN, outcome
+# unknown): NX itself answers a blocked running call only at its run limit (120 s for a
+# light call; at once on a development host), and a person may take many minutes. The
+# call goes on in NX; its receipt (nx_get_operation) has the final outcome.
+DIALOG_LOOK_SECONDS = 3.0
+DIALOG_ANSWER_SECONDS = 15.0
+
+
+def _dropped(task) -> None:
+    """Retrieve a background bridge request's late outcome (``_send_watched``) so asyncio
+    never reports it as unhandled; the caller was already answered."""
+    if not task.cancelled():
+        task.exception()
 
 
 class CatalogueProxy:
@@ -1080,7 +1100,7 @@ class CatalogueProxy:
                         details={"mutation_outcome": "not_started"},
                     ) from late
             else:
-                answer = await self._send(spec.name, params)
+                answer = await self._send_watched(spec, params, operation_id)
         except NXError as error:
             if status_call and (error.category == "bridge" or error.code == "NX_OUTCOME_UNKNOWN"):
                 # Status answers while NX is busy, hung or down: seen from outside NX.
@@ -1183,9 +1203,11 @@ class CatalogueProxy:
         except Exception:
             return envelope  # a courtesy: never fails the finished call
 
-    async def _send(self, method: str, params: dict) -> dict:
+    async def _send(self, method: str, params: dict, held: dict | None = None) -> dict:
         """``bridge.call`` with the ``caller`` key (always the sidecar's: an agent's own
-        ``caller`` argument is replaced) and the bookkeeping of overlapping calls."""
+        ``caller`` argument is replaced) and the bookkeeping of overlapping calls.
+        ``held``: ``{"on": True}``, set by the caller; :meth:`_release` ends the count early
+        for a call the agent was already answered for (a modal dialog holds it)."""
         ident = CALLER.get() or PROCESS_ID
         now = time.monotonic()
         running = self._running.get(ident, 0)
@@ -1194,10 +1216,118 @@ class CatalogueProxy:
         shared = now - self._overlap.get(ident, -math.inf) <= SHARED_SECONDS
         params["caller"] = {"id": ident, "shared": shared}
         self._running[ident] = running + 1
+        held = held if held is not None else {}
+        held.update(on=True, ident=ident)
         try:
             return await self._call_retrying(method, params)
         finally:
-            self._running[ident] -= 1
+            self._release(held)
+
+    def _release(self, held: dict) -> None:
+        """End one call's count in ``_running`` once (its finish or an early answer): an
+        abandoned call no longer marks the caller's next calls as overlapping (shared),
+        which made nx_close_part refuse the caller's own parts after a dialog."""
+        if held.pop("on", False):
+            self._running[held["ident"]] -= 1
+
+    async def _send_watched(self, spec, params: dict, operation_id) -> dict:
+        """``_send``, answered NX_MODAL_DIALOG_OPEN (``_dialog_holds``) once a modal NX
+        dialog has held this very call for DIALOG_ANSWER_SECONDS. The bridge request is
+        left to finish in the background (its late answer is dropped): closing it would
+        not free NX, and the receipt keeps the call's real outcome."""
+        held: dict = {}
+        task = asyncio.ensure_future(self._send(spec.name, params, held))
+        seen: dict = {}
+        try:
+            while True:
+                done, _ = await asyncio.wait({task}, timeout=DIALOG_LOOK_SECONDS)
+                if done:
+                    return task.result()
+                error = await asyncio.to_thread(self._dialog_holds, spec, operation_id, seen)
+                if error is not None:
+                    task.add_done_callback(_dropped)
+                    self._release(held)
+                    raise error
+        except asyncio.CancelledError:
+            task.cancel()  # the MCP request was cancelled: close the bridge request too
+            raise
+
+    def _dialog_holds(self, spec, operation_id, seen: dict) -> NXError | None:
+        """NX_MODAL_DIALOG_OPEN when NX's heartbeat says it runs this call (its
+        operation_id; a read: its tool) and a modal NX dialog (seen from outside NX, or
+        the host's own ``blocked_by_dialog``) has been open DIALOG_ANSWER_SECONDS since
+        ``seen`` first saw it, else None. ``seen`` maps each dialog to when it was first
+        seen and is updated. Never raises (a diagnostic never fails the call)."""
+        from nx_mcp.host import dialogs, heartbeat
+
+        root = getattr(self.workspace, "root", None)
+        descriptor = self._descriptor()
+        pid = getattr(descriptor, "pid", None)
+        if root is None or descriptor is None:
+            return None
+        try:
+            beat = heartbeat.heartbeat_for(root, pid)
+            call = heartbeat.running(beat, reader=operation_id)
+            if not call:
+                return None  # queued: NX answers queued calls itself when a dialog opens
+            ours = (
+                call.get("operation_id") == operation_id
+                if operation_id
+                else call.get("tool") == spec.name
+            )
+            if not ours:
+                return None
+            rows = []
+            if dialogs.process_alive(pid):
+                rows = [d.row() for d in dialogs.scan(pid, host_disabled=dialogs.ANY_OWNER)]
+            own = (beat or {}).get("blocked_by_dialog")
+            if not rows and isinstance(own, dict) and own.get("title"):
+                rows = [{k: own.get(k) for k in ("title", "text", "buttons")}]
+        except Exception:
+            return None
+        now = time.monotonic()
+        keys = [(r.get("title"), r.get("text")) for r in rows]
+        for key in list(seen):
+            if key not in keys:
+                del seen[key]  # answered (or gone): a new dialog starts its own clock
+        for key in keys:
+            seen.setdefault(key, now)
+        lasting = [
+            r for r, k in zip(rows, keys, strict=True) if now - seen[k] >= DIALOG_ANSWER_SECONDS
+        ]
+        if not lasting:
+            return None
+        first = lasting[0]
+        waited = now - seen[(first.get("title"), first.get("text"))]
+        read = spec.effect == "read"
+        row = {**first, "tool": spec.name, "part": call.get("part"), "since": time.time() - waited}
+        then = (
+            "then retry the read"
+            if read
+            else f"then query nx_get_operation with operation_id {operation_id} before retrying"
+        )
+        return NXError(
+            "NX_MODAL_DIALOG_OPEN",
+            dialogs.blocked_message(row, outcome="unknown")
+            + " The sidecar stopped waiting; the call goes on in NX once the dialog is answered.",
+            hint=dialogs.hint_for(
+                first.get("title"),
+                "Ask the engineer to answer the NX dialog (the agent never clicks it)",
+            )
+            + "; "
+            + then,
+            retryable=False,
+            details={
+                "mutation_outcome": "not_applicable" if read else "unknown",
+                "dialogs": rows,
+                "blocked_call": {
+                    "tool": spec.name,
+                    "part": call.get("part"),
+                    "seconds": call.get("seconds"),
+                },
+                "seen_from": "sidecar",
+            },
+        )
 
     async def _call_retrying(self, method: str, params: dict) -> dict:
         """``bridge.call``, retried for up to CONNECT_RETRY_SECONDS (short backoff) when
