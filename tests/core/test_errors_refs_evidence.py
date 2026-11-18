@@ -122,6 +122,10 @@ def test_refs_from_earlier_sessions_are_stale_and_kinds_checked(tmp_path):
     with pytest.raises(NXError) as e:
         svc.references.resolve(row["id"], ("body",))
     assert e.value.code == "NX_WRONG_KIND"
+    with pytest.raises(NXError) as e:  # a part wanted: the object's own part is named
+        svc.references.resolve(row["id"], ("part",))
+    assert e.value.code == "NX_WRONG_KIND" and e.value.details["part"] == row["part"]
+    assert row["part"] in e.value.hint
     handle = svc.references.entry(row["id"]).handle
     assert svc.references.resolve(handle, ("feature",)) is feature  # obj_ registry handle
     restarted = References(svc, Counter(tmp_path / ".nx-mcp" / "refs.json"))

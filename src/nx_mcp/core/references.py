@@ -502,6 +502,15 @@ class References:
         if entry is None:
             self._unknown(ref, match.group(1), int(match.group(2)))
         if wanted is not None and entry.kind not in wanted:
+            if wanted == {"part"} and entry.part_id and entry.part_id != ref:
+                # An agent passed body refs to nx_activate_part twice, then guessed.
+                raise NXError(
+                    "NX_WRONG_KIND",
+                    f"{ref} is {article(entry.kind)} {entry.kind}; expected part",
+                    hint=f"Its part is {entry.part_id}",
+                    details={"ref": ref, "kind": entry.kind, "expected": ["part"],
+                             "part": entry.part_id},
+                )  # fmt: skip
             self._wrong_kind(ref, entry.kind, wanted)
         if not self.backend.handle_live(entry.handle):
             details: dict = {"ref": ref, "kind": entry.kind}
