@@ -54,6 +54,14 @@ def test_an_update_failure_nx_undid_is_update_failed():
     assert error.category == "geometry_failed" and "undid" in error.message
 
 
+def test_geometry_that_misses_every_target_says_what_to_change_in_any_tool():
+    """670030 had a hint only where extrude, revolve and primitives combine; a text, sweep
+    or repeated cut (repeat runs) got the generic one."""
+    error = classify(NativeError(670030, "Tool body completely outside target body."),
+                     default="NX_BUILD_FAILED")  # fmt: skip
+    assert error.code == "NX_BUILD_FAILED" and "does not reach a target body" in error.hint
+
+
 def test_traceback_only_in_dev_and_never_in_the_envelope(monkeypatch):
     monkeypatch.delenv("NX_MCP_DEV", raising=False)
     plain = classify(ValueError("x"))

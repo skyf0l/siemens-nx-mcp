@@ -415,6 +415,15 @@ def test_thread_on_a_threaded_span_says_so(table):
     assert bad.error["nx_code"] == 671153 and "already carries a thread" in bad.error["hint"]
 
 
+def test_thread_without_material_keeps_its_own_hint_over_the_generic_one(table):
+    """670030 has a hint any tool gets; a thread's reading of it (no bore to cut) wins."""
+    nx, body, cyl, start = thread_nx()
+    nx.refuse("ThreadBuilder", code=670030, message="Tool body completely outside target body.")
+    bad = run(nx, "nx_create_thread", face=cyl.ref, start_face=start.ref, length=8,
+              spec={"size": "M6"})  # fmt: skip
+    assert bad.error["nx_code"] == 670030 and "found no material" in bad.error["hint"], bad
+
+
 def committed(nx, kind):
     """The last builder of ``kind`` that committed (not a read-back edit builder)."""
     return [x for x in nx.builders if x.kind == kind and x.commits][-1]

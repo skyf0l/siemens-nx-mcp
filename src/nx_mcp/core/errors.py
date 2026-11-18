@@ -309,6 +309,12 @@ KNOWN_NX_CODES: dict[int, tuple[str, str]] = {
         "NX_BUILD_FAILED",
         "The solids to unite do not touch or overlap: make them overlap, or keep them separate",
     ),
+    670030: (  # "Tool body completely outside target body."
+        "NX_BUILD_FAILED",
+        "The new geometry does not reach a target body (a cut repeated where the material "
+        "is gone does this): drop that body from the targets, or move or extend the "
+        "geometry so it reaches each one",
+    ),
     670422: (  # "Invalid body."
         "NX_BUILD_FAILED",
         "NX made an invalid (twisted or self-intersecting) body: check guides touch every "

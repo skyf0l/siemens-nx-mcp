@@ -5,7 +5,7 @@ from __future__ import annotations
 import math
 from typing import Literal, TypedDict
 
-from nx_mcp.core.errors import fail
+from nx_mcp.core.errors import KNOWN_NX_CODES, fail
 from nx_mcp.kit import bodies as kbodies
 from nx_mcp.kit import builders, curve, facts, geom, measure, readback, result, select, units
 from nx_mcp.kit import features as kfeatures
@@ -468,7 +468,8 @@ def warn_unchanged(tx, operation, targets, state: TargetState, label="combine.ta
 
 def outside_hint(error, combine) -> None:
     """Give NX's refusal of new geometry that misses a target entirely a hint."""
-    if combine is not None and error.nx_code == OUTSIDE_TARGET and not error.hint:
+    generic = KNOWN_NX_CODES[OUTSIDE_TARGET][1]  # the hint any tool gets for it
+    if combine is not None and error.nx_code == OUTSIDE_TARGET and error.hint in (None, generic):
         error.hint = OUTSIDE_HINT
         error.field = error.field or "/combine/targets"
 
