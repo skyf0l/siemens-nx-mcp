@@ -38,9 +38,9 @@ from typing import Annotated, Literal, TypedDict
 from nx_mcp.core.catalogue import tool
 from nx_mcp.core.errors import fail
 from nx_mcp.core.tx import Tx
-from nx_mcp.core.types import Doc, Point3, Range
+from nx_mcp.core.types import Doc, Items, Point3, Range, RefTo
 from nx_mcp.domains.display.common import camera_row
-from nx_mcp.kit import display, drawing, geom, readback
+from nx_mcp.kit import bodies, display, drawing, geom, readback, select
 from nx_mcp.kit.result import Row
 
 ViewOrigin = Annotated[tuple[float, float, float], Doc("NX view origin, as nx_get_camera")]
@@ -179,15 +179,16 @@ def nx_set_camera(
     fit: bool = False,
     center: Annotated[Point3, Doc("Absolute point to centre")] | None = None,
     style: Annotated[Style, Doc("Stays set")] | None = None,
+    fit_to: Annotated[list[Annotated[str, RefTo("component", "body")]], Items(1, 200)]
+    | None = None,
 ) -> CameraData:
     """Orient, pan, zoom or fit a part's model view (part X: shown, then the display comes
-    back); returns restore_id. Direction: orientation, view_from (+up) or rotation, turned
-    about the view centre. scale is absolute, zoom a factor. fit frames the shown bodies
-    centred; zoom only. NX iso looks from (1,-1,1); [-1,-1,1] shows a min-X
-    front."""
+    back); returns restore_id. Turn by orientation, view_from (+up) or rotation about the
+    view centre. scale absolute, zoom a factor; fit centres shown bodies (fit_to: these).
+    [-1,-1,1] shows a min-X front."""
     given = [n for n, v in (("orientation", orientation), ("view_from", view_from),
                             ("rotation", rotation)) if v is not None]  # fmt: skip
-    framing = fit
+    framing = fit or fit_to is not None
     if not given and all(v is None for v in (origin, scale, zoom, center, style)) and not framing:
         fail(
             "NX_INVALID_ARGUMENT",
@@ -233,6 +234,15 @@ def nx_set_camera(
     with tx.checks():
         part = display.shown_part(tx, work=True)
         view = display.model_view(tx, part)
+        targets = None
+        if fit_to is not None:
+            targets = []
+            for i, ref in enumerate(fit_to):
+                obj = select.resolve(tx, ref, "component", "body", field=f"/fit_to/{i}",
+                                     tree=True)  # fmt: skip
+                targets += [obj] if bodies.is_body(obj) else bodies.of(tx, obj, f"/fit_to/{i}")
+            if not targets:
+                fail("NX_NOT_FOUND", "fit_to shows no body", field="/fit_to")
     tx.frame = "display_part_absolute"
     tx.display.keep_camera()
     if style is not None:
@@ -254,7 +264,7 @@ def nx_set_camera(
         else:
             moved = now["origin"]
         display.set_camera(tx, view, turned, moved, scale if scale is not None else now["scale"])
-    fitted = display.fit(tx, view) if framing else None
+    fitted = display.fit(tx, view, targets) if framing else None
     if zoom is not None:  # about the view centre: rotation and origin stay
         now = display.camera(tx, view)
         scale = now["scale"] * zoom

@@ -363,6 +363,19 @@ def test_a_fit_that_frames_the_origin_too_is_panned_to_the_bodies_centre():
     assert _screen_offset(ok.data, [2595, 0, 0]) == pytest.approx(0, abs=1e-6)
 
 
+def test_fit_to_frames_only_the_given_bodies():
+    nx = display_nx()
+    near = nx.block(10, 10, 10)
+    far = nx.block(10, 10, 10, origin=(900, 0, 0))
+    ok = run(nx, "nx_set_camera", fit_to=[nx.ref_of(far, "body")])
+    assert ok.ok, ok.error
+    assert nx.work_view.fit_to == [far] and ok.data["fit"]["bodies"] == 1
+    assert ok.data["fit"]["centre"] == pytest.approx([905, 5, 5], abs=1e-5)
+    assert near is not far
+    bad = run(nx, "nx_set_camera", fit_to=[nx.ref_of(far, "body")], center=[0, 0, 0])
+    assert bad.error["field"] == "/center"
+
+
 def test_fit_without_bodies_uses_nx_fit():
     nx = display_nx()
     nx.datum_plane()
