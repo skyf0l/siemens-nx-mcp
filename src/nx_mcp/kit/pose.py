@@ -12,6 +12,10 @@ NX 2406 findings encoded here:
   (:func:`move_args`).
 - An explosion stores a component-local post-transform relative to the pose the
   occurrence inherits from its exploded parent (:func:`local_delta`).
+- NX 2606 refuses an explosion post-transform whose rotation is off orthonormal by
+  rounding alone ("The third parameter passed in was invalid", nx_code 1105006): a nested
+  component at 1/3 of an animation gave a diagonal of 1.0000000000000053.
+  :func:`local_delta` re-orthonormalises the rotation and snaps it to 0 and +-1.
 """
 
 from __future__ import annotations
@@ -64,9 +68,34 @@ def relative(current, translation, rotation=None):
     return geom.add(t0, translation), r
 
 
+SNAP = 1e-12  # a rotation entry this close to 0 or +-1 is that value (rounding only)
+SNAP_LENGTH = 1e-9  # a post-transform shift this short is none
+
+
+def _snap(value: float) -> float:
+    for exact in (0.0, 1.0, -1.0):
+        if abs(value - exact) < SNAP:
+            return exact
+    return value
+
+
+def orthonormal(r):
+    """``r`` with orthonormal rows (Gram-Schmidt, the handedness kept) and entries within
+    ``SNAP`` of 0 or +-1 set to it: rounding noise removed, nothing else changed."""
+    x = geom.unit(r[0], "rotation")
+    y = geom.unit(geom.sub(r[1], geom.scale(x, geom.dot(r[1], x))), "rotation")
+    z = geom.cross(x, y)
+    if geom.dot(z, r[2]) < 0:
+        z = geom.scale(z, -1.0)
+    return [[_snap(v) for v in row] for row in (x, y, z)]
+
+
 def local_delta(base, target):
-    """4x4 row-major matrix ``M`` with ``target = base o M`` (explosion post-transform)."""
+    """4x4 row-major matrix ``M`` with ``target = base o M`` (explosion post-transform),
+    its rotation orthonormal (:func:`orthonormal`): NX refuses one off by rounding."""
     t, r = compose(inverse(base), target)
+    r = orthonormal(r)
+    t = [0.0 if abs(v) < SNAP_LENGTH else v for v in t]
     return [r[i] + [t[i]] for i in range(3)] + [[0.0, 0.0, 0.0, 1.0]]
 
 

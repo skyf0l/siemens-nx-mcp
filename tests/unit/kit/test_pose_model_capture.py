@@ -49,6 +49,24 @@ def test_compose_inverse_and_local_delta():
     assert kpose.close(kpose.compose(kpose.inverse(base), base), ([0, 0, 0], I3), 1e-12)
 
 
+def test_local_delta_removes_rounding_noise_nx_refuses():
+    """NX 2606 refused a nested component's post-transform at 1/3 of an animation: its
+    rotation was the identity off by rounding (diagonal 1.0000000000000053)."""
+    base = ([-718.8, -80.0, 614.367], [[-1.08e-15, 9.27e-16, 1.0000000000000049],
+            [-0.913545457729895, 0.40673664287974, 9.27e-16],
+            [-0.4067366428797425, -0.9135454577298948, -1.08e-15]])  # fmt: skip
+    target = ([-718.8, -80.0, 614.367], [[-4.44e-16, -5.55e-17, 1.0000000000000004],
+              [-0.9135454577298927, 0.4067366428797401, -5.55e-17],
+              [-0.40673664287974043, -0.9135454577298927, -4.44e-16]])  # fmt: skip
+    m = kpose.local_delta(base, target)
+    assert m == [[1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0],
+                 [0.0, 0.0, 0.0, 1.0]]  # fmt: skip
+    turned = kpose.orthonormal(kpose.axis_rotation([1, 2, 3], 37))
+    assert flat(turned) == pytest.approx(flat(kpose.axis_rotation([1, 2, 3], 37)), abs=1e-12)
+    mirrored = kpose.orthonormal([[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, -1.0]])
+    assert kpose.reflected(mirrored)
+
+
 def test_axis_rotation_and_rotate_about():
     assert flat(kpose.axis_rotation([0, 0, 2], 90)) == pytest.approx(flat(RZ90))
     t, r = kpose.rotate_about(([60.0, 0.0, 0.0], I3), [10.0, 0.0, 0.0], [0, 0, 1], 180)
