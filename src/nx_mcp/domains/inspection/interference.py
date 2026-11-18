@@ -8,10 +8,21 @@ how many pairs it skipped that way (``skipped_pairs``, ``counts.skipped`` and
 ``skipped_reason``). ``counts`` classifies the natively checked pairs only: a skipped
 pair is never counted as ``clear``. A pair at zero distance runs NX's
 solid interference, whose temporary interference bodies give the overlap volume and
-are always rolled back (``tx.scratch``). NX 2406 findings kept here:
+are always rolled back: one ``tx.scratch`` for up to ``SCRATCH_PAIRS`` touching pairs,
+opened at the first one (``_Scratch``), never one per pair. ``seconds`` says where the time
+went. NX 2406 findings kept here:
 
 - If that rollback fails the call fails as ``NX_ROLLBACK_FAILED`` (the model may
   hold leftover bodies) and the check's own error stays in ``details.original_error``.
+- NX keeps about 180 undo marks and drops the oldest first, and a solid interference
+  between component occurrences adds one (NX 2606, measured; between bodies of one part it
+  adds none): a scratch kept open over every touching pair of a 454-component assembly lost
+  its own mark after 187 pairs and failed its rollback with "Undo mark is missing". A
+  scratch therefore rolls back and reopens every ``SCRATCH_PAIRS`` pairs (852 touching
+  pairs of that assembly: 22 scratches, 1.7 s in all).
+- NX's solid interference sometimes answers a touching pair with none of its three
+  classes (seen twice in a large assembly, every other pair fine): the pair is
+  ``unclassified``, always listed, with a warning; the other pairs still count.
 - ``NX_TOO_MANY_OBJECTS`` is raised before any native
   pair check; ``details`` gives the pair counts.
 """
@@ -23,6 +34,7 @@ import html
 import itertools
 import json
 import math
+import time
 import zipfile
 from pathlib import Path
 from typing import Annotated, Any, TypedDict
@@ -35,7 +47,7 @@ from nx_mcp.domains.inspection import common, health
 from nx_mcp.kit import bodies as kbodies
 from nx_mcp.kit import capture as kcapture
 from nx_mcp.kit import display as kdisplay
-from nx_mcp.kit import files, geom, measure, result, select
+from nx_mcp.kit import files, geom, measure, parts, result, select
 
 DEFAULT_PAIRS = 100
 MAX_PAIRS = 10000
@@ -44,7 +56,14 @@ CONTACT = 1e-7  # part units: at or below this minimum distance a pair touches
 # volume (or none at all); at or below this overlap volume the pair touches (contact).
 CONTACT_VOLUME = 1e-6
 MAX_CLOSEUPS = 8
-FLAGGED = ("penetration", "contact", "below_clearance")
+# Touching pairs per scratch: far below NX's ~180 undo marks at one mark per check
+# (occurrences), while the scratch's own cost (mark, two snapshots, rollback) stays rare.
+SCRATCH_PAIRS = 40
+FLAGGED = ("penetration", "contact", "below_clearance", "unclassified")
+UNCLASSIFIED = (
+    "NX could not classify {n} touching pair(s) (penetration or contact): listed as "
+    "unclassified; look at them with a section view or move a component and check again"
+)
 SKIPPED_REASON = (
     "not checked: their bounding boxes are farther apart than the clearance ({clearance:g}), "
     "so they cannot touch; {how}"
@@ -67,7 +86,8 @@ class Pair(TypedDict, total=False):
 
 class _InterferenceData(TypedDict):
     pairs: list[Pair]
-    # pairs per classification, natively checked ones only; skipped: not checked
+    # pairs per classification, natively checked ones only; skipped: not checked;
+    # unclassified only when NX classified a touching pair as none of its classes
     counts: dict[str, int]
     bodies: int
     pair_count: int
@@ -75,6 +95,10 @@ class _InterferenceData(TypedDict):
     skipped_pairs: int
     clearance: float
     skipped_sheet_bodies: list[result.Row]
+    # Where the call's time went, seconds: boxes (broad phase), distance (minimum
+    # distances), overlap (solid interference of touching pairs), scratch (the undo
+    # marks, snapshots and rollbacks around the overlaps)
+    seconds: dict[str, float]
 
 
 class InterferenceData(_InterferenceData, total=False):
@@ -114,41 +138,108 @@ def temporary(tx):
 def _overlap(tx, a, b):
     """``(classification, overlap volume, overlap box)`` of a touching pair (solid
     interference); the box bounds the interference bodies. An interference without
-    volume (faces lying on each other) is contact, not penetration."""
+    volume (faces lying on each other) is contact, not penetration. The caller holds the
+    scratch that removes the interference bodies (``_Scratch``)."""
     part = tx.part
     outcome = tx.nx.GeometricAnalysis.SimpleInterference.Result
-    with temporary(tx):
+    with native():
+        check = part.AnalysisManager.CreateSimpleInterferenceObject()
+    try:
         with native():
-            check = part.AnalysisManager.CreateSimpleInterferenceObject()
-        try:
+            check.InterferenceType = (
+                tx.nx.GeometricAnalysis.SimpleInterference.InterferenceMethod.InterferenceSolid
+            )
+            check.FirstBody.Value = a
+            check.SecondBody.Value = b
+            found = check.PerformCheck()
+        if found == outcome.InterferenceExists:
+            # NX 2406: GetInterferenceResults raises "Cannot finish operation" (820022)
+            # unless an interference exists.
             with native():
-                check.InterferenceType = (
-                    tx.nx.GeometricAnalysis.SimpleInterference.InterferenceMethod.InterferenceSolid
-                )
-                check.FirstBody.Value = a
-                check.SecondBody.Value = b
-                found = check.PerformCheck()
-            if found == outcome.InterferenceExists:
-                # NX 2406: GetInterferenceResults raises "Cannot finish operation" (820022)
-                # unless an interference exists.
-                with native():
-                    solids = [r for r in check.GetInterferenceResults() if r.IsSolidBody]
-                if not solids:
-                    return "contact", 0.0, None
-                low, high = measure.bounds(tx, solids)
-                volume = measure.volume(tx, solids)
-                kind = "penetration" if volume > CONTACT_VOLUME else "contact"
-                return kind, volume, {"min": low, "max": high}
-            if found == outcome.OnlyEdgesOrFacesInterfere:
+                solids = [r for r in check.GetInterferenceResults() if r.IsSolidBody]
+            if not solids:
                 return "contact", 0.0, None
-            if found == outcome.NoInterference:
-                return "clear", 0.0, None
-            fail("NX_INCOMPLETE_RESULT", "NX could not classify this pair")
+            low, high = measure.bounds(tx, solids)
+            volume = measure.volume(tx, solids)
+            kind = "penetration" if volume > CONTACT_VOLUME else "contact"
+            return kind, volume, {"min": low, "max": high}
+        if found == outcome.OnlyEdgesOrFacesInterfere:
+            return "contact", 0.0, None
+        if found == outcome.NoInterference:
+            return "clear", 0.0, None
+        return "unclassified", 0.0, None
+    finally:
+        with contextlib.suppress(Exception):
+            check.Reset()
+        with contextlib.suppress(Exception):
+            check.Destroy()
+
+
+class _Scratch:
+    """The scratch of the touching pairs, opened at the first one and rolled back after
+    every ``SCRATCH_PAIRS`` of them (``done``) and at the end: its undo mark, the two
+    object-count snapshots of the work part and the rollback cost as much as a whole
+    native check in a large assembly (a 780-body one: 780 of them per call), so a call
+    pays them rarely, while one scratch never outlives NX's undo-mark cap. ``seconds``
+    keeps what opening and closing took. ``exit`` is the ``ExitStack`` callback that
+    closes the open one with the call's error."""
+
+    def __init__(self, tx) -> None:
+        self.tx = tx
+        self.context: contextlib.AbstractContextManager | None = None
+        self.pairs = 0
+        self.seconds = 0.0
+
+    def enter(self) -> None:
+        if self.context is None:
+            at = time.perf_counter()
+            context = temporary(self.tx)
+            context.__enter__()
+            self.context = context
+            self.seconds += time.perf_counter() - at
+
+    def done(self) -> None:
+        """One touching pair checked: roll back after ``SCRATCH_PAIRS`` of them."""
+        self.pairs += 1
+        if self.pairs >= SCRATCH_PAIRS:
+            self.exit(None, None, None)
+
+    def exit(self, kind, error, trace) -> bool:
+        context, self.context, self.pairs = self.context, None, 0
+        if context is None:
+            return False
+        at = time.perf_counter()
+        try:
+            return bool(context.__exit__(kind, error, trace))
         finally:
-            with contextlib.suppress(Exception):
-                check.Reset()
-            with contextlib.suppress(Exception):
-                check.Destroy()
+            self.seconds += time.perf_counter() - at
+
+
+class _Rows:
+    """Body rows with ``path``: the owning component's path as nx_list_components gives it
+    (``SUB_L/FRAME/...``), for a body of a component. The anchor names NX's instances
+    (``ASSY,SUB 2``), whose numbers do not follow the component names."""
+
+    def __init__(self, tx) -> None:
+        self.tx = tx
+        self.paths: dict[int, str] | None = None
+
+    def __call__(self, body) -> result.Row:
+        row = self.tx.ref(body, kind="body")
+        owner = (
+            getattr(body, "OwningComponent", None) if getattr(body, "IsOccurrence", False) else None
+        )
+        if owner is not None:
+            if self.paths is None:
+                self.paths = {}
+                with contextlib.suppress(Exception):
+                    self.paths = {
+                        int(c.Tag): "/".join(names) for c, names in parts.components(self.tx.part)
+                    }
+            path = self.paths.get(int(owner.Tag))
+            if path:
+                row["path"] = path
+        return row
 
 
 def analyze(
@@ -157,6 +248,7 @@ def analyze(
 ):  # fmt: skip
     """Classify body pairs: penetration, contact, below_clearance or clear.
     ``isolated_among``: body tags isolated is reported for (default: every paired body)."""
+    at = time.perf_counter()
     with native():
         boxes = {
             int(b.Tag): [float(v) for v in tx.uf.ModlGeneral.AskBoundingBox(b.Tag)] for b in found
@@ -168,6 +260,7 @@ def analyze(
         or _envelope_gap(boxes[int(a.Tag)], boxes[int(b.Tag)]) <= clearance + CONTACT
     ]
     skipped = len(pairs) - len(checked)
+    box_seconds = time.perf_counter() - at
     if len(checked) > max_pairs:
         fail(
             "NX_TOO_MANY_OBJECTS",
@@ -178,33 +271,47 @@ def analyze(
             details={"pairs": len(pairs), "native_pairs": len(checked), "max_pairs": max_pairs},
         )
     # Skipped pairs are not counted as clear: only a native check classifies a pair.
+    # unclassified joins counts only when a pair is (rare: see the module notes)
     counts = {"penetration": 0, "contact": 0, "below_clearance": 0, "clear": 0, "skipped": skipped}
     reports = []
     touching: set[int] = set()
-    for index, (a, b) in enumerate(checked):
-        tx.checkpoint(index, len(checked))
-        with native():
-            distance, p1, p2, _accuracy = tx.session.Measurement.GetMinimumDistance(a, b)
-        distance = result.measured(distance)
-        kind, volume, box = _overlap(tx, a, b) if distance <= CONTACT else ("clear", 0.0, None)
-        if kind == "clear" and distance < clearance:
-            kind = "below_clearance"
-        counts[kind] += 1
-        if kind in ("penetration", "contact"):
-            touching.update((int(a.Tag), int(b.Tag)))
-        if kind == "clear" and not include_clear or kind == "contact" and not include_contact:
-            continue
-        pair = {
-            "classification": kind,
-            "objects": [tx.ref(x, kind="body") for x in (a, b)],
-            "distance": distance,
-            "points": [geom.xyz(p1), geom.xyz(p2)],
-        }
-        if kind == "penetration":
-            pair["overlap_volume"] = volume
-            if box is not None:
-                pair["overlap_box"] = box
-        reports.append(pair)
+    spent = {"distance": 0.0, "overlap": 0.0}
+    row = _Rows(tx)
+    scratch = _Scratch(tx)
+    with contextlib.ExitStack() as stack:
+        stack.push(scratch.exit)
+        for index, (a, b) in enumerate(checked):
+            tx.checkpoint(index, len(checked))
+            at = time.perf_counter()
+            with native():
+                distance, p1, p2, _accuracy = tx.session.Measurement.GetMinimumDistance(a, b)
+            spent["distance"] += time.perf_counter() - at
+            distance = result.measured(distance)
+            kind, volume, box = "clear", 0.0, None
+            if distance <= CONTACT:
+                scratch.enter()
+                at = time.perf_counter()
+                kind, volume, box = _overlap(tx, a, b)
+                spent["overlap"] += time.perf_counter() - at
+                scratch.done()
+            if kind == "clear" and distance < clearance:
+                kind = "below_clearance"
+            counts[kind] = counts.get(kind, 0) + 1
+            if kind in ("penetration", "contact"):
+                touching.update((int(a.Tag), int(b.Tag)))
+            if kind == "clear" and not include_clear or kind == "contact" and not include_contact:
+                continue
+            pair = {
+                "classification": kind,
+                "objects": [row(x) for x in (a, b)],
+                "distance": distance,
+                "points": [geom.xyz(p1), geom.xyz(p2)],
+            }
+            if kind == "penetration":
+                pair["overlap_volume"] = volume
+                if box is not None:
+                    pair["overlap_box"] = box
+            reports.append(pair)
     out: InterferenceData = {
         "pairs": reports,
         "counts": counts,
@@ -214,15 +321,23 @@ def analyze(
         "skipped_pairs": skipped,
         "clearance": clearance,
         "skipped_sheet_bodies": list(sheets),
+        "seconds": {
+            "boxes": round(box_seconds, 3),
+            "distance": round(spent["distance"], 3),
+            "overlap": round(spent["overlap"], 3),
+            "scratch": round(scratch.seconds, 3),
+        },
     }
     if skipped:
         out["skipped_reason"] = SKIPPED_REASON.format(clearance=clearance, how=check_all)
+    if counts.get("unclassified"):
+        tx.warn("NX_UNVERIFIED", UNCLASSIFIED.format(n=counts["unclassified"]))
     paired = {int(x.Tag) for pair in pairs for x in pair}  # bodies that were in some pair
     if isolated_among is not None:
         paired &= set(isolated_among)
     alone = [b for b in found if int(b.Tag) in paired and int(b.Tag) not in touching]
     if alone:
-        out["isolated"] = [tx.ref(b, kind="body") for b in alone[:MAX_ISOLATED]]
+        out["isolated"] = [row(b) for b in alone[:MAX_ISOLATED]]
         out["isolated_count"] = len(alone)
     return out
 

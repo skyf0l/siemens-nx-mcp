@@ -41,6 +41,105 @@ def test_assembly_pairs_classified_with_overlap_volume_and_rollback():
     assert list(nx.part.Bodies) == bodies_before and nx.undo_marks == []
 
 
+def _scratch_marks(monkeypatch, nx) -> list:
+    """The scratch undo marks a call sets (the kit's ``set_mark`` counted)."""
+    kit = services(nx)
+    marks: list = []
+    original = kit.set_mark
+
+    def counted(name, visible=True):
+        if name == "NX MCP: scratch":
+            marks.append(name)
+        return original(name, visible=visible)
+
+    monkeypatch.setattr(kit, "set_mark", counted)
+    return marks
+
+
+def test_every_touching_pair_shares_one_scratch(monkeypatch):
+    nx = inspection_nx()
+    _asm(nx)
+    bodies_before = list(nx.part.Bodies)
+    marks = _scratch_marks(monkeypatch, nx)
+    ok = run(nx, "nx_check_interference")
+    counts = ok.data["counts"]
+    assert counts["penetration"] + counts["contact"] == 4 and nx.interference_checks == 4
+    assert marks == ["NX MCP: scratch"]  # one for the call, not one per touching pair
+    assert list(nx.part.Bodies) == bodies_before and nx.undo_marks == []
+    seconds = ok.data["seconds"]
+    assert set(seconds) == {"boxes", "distance", "overlap", "scratch"}
+    assert all(v >= 0 for v in seconds.values())
+
+
+def test_scratch_rolls_back_every_scratch_pairs_pairs(monkeypatch):
+    from nx_mcp.domains.inspection import interference
+
+    nx = inspection_nx()
+    _asm(nx)
+    bodies_before = list(nx.part.Bodies)
+    marks = _scratch_marks(monkeypatch, nx)
+    monkeypatch.setattr(interference, "SCRATCH_PAIRS", 3)
+    ok = run(nx, "nx_check_interference")
+    assert ok.ok and nx.interference_checks == 4
+    assert marks == ["NX MCP: scratch"] * 2  # 3 pairs, then the last one
+    assert list(nx.part.Bodies) == bodies_before and nx.undo_marks == []
+
+
+def test_checks_adding_marks_never_evict_the_scratch_mark(monkeypatch):
+    """NX keeps ~180 undo marks and the checks add their own: a scratch kept open over
+    hundreds of touching pairs lost its mark ("Undo mark is missing", a large assembly)."""
+    from nx_mcp.domains.inspection import interference
+    from tests.unit.inspection import fakes
+
+    nx = inspection_nx()
+    _asm(nx)
+    bodies_before = list(nx.part.Bodies)
+    real = fakes.Interference.PerformCheck
+
+    def marking(self):
+        for _ in range(3):
+            self.nx.session.SetUndoMark(0, "Simple Interference")
+        return real(self)
+
+    monkeypatch.setattr(fakes.Interference, "PerformCheck", marking)
+    nx.session.mark_cap = 8  # 4 touching pairs x 3 marks evict a scratch kept open
+    monkeypatch.setattr(interference, "SCRATCH_PAIRS", 2)
+    ok = run(nx, "nx_check_interference")
+    assert ok.ok, ok.error
+    assert list(nx.part.Bodies) == bodies_before
+
+
+def test_no_touching_pair_opens_no_scratch(monkeypatch):
+    nx = inspection_nx()
+    a, b, _c, _d = _asm(nx)
+    marks = _scratch_marks(monkeypatch, nx)
+    refs = [nx.ref_of(x, "component") for x in (a, b)]
+    ok = run(nx, "nx_check_interference", objects=refs, clearance=6)
+    assert ok.data["counts"]["below_clearance"] == 1 and marks == []
+    assert ok.data["seconds"]["scratch"] == 0 and ok.data["seconds"]["overlap"] == 0
+
+
+def test_a_failing_pair_rolls_back_the_bodies_of_earlier_pairs(monkeypatch):
+    nx = inspection_nx()
+    _asm(nx)
+    bodies_before = list(nx.part.Bodies)
+    from tests.unit.inspection import fakes
+
+    real = fakes.Interference.PerformCheck
+    calls = []
+
+    def second_fails(self):
+        calls.append(1)
+        if len(calls) == 2:
+            raise RuntimeError("PerformCheck exploded")
+        return real(self)
+
+    monkeypatch.setattr(fakes.Interference, "PerformCheck", second_fails)
+    bad = run(nx, "nx_check_interference")
+    assert bad.error["code"] == "NX_ERROR" and "exploded" in bad.error["message"]
+    assert list(nx.part.Bodies) == bodies_before and nx.undo_marks == []
+
+
 def test_clearance_flags_close_pairs_and_contact_can_be_hidden():
     nx = inspection_nx()
     a, b, _c, _d = _asm(nx)
@@ -340,3 +439,37 @@ def test_one_object_is_checked_inside_itself():
     assert ok.data["counts"]["penetration"] == 1
     lone = run(nx, "nx_check_interference", objects=[nx.ref_of(a, "component")])
     assert lone.error["code"] == "NX_INVALID_ARGUMENT" and "one solid body" in lone.error["message"]
+
+
+def test_a_pair_nx_cannot_classify_is_listed_and_the_rest_still_count(monkeypatch):
+    from tests.unit.inspection import fakes
+
+    nx = inspection_nx()
+    _asm(nx)
+    real = fakes.Interference.PerformCheck
+    calls = []
+
+    def second_unknown(self):
+        calls.append(1)
+        return 0 if len(calls) == 2 else real(self)  # none of NX's three classes
+
+    monkeypatch.setattr(fakes.Interference, "PerformCheck", second_unknown)
+    ok = run(nx, "nx_check_interference", include_contact=False)
+    assert ok.ok, ok.error
+    counts = ok.data["counts"]
+    assert counts["unclassified"] == 1 and counts["penetration"] + counts["contact"] == 3
+    listed = [p for p in ok.data["pairs"] if p["classification"] == "unclassified"]
+    assert len(listed) == 1  # listed although contact pairs are hidden
+    assert any(w["code"] == "NX_UNVERIFIED" and "unclassified" in w["message"]
+               for w in ok.warnings)  # fmt: skip
+
+
+def test_component_body_rows_carry_the_component_path():
+    """The anchor names NX's instances (ASSY,SUB 2), not the components: rows say the
+    path nx_list_components gives, so a body is matched to its component."""
+    nx = inspection_nx()
+    _asm(nx)
+    ok = run(nx, "nx_check_interference")
+    rows = [o for p in ok.data["pairs"] for o in p["objects"]]
+    assert rows and {r.get("path") for r in rows} <= {"A", "B", "C", "D"}
+    assert {r["path"] for r in rows} >= {"A", "C"}
