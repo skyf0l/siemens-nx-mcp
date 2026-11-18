@@ -67,7 +67,7 @@ import uuid
 from collections import Counter
 
 from nx_mcp.core.errors import fail, native
-from nx_mcp.kit import bodies, builders, drawing, geom, measure, parts, readback
+from nx_mcp.kit import bodies, builders, drawing, explode, geom, measure, parts, readback
 
 # Rendering styles by surface name (NXOpen.View.RenderingStyleType members).
 STYLES = {
@@ -123,7 +123,7 @@ COLOR_NAMES = {
 MAX_RECORDS = 10000  # objects (a body counts once) one display change may touch
 PALETTE_SIZE = 216  # entries in a part's colour table
 FACE_ROWS = 20  # differing faces a body's appearance row lists
-FIT_TOL = 0.005  # fitted view centre off the bodies' box centre, x the box diagonal
+FIT_TOL = 0.005  # fitted view centre off the bodies' centre on screen, x their extent
 COLOR_FORMS = (
     "color takes an index 1-216, a basic name (red, green, blue, yellow, cyan, magenta, "
     "orange, white, black, gray), a colour-table name ('Pale Steel', 'Light Gray'), '#RRGGBB' or "
@@ -372,12 +372,56 @@ def shown_bodies(tx) -> list:
     return out
 
 
+def box_corners(low, high) -> list:
+    """The eight corners of an axis-aligned box."""
+    return [[x, y, z] for x in (low[0], high[0]) for y in (low[1], high[1])
+            for z in (low[2], high[2])]  # fmt: skip
+
+
+def seen_points(tx, objects) -> list:
+    """Box corners of ``objects`` (bodies, faces, edges) where the view draws them: those
+    of a component the shown explosion moved are carried to its exploded pose (NX's
+    bounding boxes answer at the assembled pose, ``kit.explode``)."""
+    moved = explode.moves(tx)
+    points: list = []
+    for obj in objects:
+        corners = box_corners(*measure.bounds(tx, [obj]))
+        component = getattr(obj, "OwningComponent", None) if moved else None
+        move = moved.get(int(component.Tag)) if component is not None else None
+        if move is not None:
+            t, r = move
+            corners = [geom.add(geom.matvec(r, p), t) for p in corners]
+        points.extend(corners)
+    return points
+
+
+def seen_centre(rotation, points) -> tuple[list[float], float]:
+    """``(centre, extent)`` of ``points`` as a camera with ``rotation`` sees them: the
+    middle of their range along the screen's right and up axes and in depth (a world
+    point), and the diagonal of that range."""
+    axes = view_axes(rotation)
+    basis = [axes[k] for k in ("right", "up", "view_from")]
+    ranges = []
+    for axis in basis:
+        along = [geom.dot(p, axis) for p in points]
+        ranges.append((min(along), max(along)))
+    middle = [(low + high) / 2.0 for low, high in ranges]
+    centre = [sum(middle[j] * basis[j][i] for j in range(3)) for i in range(3)]
+    return centre, geom.norm([high - low for low, high in ranges])
+
+
 def fit(tx, view, objects=None) -> dict:
-    """Fit the model view to the shown bodies (or ``objects``: bodies, faces, edges), their
-    box centred: ``{bodies, centre, offset}`` (``offset``: the screen-plane distance left
-    between the viewport centre and the box centre, part units). Datums, sketches and the
-    datum CSYS do not count. With no body shown NX's own fit frames whatever is shown
-    (``{"bodies": 0}``)."""
+    """Fit the model view to the shown bodies (or ``objects``: bodies, faces, edges),
+    centred as the view shows them: ``{bodies, centre, offset}`` (``centre``: the world
+    point at the middle of their extent on screen; ``offset``: the screen-plane distance
+    left between the viewport centre and it, part units). Datums, sketches and the datum
+    CSYS do not count; components a shown explosion moved count where it draws them. With
+    no body shown NX's own fit frames whatever is shown (``{"bodies": 0}``).
+
+    NX 2606 measured: NX's fit takes its scale from the bodies' boxes as projected on the
+    screen, with about 2.5% to spare. The middle of the union box is not the middle of
+    that projection (a pin on a plate seen from above its corner: 4 mm off on a 41 mm
+    extent), so centring on it pushed the model past the edge of the picture."""
     shown = list(objects) if objects is not None else shown_bodies(tx)
     with native(default="NX_ERROR"):
         if shown:
@@ -390,13 +434,12 @@ def fit(tx, view, objects=None) -> dict:
         view.UpdateDisplay()
     if not shown:
         return {"bodies": 0}
-    low, high = measure.bounds(tx, shown)
-    centre = [(a + b) / 2.0 for a, b in zip(low, high, strict=True)]
-    tol = FIT_TOL * max(geom.norm([b - a for a, b in zip(low, high, strict=True)]), 1e-9)
     cam = camera(tx, view)
-    # The view origin goes on the box centre: NX may frame more than the bodies, and its
-    # FitToObjects leaves the origin anywhere on the line of sight through the centre.
     rotation = cam["rotation"]
+    centre, extent = seen_centre(rotation, seen_points(tx, shown))
+    tol = FIT_TOL * max(extent, 1e-9)
+    # The view origin goes on that centre: NX may frame more than the bodies, and its
+    # FitToObjects leaves the origin anywhere on the line of sight through the centre.
     origin = origin_for(rotation, centre)
     if max(abs(a - b) for a, b in zip(cam["origin"], origin, strict=True)) > tol:
         cam = set_camera(tx, view, rotation, origin, cam["scale"])

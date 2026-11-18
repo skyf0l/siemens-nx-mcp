@@ -25,6 +25,7 @@ from nx_mcp.domains.assembly import common, structure
 from nx_mcp.kit import geom, model, readback
 from nx_mcp.kit import pose as kpose
 from nx_mcp.kit import records as krecords
+from nx_mcp.kit.explode import tree  # shared with the view fit (kit.display)
 
 if TYPE_CHECKING:  # explosions imports this module
     from nx_mcp.domains.assembly.explosions import ExplodedRow
@@ -34,22 +35,6 @@ TRACE_ATTRIBUTE = "NX_MCP_TRACE_V1"
 
 def uf(tx):
     return tx.uf.Assem
-
-
-def tree(explosion) -> dict:
-    """``{tag: (exploded child, component, names, hidden)}`` depth first."""
-    out = {}
-
-    def walk(parent, names, hidden):
-        for child in parent.GetChildren():
-            component = child.GetComponent()
-            path = [*names, str(component.Name)]
-            gone = hidden or bool(component.IsSuppressed)
-            out[int(component.Tag)] = (child, component, path, gone)
-            walk(child, path, gone)
-
-    walk(explosion.RootComponent, [], False)
-    return out
 
 
 def exploded_pose(child):

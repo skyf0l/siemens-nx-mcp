@@ -107,9 +107,7 @@ def _check_solids(tx, entries) -> None:
             f"in the frames): {names}")  # fmt: skip
 
 
-def _corners(low, high) -> list:
-    return [[x, y, z] for x in (low[0], high[0]) for y in (low[1], high[1])
-            for z in (low[2], high[2])]  # fmt: skip
+_corners = display.box_corners
 
 
 def _motion_points(tx, entries) -> list:
