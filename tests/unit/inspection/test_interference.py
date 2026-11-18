@@ -473,3 +473,41 @@ def test_component_body_rows_carry_the_component_path():
     rows = [o for p in ok.data["pairs"] for o in p["objects"]]
     assert rows and {r.get("path") for r in rows} <= {"A", "B", "C", "D"}
     assert {r["path"] for r in rows} >= {"A", "C"}
+
+
+def test_an_identical_relation_copies_the_checked_pair_and_carries_its_points(monkeypatch):
+    """Two occurrences of prototypes P and Q at the same relative pose (the other side):
+    one native check; the copy's closest points follow its own pose. A moved relation, a
+    pair given the other way round and penetration keep their own handling."""
+    from types import SimpleNamespace as NS
+
+    from nx_mcp.domains.inspection import interference as itf
+
+    rz90 = [[0.0, -1.0, 0.0], [1.0, 0.0, 0.0], [0.0, 0.0, 1.0]]
+    i3 = [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]]
+    poses = {}
+
+    def body(tag, proto, pose):
+        owner = NS(Tag=tag + 1000)
+        poses[owner.Tag] = pose
+        return NS(Tag=tag, IsOccurrence=True, Prototype=NS(Tag=proto), OwningComponent=owner)
+
+    monkeypatch.setattr(itf.kinematics, "pose", lambda c: poses[c.Tag])
+    left = (body(1, 10, ([0.0, 0.0, 0.0], i3)), body(2, 20, ([5.0, 0.0, 0.0], i3)))
+    # the same pair turned 90 deg about z and moved: Q sits 5 along P's own x
+    right = (body(3, 10, ([100.0, 0.0, 0.0], rz90)), body(4, 20, ([100.0, 5.0, 0.0], rz90)))
+    same = itf._Same()
+    assert same.get(*left) is None
+    same.put(*left, "contact", 0.0, [5.0, 1.0, 2.0], [5.0, 1.0, 2.0])
+    kind, distance, p1, p2 = same.get(*right)
+    assert (kind, distance) == ("contact", 0.0) and p1 == pytest.approx([99.0, 5.0, 2.0])
+    kind, _d, q1, q2 = same.get(right[1], right[0])  # the other way round: points swap too
+    assert q1 == pytest.approx(p2) and q2 == pytest.approx(p1) and same.reused == 2
+    moved = (body(5, 10, ([0.0, 50.0, 0.0], i3)), body(6, 20, ([6.0, 50.0, 0.0], i3)))
+    assert same.get(*moved) is None  # 6 apart, not 5: a relation of its own
+    same.put(*moved, "penetration", 0.0, [0.0] * 3, [0.0] * 3)
+    assert (
+        same.get(body(7, 10, ([0.0, 90.0, 0.0], i3)), body(8, 20, ([6.0, 90.0, 0.0], i3))) is None
+    )
+    plain = NS(Tag=9, IsOccurrence=False)  # a body of the work part: its own relation
+    assert same.frame(plain) == (9, ([0.0, 0.0, 0.0], i3))

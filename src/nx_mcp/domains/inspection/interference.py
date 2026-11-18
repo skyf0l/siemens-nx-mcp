@@ -9,8 +9,10 @@ how many pairs it skipped that way (``skipped_pairs``, ``counts.skipped`` and
 pair is never counted as ``clear``. A pair at zero distance runs NX's
 solid interference, whose temporary interference bodies give the overlap volume and
 are always rolled back: one ``tx.scratch`` for up to ``SCRATCH_PAIRS`` touching pairs,
-opened at the first one (``_Scratch``), never one per pair. ``seconds`` says where the time
-went. NX 2406 findings kept here:
+opened at the first one (``_Scratch``), never one per pair. A pair of the same two
+prototype bodies at the same relative pose as one already checked copies its result
+(``_Same``, ``reused_pairs``): about half the pairs of an assembly with mirrored or
+repeated sub-assemblies. ``seconds`` says where the time went. NX 2406 findings kept here:
 
 - If that rollback fails the call fails as ``NX_ROLLBACK_FAILED`` (the model may
   hold leftover bodies) and the check's own error stays in ``details.original_error``.
@@ -47,7 +49,8 @@ from nx_mcp.domains.inspection import common, health
 from nx_mcp.kit import bodies as kbodies
 from nx_mcp.kit import capture as kcapture
 from nx_mcp.kit import display as kdisplay
-from nx_mcp.kit import files, geom, measure, parts, result, select
+from nx_mcp.kit import files, geom, kinematics, measure, parts, result, select
+from nx_mcp.kit import pose as kpose
 
 DEFAULT_PAIRS = 100
 MAX_PAIRS = 10000
@@ -92,6 +95,9 @@ class _InterferenceData(TypedDict):
     bodies: int
     pair_count: int
     checked_pairs: int
+    # of checked_pairs: copied from the same two prototype bodies at the same relative
+    # pose (the mirrored side, repeated fasteners), no native check of their own
+    reused_pairs: int
     skipped_pairs: int
     clearance: float
     skipped_sheet_bodies: list[result.Row]
@@ -242,6 +248,78 @@ class _Rows:
         return row
 
 
+def _apply(pose, point):
+    t, r = pose
+    return [sum(r[i][j] * point[j] for j in range(3)) + t[i] for i in range(3)]
+
+
+class _Same:
+    """Pairs of the same two prototype bodies at the same relative pose: the first is
+    checked natively, the others copy its classification, distance and closest points
+    (carried by the pose). Occurrences of one prototype body are the same rigid solid
+    (assembly cuts and deformations make assembly bodies of their own, never occurrence
+    copies); positions are read live, so moved components (another arrangement, a path
+    position) are new relations. Penetration and unclassified pairs are always checked
+    natively (their overlap volume and box are kept per pair).
+
+    NX 2606 on a ~730-body assembly: 2421 pairs to check, 1182 distinct relations (a mirrored
+    side, repeated fasteners)."""
+
+    DIGITS = 9  # relative pose rounding: noise is ~1e-12; a miss only costs a native check
+
+    def __init__(self) -> None:
+        self.frames: dict[int, tuple[int, Any]] = {}
+        self.seen: dict[tuple, tuple] = {}
+        self.reused = 0
+
+    def frame(self, body):
+        """``(prototype body tag, pose)`` of a body: its occurrence's pose in the assembly,
+        identity for a body of the work part (its own tag)."""
+        tag = int(body.Tag)
+        if tag not in self.frames:
+            frame = (tag, ([0.0, 0.0, 0.0], kpose.identity()))
+            if getattr(body, "IsOccurrence", False):
+                with contextlib.suppress(Exception):
+                    owner = body.OwningComponent
+                    frame = (int(body.Prototype.Tag), kinematics.pose(owner))
+            self.frames[tag] = frame
+        return self.frames[tag]
+
+    def key(self, a, b):
+        """``(key, first pose, swapped)``: the relation from the lower prototype's side."""
+        (pa, fa), (pb, fb) = self.frame(a), self.frame(b)
+
+        def relation(first, second):
+            t, r = kpose.compose(kpose.inverse(first), second)
+            return tuple(round(v + 0.0, self.DIGITS) for v in [*t, *(x for row in r for x in row)])
+
+        ab, ba = (pa, pb, relation(fa, fb)), (pb, pa, relation(fb, fa))
+        return (ab, fa, False) if ab <= ba else (ba, fb, True)
+
+    def get(self, a, b):
+        """``(kind, distance, p1, p2)`` copied from an identical pair, or None."""
+        key, first, swapped = self.key(a, b)
+        hit = self.seen.get(key)
+        if hit is None:
+            return None
+        kind, distance, local1, local2 = hit
+        q1, q2 = _apply(first, local1), _apply(first, local2)
+        self.reused += 1
+        return (kind, distance, q2, q1) if swapped else (kind, distance, q1, q2)
+
+    def put(self, a, b, kind, distance, p1, p2) -> None:
+        if kind in ("penetration", "unclassified"):
+            return
+        key, first, swapped = self.key(a, b)
+        back = kpose.inverse(first)
+        local1, local2 = _apply(back, p1), _apply(back, p2)
+        self.seen.setdefault(key, (kind, distance, *((local2, local1) if swapped
+                                                      else (local1, local2))))  # fmt: skip
+
+
+REUSE = True  # development switch: False checks every pair natively (comparison runs)
+
+
 def analyze(
     tx, found, pairs, *, clearance, max_pairs, include_clear, include_contact, sheets=(),
     check_all=CHECK_ALL, isolated_among=None,
@@ -278,22 +356,31 @@ def analyze(
     spent = {"distance": 0.0, "overlap": 0.0}
     row = _Rows(tx)
     scratch = _Scratch(tx)
+    same = _Same()
     with contextlib.ExitStack() as stack:
         stack.push(scratch.exit)
         for index, (a, b) in enumerate(checked):
             tx.checkpoint(index, len(checked))
-            at = time.perf_counter()
-            with native():
-                distance, p1, p2, _accuracy = tx.session.Measurement.GetMinimumDistance(a, b)
-            spent["distance"] += time.perf_counter() - at
-            distance = result.measured(distance)
-            kind, volume, box = "clear", 0.0, None
-            if distance <= CONTACT:
-                scratch.enter()
+            copied = same.get(a, b) if REUSE else None
+            volume, box = 0.0, None
+            if copied is not None:
+                kind, distance, p1, p2 = copied
+            else:
                 at = time.perf_counter()
-                kind, volume, box = _overlap(tx, a, b)
-                spent["overlap"] += time.perf_counter() - at
-                scratch.done()
+                with native():
+                    distance, p1, p2, _accuracy = tx.session.Measurement.GetMinimumDistance(a, b)
+                spent["distance"] += time.perf_counter() - at
+                distance = result.measured(distance)
+                p1, p2 = geom.xyz(p1), geom.xyz(p2)
+                kind = "clear"
+                if distance <= CONTACT:
+                    scratch.enter()
+                    at = time.perf_counter()
+                    kind, volume, box = _overlap(tx, a, b)
+                    spent["overlap"] += time.perf_counter() - at
+                    scratch.done()
+                if REUSE:
+                    same.put(a, b, kind, distance, p1, p2)
             if kind == "clear" and distance < clearance:
                 kind = "below_clearance"
             counts[kind] = counts.get(kind, 0) + 1
@@ -305,7 +392,7 @@ def analyze(
                 "classification": kind,
                 "objects": [row(x) for x in (a, b)],
                 "distance": distance,
-                "points": [geom.xyz(p1), geom.xyz(p2)],
+                "points": [list(p1), list(p2)],
             }
             if kind == "penetration":
                 pair["overlap_volume"] = volume
@@ -318,6 +405,7 @@ def analyze(
         "bodies": len(found),
         "pair_count": len(pairs),
         "checked_pairs": len(checked),
+        "reused_pairs": same.reused,
         "skipped_pairs": skipped,
         "clearance": clearance,
         "skipped_sheet_bodies": list(sheets),
