@@ -1726,6 +1726,12 @@ def main(argv: list[str] | None = None) -> int:
         help="dirty environment: build acceptance/backgrounds/NAME.json first, check "
         "invariants and timing, write a background report instead of evidence",
     )
+    run_parser.add_argument(
+        "--repeat",
+        action="store_true",
+        help="call every passing model step again unchanged (acceptance/repeat.py); a "
+        "report instead of evidence",
+    )
     verify_parser = sub.add_parser(
         "verify",
         help="run every scenario (or the given domains) on this NX build for a contribution",
@@ -1767,6 +1773,19 @@ def main(argv: list[str] | None = None) -> int:
             print("PROBLEM:", problem)
         return 1 if problems else 0
     workspace = Path(args.workspace).resolve()
+    if args.command == "run" and args.repeat:
+        if args.background:
+            parser.error("--repeat and --background are separate runs")
+        from nx_mcp.acceptance import repeat
+
+        return asyncio.run(
+            repeat.run_repeat(
+                args.scenarios,
+                workspace=workspace,
+                owner=args.owner,
+                beside_engineer=args.beside_engineer,
+            )
+        )
     if args.command == "run" and args.background:
         from nx_mcp.acceptance import background
 
