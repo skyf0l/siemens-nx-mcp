@@ -308,15 +308,33 @@ def expect_camera(got: dict, rotation=None, origin=None, scale=None, check="came
 
 
 def set_camera(tx, view, rotation, origin, scale) -> dict:
-    """Set an explicit camera, update the display and read it back."""
+    """Set an explicit camera, update the display and read it back. The view's front and
+    back clipping planes are set again for the model (:func:`reclip`)."""
     with native(default="NX_ERROR"):
         view.SetRotationTranslationScale(
             builders.matrix(tx, rotation), tx.nx.Point3d(*(float(v) for v in origin)), float(scale)
         )
+        reclip(tx, view)
         view.UpdateDisplay()
     got = camera(tx, view)
     expect_camera(got, rotation, origin, scale)
     return got
+
+
+def reclip(tx, view) -> None:
+    """Set the view's front and back clipping distances again for the shown model (UF
+    ``SetZClip`` status 3, auto); a plane the user switched off stays off.
+
+    NX 2606 measured: a fit sets the clipping distances (about the model's extent from the
+    view origin) and a camera set by rotation, origin and scale keeps them. A camera moved
+    to another place or assembly after a fit on something small cut whole components out
+    of the picture (a mounting plate missing until a fit). Auto-set gives the fitted
+    distances again (the same image) in 0.09 s."""
+    with contextlib.suppress(Exception):  # NX not answering: the view keeps its clipping
+        status, _distances = tx.uf.View.AskZClip(view.Tag)
+        again = [0 if int(s) == 1 else 3 for s in status]  # 1: disabled, 0: leave as is
+        if any(again):
+            tx.uf.View.SetZClip(view.Tag, again, [0.0, 0.0])
 
 
 def orient(tx, view, orientation: str, *, fit: bool) -> None:

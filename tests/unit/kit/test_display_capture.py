@@ -92,3 +92,28 @@ def test_studio_png_keeps_the_style_when_none_and_uses_lighting(tmp_path):
     )
     assert size == (320, 240) and nx.captures[0].BackgroundOption == "clear"
     assert nx.lights[0].committed == ["L2", "user"]
+
+
+def test_a_camera_set_sets_the_clipping_planes_again_for_the_model():
+    """A fit sets NX's front/back clipping distances; a camera set by rotation, origin and
+    scale kept them, and cut whole components out after a fit on something small. Every
+    set_camera auto-sets them again; a plane the user switched off stays off."""
+    from types import SimpleNamespace
+
+    nx = display_nx()
+    view = nx.work_view
+    view.Tag = 5
+    calls, state = [], {"status": [2, 2]}
+    nx.uf.View = SimpleNamespace(
+        AskZClip=lambda tag: (list(state["status"]), [40.0, -40.0]),
+        SetZClip=lambda tag, status, distances: calls.append((tag, list(status))),
+    )
+    cam = display.camera(nx.tx, view)
+    display.set_camera(nx.tx, view, cam["rotation"], cam["origin"], 2.0)
+    assert calls == [(5, [3, 3])]
+    state["status"] = [1, 2]  # the front plane switched off by the user
+    display.set_camera(nx.tx, view, cam["rotation"], cam["origin"], 2.5)
+    assert calls[-1] == (5, [0, 3])
+    state["status"] = [1, 1]
+    display.set_camera(nx.tx, view, cam["rotation"], cam["origin"], 3.0)
+    assert len(calls) == 2  # both off: nothing to set
