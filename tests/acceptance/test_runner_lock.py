@@ -171,6 +171,68 @@ async def test_calls_of_one_owner_are_one_caller(setup):
     assert lock_state(workspace) is None
 
 
+async def test_a_call_writes_full_results_to_a_file_and_keeps_the_console_short(
+    setup, tmp_path, capsys
+):
+    steps = [
+        {"call": "nx_list_objects", "args": {"kind": "body"}, "save": "bodies"},
+        {"call": "nx_no_such_tool", "args": {}},
+        {"call": "nx_list_objects", "args": {"kind": "face"}},  # never runs: step 2 failed
+    ]
+    out = tmp_path / "results.json"
+    code = await runner.call(steps, workspace=setup["workspace"], owner="tester", limit=0, out=out)
+    assert code == 1
+    rows = json.loads(out.read_text(encoding="utf-8"))
+    assert [(r["index"], r["call"], r["save"], r["ok"]) for r in rows] == [
+        (1, "nx_list_objects", "bodies", True),
+        (2, "nx_no_such_tool", None, False),
+    ]
+    assert rows[0]["result"]["ok"] is True and rows[1]["failures"]  # the envelope, the reason
+    lines = capsys.readouterr().out.splitlines()
+    assert lines[0] == "[1] OK   nx_list_objects"  # limit 0: status and tool only
+    assert lines[1] == "[2] FAIL nx_no_such_tool" and lines[2].startswith("     - ")
+
+
+async def test_a_call_runs_several_files_in_order_and_stops_at_a_failing_one(
+    setup, tmp_path, capsys
+):
+    ok = [{"call": "nx_list_objects", "args": {"kind": "body"}, "save": "x"}]
+    files = {
+        "a.json": ok + ok,
+        "b.json": [{"call": "nx_list_objects", "args": {"kind": "$x.ok"}}],  # labels: per file
+        "c.json": ok,
+    }
+    out = tmp_path / "results.json"
+    code = await runner.call(files, workspace=setup["workspace"], owner="tester", limit=0, out=out)
+    assert code == 1
+    rows = json.loads(out.read_text(encoding="utf-8"))
+    assert [(r["file"], r["index"], r["ok"]) for r in rows] == [
+        ("a.json", 1, True),
+        ("a.json", 2, True),
+        ("b.json", 1, False),
+    ]
+    printed = capsys.readouterr().out
+    assert "== a.json" in printed and "== b.json" in printed and "== c.json" not in printed
+    assert lock_state(setup["workspace"]) is None
+    going = await runner.call(files, workspace=setup["workspace"], owner="tester", limit=0,
+                              out=out, keep_going=True)  # fmt: skip
+    assert going == 1  # a file failed, so the run fails
+    rows = json.loads(out.read_text(encoding="utf-8"))
+    assert [(r["file"], r["ok"]) for r in rows][-1] == ("c.json", True)  # c ran after b failed
+
+
+async def test_cleanup_names_new_parts_outside_the_run_folder(monkeypatch):
+    rows = [{"path": "C:/eng/old.prt"}]
+    listed = rows + [{"path": "C:/ws/proj/new.prt"}]
+
+    async def parts(session):
+        return listed
+
+    monkeypatch.setattr(runner, "loaded_parts", parts)
+    report = await runner.close_new_parts(None, rows, own_dir=None, workspace=None)
+    assert report["left"] == ["C:/ws/proj/new.prt"] and report["closed"] == []
+
+
 def test_the_heartbeat_keeps_the_lock_fresh_and_notices_a_takeover(tmp_path):
     lock = runner.DevLock(tmp_path, "tester", wait=0, beat=0.02, echo=None)
     dev_lock = lock.module

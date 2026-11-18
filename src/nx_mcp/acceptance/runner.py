@@ -11,7 +11,8 @@ Argument strings ``$part`` (a fresh absolute path under ``smoke/<run-id>/``),
 ``$fixture`` (a copy of the fixture there), ``$run`` (the run directory) and
 ``$label.dotted.path`` (a value from an earlier saved result) are resolved
 before each call; ``$$`` escapes a literal ``$`` (``"$$0.data.sketch"`` reaches
-the tool as ``"$0.data.sketch"``, an ``nx_run_batch`` step reference). A step with
+the tool as ``"$0.data.sketch"``, an ``nx_run_batch`` step reference); a ``*`` in a
+path takes every list item (``$f.data.items.*.id``), spliced into a list. A step with
 ``"direct": true`` calls a listed core tool as its own MCP tool (compact result). A step with
 ``"call": "engineer"`` and ``"args": {"code": ...}`` plays the engineer: it runs the
 Python snippet in NX through the bridge's development tool (``NX_MCP_DEV=1``; names as
@@ -37,6 +38,9 @@ the caller id ``dev-<owner>`` to NX (:func:`caller_id`): parts one call with an
 confirm the lock before each scenario and again after it, before its evidence is written:
 a scenario during which the lock was lost (another agent may have used NX beside it) proves
 nothing, so it leaves no evidence, the run stops (``ABORTED``) and exits 1.
+``call`` takes several step files run in order in one session, prints one flushed line per step (``--limit 0``:
+status and tool only) and with ``--out`` writes every full result as JSON (results the
+bridge cut to a preview are read back whole); it names new parts it leaves loaded.
 
 A run writes ``acceptance/evidence/<nx-version>/<domain>/<name>.json`` with the
 deterministic proof only (scenario and tool source digests, NX build, per-step
@@ -207,7 +211,9 @@ def unwrap(structured: Any) -> dict:
 
 
 def resolve(value: Any, saved: dict, special: dict) -> Any:
-    """Replace ``$part``/``$fixture``/``$run`` and ``$label.path`` strings (``$$`` = ``$``)."""
+    """Replace ``$part``/``$fixture``/``$run`` and ``$label.path`` strings (``$$`` = ``$``).
+    ``*`` in a path takes every list item (``$f.data.items.*.id``: all the ids); as an
+    element of a list its values are spliced in (``["$a.x.*.id", "$b.id"]``: one flat list)."""
     if isinstance(value, str) and value.startswith("$$"):
         return value[1:]
     if isinstance(value, str) and value.startswith("$"):
@@ -226,10 +232,18 @@ def resolve(value: Any, saved: dict, special: dict) -> Any:
     if isinstance(value, dict):
         return {k: resolve(v, saved, special) for k, v in value.items()}
     if isinstance(value, list):
-        return [resolve(v, saved, special) for v in value]
+        out: list = []
+        for v in value:  # a "$a.items.*.id" element splices its list into this one
+            got = resolve(v, saved, special)
+            if isinstance(v, str) and _WILDCARD in v and isinstance(got, list):
+                out.extend(got)
+            else:
+                out.append(got)
+        return out
     return value
 
 
+_WILDCARD = ".*"
 _LABEL = re.compile(r"^\$[A-Za-z_]\w*(?:[./]|$)")
 
 
@@ -520,8 +534,39 @@ def _digest(result: Any) -> str:
     return sha256(json.dumps(result, sort_keys=True, ensure_ascii=False, default=str).encode())
 
 
-async def run_steps(session, steps: list[dict], special: dict, *, label: str, echo=None):
-    """Run ``steps`` in order; returns a list of :class:`StepResult`."""
+def expand_overflow(outcome: dict, workspace: Path | None) -> dict:
+    """The stored full result in place of a bridge overflow preview. The bridge cuts a
+    result over 512 KB to a preview (every list's first 5 items, ``omitted``) and stores
+    the whole one (``full_result``) for ``nx_get_result``; a script reads its results
+    file and ``$label`` paths, so it gets the whole one. Unchanged when there is no
+    workspace or the snapshot is gone or does not match its sha256."""
+    full = outcome.get("full_result")
+    if workspace is None or not isinstance(full, dict) or not isinstance(full.get("id"), str):
+        return outcome
+    from nx_mcp.domains.session.results import directories
+
+    for folder in directories(workspace):
+        path = folder / (full["id"] + ".json")
+        try:
+            raw = path.read_bytes()
+        except OSError:
+            continue
+        if hashlib.sha256(raw).hexdigest() != full.get("sha256"):
+            return outcome
+        try:
+            stored = json.loads(raw)
+        except ValueError:
+            return outcome
+        return {**stored, "full_result": full} if isinstance(stored, dict) else outcome
+    return outcome
+
+
+async def run_steps(
+    session, steps: list[dict], special: dict, *, label: str, echo=None,
+    workspace: Path | None = None,
+):  # fmt: skip
+    """Run ``steps`` in order; returns a list of :class:`StepResult`. ``workspace``:
+    results the bridge cut to a preview are read whole from it (:func:`expand_overflow`)."""
     saved: dict[str, Any] = {}
     results: list[StepResult] = []
     for index, step in enumerate(steps, 1):
@@ -555,6 +600,7 @@ async def run_steps(session, steps: list[dict], special: dict, *, label: str, ec
                     detail=step.get("detail") or "full",
                     direct=bool(step.get("direct")),
                 )
+            outcome = expand_overflow(outcome, workspace)
         except Exception as error:  # Transport failure: the scenario cannot continue.
             failed = StepResult(
                 index, tool, bool(step.get("setup")), False, len(rules),
@@ -905,6 +951,7 @@ async def run_scenario(
             special,
             label=f"{domain}/{path.stem}",
             echo=_public_echo if public else _echo,
+            workspace=workspace,
         )
     finally:
         # Keep NX fast: close what the scenario loaded, even when a step failed.
@@ -1037,11 +1084,16 @@ async def close_new_parts(
     part, which is safe, while re-displaying a part this run did not make can
     change NX's application under its owner.
     """
-    report: dict[str, Any] = {"mode": mode, "closed": [], "failed": []}
+    report: dict[str, Any] = {"mode": mode, "closed": [], "failed": [], "left": []}
     if mode == "keep" or before is None:
         return report
     known = {p.get("path") for p in before}
     after = await loaded_parts(session) or []
+    report["left"] = [  # loaded since before but outside own_dir: never closed here
+        p.get("path")
+        for p in after
+        if p.get("path") not in known and not _inside(p.get("path"), own_dir, workspace)
+    ]
     pending = [
         p
         for p in reversed(after)
@@ -1254,36 +1306,94 @@ async def run(
 
 
 async def call(
-    steps: list[dict], *, workspace: Path, owner: str, limit: int = 600, keep: bool = False
+    steps: list[dict] | dict[str, list[dict]],
+    *,
+    workspace: Path,
+    owner: str,
+    limit: int = 600,
+    keep: bool = False,
+    out: Path | None = None,
+    keep_going: bool = False,
 ) -> int:
-    """Ad-hoc steps through the same client (the live development loop); no evidence."""
+    """Ad-hoc steps through the same client (the live development loop); no evidence.
+
+    ``steps`` is one list, or ``{file name: steps}`` for several files run in order in one
+    sidecar under one lock: each file has its own ``save`` labels, a failing step stops its
+    file and the run (``keep_going``: the next file starts; independent parts), and the
+    cleanup runs once at the end. Only parts under
+    ``$run`` (``smoke/<owner>/``) are closed; new parts elsewhere stay loaded and are named.
+
+    The console gets one line per step as it finishes, the result cut to ``limit``
+    characters (0: the status and tool only). ``out`` also receives every step's full
+    result as JSON (``[{index, call, save, ok, failures, result}]``, written even when a
+    step fails), so a script that drives NX this way reads that file and never parses the
+    console."""
     results: list[StepResult] = []
+    seen: list[StepResult] = []
+    files_of: list[str] = []  # the file of each seen step ("" for a single list)
     with DevLock(workspace, owner) as lock:  # one lock for all steps, kept fresh
         async with sidecar(workspace, caller_id(owner)) as session:
             run_dir = workspace / "smoke" / owner
             run_dir.mkdir(parents=True, exist_ok=True)
             special = {"$run": str(run_dir)}
-            normalized = [
-                {
-                    **{k: v for k, v in s.items() if k != "tool"},
-                    "call": s.get("call", s.get("tool")),
-                }
-                for s in steps
-            ]
+            files = steps if isinstance(steps, dict) else {"": steps}
+            groups = {
+                name: [
+                    {
+                        **{k: v for k, v in s.items() if k != "tool"},
+                        "call": s.get("call", s.get("tool")),
+                    }
+                    for s in group
+                ]
+                for name, group in files.items()
+            }
+            current = {"file": ""}
 
             def echo(result: StepResult) -> None:
-                text = json.dumps(result.result, ensure_ascii=False, default=str)
-                text = text if len(text) <= limit else text[:limit] + " …"
+                seen.append(result)
+                files_of.append(current["file"])
+                text = ""
+                if limit > 0:
+                    text = json.dumps(result.result, ensure_ascii=False, default=str)
+                    text = " " + (text if len(text) <= limit else text[:limit] + " …")
+                # Flushed: a caller reading a pipe sees each step when it ends, not at exit.
                 print(
-                    f"[{result.index}] {'OK  ' if result.passed else 'FAIL'} {result.call} {text}"
+                    f"[{result.index}] {'OK  ' if result.passed else 'FAIL'} {result.call}{text}",
+                    flush=True,
                 )
                 for failure in result.failures:
-                    print(f"     - {failure}")
+                    print(f"     - {failure}", flush=True)
 
             before = await loaded_parts(session)
             try:
-                results = await run_steps(session, normalized, special, label="dev call", echo=echo)
+                for name, group in groups.items():
+                    current["file"] = name
+                    if name:
+                        print(f"== {name}", flush=True)
+                    done = await run_steps(
+                        session, group, special, label=name or "dev call", echo=echo,
+                        workspace=workspace,
+                    )  # fmt: skip
+                    results.extend(done)
+                    if not all(r.passed for r in done) and not keep_going:
+                        break
             finally:
+                if out is not None:
+                    rows = [
+                        {
+                            **({"file": name} if name else {}),
+                            "index": r.index,
+                            "call": r.call,
+                            "save": groups[name][r.index - 1].get("save"),
+                            "ok": r.passed,
+                            "failures": r.failures,
+                            "result": r.result,
+                        }
+                        for r, name in zip(seen, files_of, strict=True)
+                    ]
+                    out.write_text(
+                        json.dumps(rows, ensure_ascii=False, default=str), encoding="utf-8"
+                    )
                 cleanup = await close_new_parts(
                     session,
                     before,
@@ -1293,6 +1403,11 @@ async def call(
                 )
             if cleanup["closed"] or cleanup["failed"]:
                 print(f"cleanup: closed {len(cleanup['closed'])}, problems {cleanup['failed']}")
+            if cleanup["left"]:
+                print(
+                    f"cleanup: {len(cleanup['left'])} new part(s) outside $run stay loaded "
+                    "(save and close them in your steps): " + ", ".join(map(str, cleanup["left"]))
+                )
         try:
             lock.refresh()
         except LockLost as error:
@@ -1587,10 +1702,18 @@ def main(argv: list[str] | None = None) -> int:
         "--evidence", type=Path, default=EVIDENCE, help="evidence root (acceptance/evidence)"
     )
     call_parser = sub.add_parser("call", help="run ad-hoc steps (no evidence)")
-    call_parser.add_argument("file", nargs="?", help="JSON list of steps")
+    call_parser.add_argument(
+        "files", nargs="*", help="JSON step files, run in order in one session"
+    )
     call_parser.add_argument("--inline", help="JSON list of steps")
-    call_parser.add_argument("--limit", type=int, default=600, help="characters per result")
+    call_parser.add_argument(
+        "--limit", type=int, default=600, help="characters per result on the console (0: none)"
+    )
+    call_parser.add_argument("--out", type=Path, help="also write every full result here (JSON)")
     call_parser.add_argument("--keep", action="store_true", help="leave new parts loaded")
+    call_parser.add_argument(
+        "--keep-going", action="store_true", help="after a failing file, run the next file"
+    )
     for p in (run_parser, verify_parser, call_parser):
         p.add_argument(
             "--owner", required=True, help="dev_lock.py owner, also the caller identity in NX"
@@ -1630,9 +1753,25 @@ def main(argv: list[str] | None = None) -> int:
                 evidence_root=args.evidence.resolve(),
             )
         )
-    if bool(args.file) == bool(args.inline):
-        parser.error("pass a steps file or --inline")
-    steps = json.loads(args.inline if args.inline else Path(args.file).read_text(encoding="utf-8"))
+    if bool(args.files) == bool(args.inline):
+        parser.error("pass steps files or --inline")
+    steps: list[dict] | dict[str, list[dict]]
+    if args.inline:
+        steps = json.loads(args.inline)
+    elif len(args.files) == 1:
+        steps = json.loads(Path(args.files[0]).read_text(encoding="utf-8-sig"))
+    else:
+        if len(set(args.files)) != len(args.files):
+            parser.error("a steps file is given twice")
+        steps = {f: json.loads(Path(f).read_text(encoding="utf-8-sig")) for f in args.files}
     return asyncio.run(
-        call(steps, workspace=workspace, owner=args.owner, limit=args.limit, keep=args.keep)
+        call(
+            steps,
+            workspace=workspace,
+            owner=args.owner,
+            limit=args.limit,
+            keep=args.keep,
+            out=args.out.resolve() if args.out else None,
+            keep_going=args.keep_going,
+        )
     )

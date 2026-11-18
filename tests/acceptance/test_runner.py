@@ -87,6 +87,19 @@ def test_resolve_specials_and_saved_pointers():
             runner.resolve(bad, saved, special)
 
 
+def test_wildcard_takes_every_item_and_splices_into_lists():
+    saved = {"f": {"data": {"items": [{"id": "e1"}, {"id": "e2"}, {"id": "e3"}]}}, "g": {"id": "x"}}
+    assert runner.resolve("$f.data.items.*.id", saved, {}) == ["e1", "e2", "e3"]
+    args = {"edges": ["$f.data.items.*.id", "$g.id"], "one": {"all": "$f.data.items.*.id"}}
+    assert runner.resolve(args, saved, {}) == {
+        "edges": ["e1", "e2", "e3", "x"],
+        "one": {"all": ["e1", "e2", "e3"]},
+    }
+    assert runner.resolve("$f.data.*", {"f": {"data": []}}, {}) == []
+    with pytest.raises(KeyError):  # an item without the field
+        runner.resolve("$f.data.items.*.name", saved, {})
+
+
 def test_double_dollar_passes_a_literal_batch_reference():
     args = {"operations": [{"arguments": {"sketch": "$$0.data.sketch", "name": "$$part"}}]}
     assert runner.resolve(args, {}, {"$part": "C:/w/a.prt"}) == {
@@ -373,7 +386,7 @@ async def test_cleanup_keep_leaves_parts_loaded(tmp_path, scenario_dir):
         record, details = await runner.run_scenario(
             session, scenario_dir, workspace=tmp_path, run_id="r4", build=("v2406", "")
         )
-    assert details["cleanup"] == {"mode": "keep", "closed": [], "failed": []}
+    assert details["cleanup"] == {"mode": "keep", "closed": [], "failed": [], "left": []}
     assert len(nx.parts) == 2
 
 
@@ -786,3 +799,46 @@ async def test_a_direct_step_calls_the_listed_core_tool_itself():
     assert calls == [("nx_check_model", {"part": "cover"})] and out["ok"]
     await runner.call_tool(Session(), "nx_check_model", {}, intent=None)
     assert calls[-1][0] == "nx_invoke_read"
+
+
+def test_a_result_the_bridge_cut_to_a_preview_is_read_whole(tmp_path):
+    """A script's results file holds every pair of a large interference check: the
+    bridge cut it to 5 (over 512 KB, ``full_result``); the stored one is read back."""
+    from nx_mcp.result_transport import bound_result
+
+    store = tmp_path / ".nx-mcp" / "bridge-results"
+    pairs = [{"classification": "contact", "note": "x" * 600} for _ in range(1310)]
+    whole = {"ok": True, "tool": "nx_check_interference", "data": {"pairs": pairs}}
+    preview = bound_result(whole, store)
+    assert len(preview["data"]["pairs"]) == 5 and preview["full_result"]["id"]
+    got = runner.expand_overflow(preview, tmp_path)
+    assert len(got["data"]["pairs"]) == 1310 and "omitted" not in got
+    assert got["full_result"] == preview["full_result"]
+    assert runner.expand_overflow(preview, None) is preview  # no workspace: as it came
+    (store / (preview["full_result"]["id"] + ".json")).write_text("{}", encoding="utf-8")
+    assert runner.expand_overflow(preview, tmp_path) is preview  # sha256 differs
+    small = {"ok": True, "data": {"pairs": pairs[:3]}}
+    assert runner.expand_overflow(small, tmp_path) is small
+
+
+def test_call_takes_several_step_files_on_the_command_line(tmp_path, monkeypatch):
+    got = {}
+
+    async def call(steps, **kw):
+        got.update(steps=steps, **kw)
+        return 0
+
+    monkeypatch.setattr(runner, "call", call)
+    a, b = tmp_path / "a.json", tmp_path / "b.json"
+    a.write_text('[{"call": "nx_list_parts"}]', encoding="utf-8-sig")  # a BOM is fine
+    b.write_text('[{"call": "nx_get_status"}]', encoding="utf-8")
+    out = tmp_path / "out.json"
+    argv = ["call", str(a), str(b), "--owner", "t", "--limit", "0", "--out", str(out)]
+    assert runner.main([*argv, "--keep-going"]) == 0
+    assert list(got["steps"]) == [str(a), str(b)]
+    assert got["steps"][str(a)] == [{"call": "nx_list_parts"}]
+    assert got["limit"] == 0 and got["out"] == out.resolve() and got["keep_going"] is True
+    assert runner.main(["call", str(a), "--owner", "t"]) == 0
+    assert got["steps"] == [{"call": "nx_list_parts"}] and got["out"] is None
+    with pytest.raises(SystemExit):
+        runner.main(["call", str(a), str(a), "--owner", "t"])
