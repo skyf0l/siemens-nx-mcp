@@ -751,13 +751,13 @@ async def test_find_matches_nothing_when_no_word_is_understood(tmp_path, every_t
     """A query in another language once matched no word and listed every tool
     alphabetically, which an agent read as "no such tool"."""
     agent = server(tmp_path)
-    data = body(await agent.call_tool("nx_find_tools", {"query": "钣金 折弯"}))["data"]
+    data = body(await agent.call_tool("nx_find_tools", {"query": "外星 飞船"}))["data"]
     assert data["tools"] == [] and "domains" in data
-    assert "English" in data["language"] and "钣金, 折弯" in data["language"]
-    data = body(await agent.call_tool("nx_find_tools", {"queries": ["钣金", "fillet 圆角"]}))
+    assert "English" in data["language"] and "外星, 飞船" in data["language"]
+    data = body(await agent.call_tool("nx_find_tools", {"queries": ["外星", "fillet 飞船"]}))
     first, second = data["data"]["results"]
-    assert first["total"] == 0 and "钣金" in first["language"]
-    assert second["tools"][0]["name"] == "nx_create_blend" and "圆角" in second["language"]
+    assert first["total"] == 0 and "外星" in first["language"]
+    assert second["tools"][0]["name"] == "nx_create_blend" and "飞船" in second["language"]
     data = body(await agent.call_tool("nx_find_tools", {"query": "fillet"}))["data"]
     assert "language" not in data
 
@@ -765,6 +765,26 @@ async def test_find_matches_nothing_when_no_word_is_understood(tmp_path, every_t
 def test_not_understood_lists_words_without_search_words():
     assert gateways.not_understood("钣金 bend Ø10 - 折弯") == ["钣金", "折弯"]
     assert gateways.not_understood("sheet metal") == []
+
+
+async def test_find_searches_chinese_cad_terms_as_english(tmp_path, every_tool):
+    """Tool text is English: a Chinese query matched no word and found no sheet-metal tool."""
+    agent = server(tmp_path)
+    data = body(
+        await agent.call_tool("nx_find_tools", {"queries": ["钣金 折弯", "草图 圆角", "卷边"]})
+    )["data"]
+    firsts = [item["tools"][0]["name"] for item in data["results"]]
+    assert firsts == [
+        "nx_create_sheet_metal_feature",
+        "nx_create_sketch_corner",
+        "nx_create_sheet_metal_feature",
+    ]
+
+
+def test_translate_replaces_the_longest_term_first():
+    assert gateways.translate("折弯半径") == ("bend radius", [])
+    assert gateways.translate("sheet metal") == ("sheet metal", [])
+    assert gateways.translate("钣金 外星人") == ("sheet metal", ["外星人"])
 
 
 async def test_empty_find_returns_a_domain_overview(tmp_path):

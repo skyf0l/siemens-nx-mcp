@@ -407,11 +407,13 @@ class Surface:
 
     def _search(self, query: str, request) -> tuple[list, bool, list[str], str]:
         """``(hits, partial, spellings, searched)``. Query words no tool matches are replaced
-        by their close spellings (``spellings``; ``searched``: the query then run). A query
+        by their close spellings (``spellings``; ``searched``: the query then run). Chinese
+        CAD terms are searched as their English words (:func:`gateways.translate`); a query
         of words none of which is understood matches nothing (never every tool)."""
-        if query.strip() and not gateways.query_words(query):
-            return [], False, [], query
-        searched, spellings = self.index.respell(query)
+        english, _ = gateways.translate(query)
+        if query.strip() and not gateways.query_words(english):
+            return [], False, [], english
+        searched, spellings = self.index.respell(english)
         hits, partial = gateways.ranked(
             self._visible_entries(),
             searched,
@@ -456,7 +458,8 @@ class Surface:
     @staticmethod
     def _notes(query: str, partial: bool, spellings: list[str]) -> dict[str, Any]:
         notes: dict[str, Any] = {}
-        unknown = gateways.not_understood(query)
+        english, untranslated = gateways.translate(query)
+        unknown = untranslated + gateways.not_understood(english)
         if unknown:
             notes["language"] = gateways.NOT_ENGLISH.format(words=", ".join(unknown))
         if partial:
