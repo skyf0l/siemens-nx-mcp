@@ -406,3 +406,14 @@ def test_compensation_recreates_a_deleted_arrangement_with_its_states(nx):
     assert _pose_in(nx, nx.lid, "OPEN") == pytest.approx([0, 0, 150])
     assert nx.arr.suppressed(nx.base, opened) and nx.arr.active.Name == "Arrangement 1"
     assert nx.lid.t == pytest.approx([0, 0, 100])
+
+
+def test_deleting_every_component_warns_that_the_arrangements_go(nx):
+    run(nx, "nx_create_arrangement", part="asm", name="OPEN")
+    one = run(nx, "nx_delete_objects", part="asm", objects=[nx.lid.ref])
+    assert one.ok and not [w for w in one.warnings if "arrangements" in w["message"]], one
+    run(nx, "nx_undo_operation", part="asm", operation_id=one.operation_id)
+    every = run(nx, "nx_delete_objects", part="asm", objects=[nx.lid.ref, nx.base.ref])
+    assert every.ok, every
+    note = every.warnings[0]  # first, as acceptance/assembly/arrangements_delete_all checks
+    assert "Arrangement 1, OPEN" in note["message"] and "add the" in note["message"]

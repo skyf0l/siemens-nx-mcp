@@ -1,0 +1,28 @@
+{
+  "covers": {"nx_delete_objects": []},
+  "fixture": null,
+  "part": "new",
+  "steps": [
+    {"call": "nx_create_part", "setup": true, "args": {"path": "$run/ad_blk.prt", "units": "mm"}},
+    {"call": "nx_create_primitive", "setup": true, "args": {"part": "ad_blk", "length": 40, "width": 20, "height": 10}},
+    {"call": "nx_save_part", "setup": true, "args": {"part": "ad_blk"}},
+    {"call": "nx_create_part", "setup": true, "args": {"path": "$part", "units": "mm"}},
+    {"call": "nx_create_component", "setup": true, "save": "A", "args": {"part": "$part", "path": "$run/ad_blk.prt", "name": "A"}},
+    {"call": "nx_create_component", "setup": true, "save": "B",
+     "args": {"part": "$part", "path": "$run/ad_blk.prt", "name": "B", "pose": {"translation": [100, 0, 50]}}},
+    {"call": "nx_create_arrangement", "setup": true, "args": {"part": "$part", "name": "OPEN"}},
+    {"call": "nx_delete_objects", "save": "one", "args": {"part": "$part", "objects": ["$A.data.component.id"]},
+     "intent": "Acceptance: a component stays, so the arrangements stay",
+     "expect": {"mutation_outcome": "committed"}},
+    {"call": "nx_list_arrangements", "args": {"part": "$part"}, "expect": {"data.items": {"count": 2}}},
+    {"call": "nx_undo_operation", "setup": true, "args": {"part": "$part", "operation": "$one.operation_id"}},
+    {"call": "nx_delete_objects", "save": "all", "args": {"part": "$part", "objects": ["$A.data.component.id", "$B.data.component.id"]},
+     "intent": "Acceptance: deleting every component warns that NX dropped the arrangements",
+     "expect": {"mutation_outcome": "committed",
+                "warnings.0.code": "NX_NOTE", "warnings.0.message": {"matches": "arrangements [(]Arrangement 1, OPEN[)]"}}},
+    {"call": "nx_undo_operation", "args": {"part": "$part", "operation": "$all.operation_id"},
+     "intent": "Acceptance: undo brings the components and both arrangements back",
+     "expect": {"mutation_outcome": "committed"}},
+    {"call": "nx_list_arrangements", "args": {"part": "$part"}, "expect": {"data.items": {"count": 2}, "data.components": {"count": 2}}}
+  ]
+}
