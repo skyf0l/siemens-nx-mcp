@@ -37,7 +37,7 @@ from nx_mcp.domains.modeling import common
 from nx_mcp.kit import args, builders, curve, geom, measure, readback, select, units
 from nx_mcp.kit import sketch as ksketch
 
-GuideRef = Annotated[str, RefTo("sketch", "curve", "edge")]
+GuideRef = common.GuideRef
 SectionRef = (
     Annotated[str, RefTo("sketch", "curve", "edge")]
     | Annotated[list[Annotated[str, RefTo("curve", "edge")]], Items(1, 50)]
@@ -310,19 +310,6 @@ def _shift(tx, alignment, sections, shifts) -> None:
             q.Expression.RightHandSide = repr((float(q.Expression.Value) + 100.0 * shift) % 100.0)
 
 
-def _guide(tx, ref, field):
-    """``(fill, curves)`` of one guide: a sketch, or a curve or edge."""
-    try:
-        obj = select.resolve(tx, ref, "sketch", field=field)
-    except NXError as error:
-        if error.code != "NX_WRONG_KIND":
-            raise
-        c = select.owned(tx, select.resolve(tx, ref, "curve", "edge", field=field), field, "curves")
-        return (lambda: builders.curve_section(tx, [c])), [c]
-    sk = ksketch.resolve(tx, obj, field)
-    return (lambda: builders.section(tx, sk)), common.sketch_curves(sk)
-
-
 GUIDE_HINT = (
     "Draw each guide as one open chain from the first section to the last, touching every "
     "section (e.g. a line through matching corners); 1-3 guides"
@@ -468,7 +455,7 @@ def nx_create_loft(
                          field=f"/start_points/{i}")  # fmt: skip
         if solid:
             _refuse_open(tx, made_sections, loops)
-        picked = [_guide(tx, g, f"/guides/{i}") for i, g in enumerate(guides or [])]
+        picked = [common.guide(tx, g, f"/guides/{i}")[:2] for i, g in enumerate(guides or [])]
         _refuse_loose_guides(tx, picked, made_sections)
         fills = [fill for fill, _curves in picked]
         axis = _axis(tx, made_sections)

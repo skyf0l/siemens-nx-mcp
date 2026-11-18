@@ -3458,12 +3458,13 @@ Hollow a solid body to a wall thickness, opening the removed faces. alternate gi
 
 **Sweep section along guide** · effect `model` · NX 2406: tested; 29 checks in `acceptance/modeling/sweep.json`
 
-Sweep a closed section sketch along a guide sketch, as a new body or combined with bodies (a separate Boolean feature). The guide must be tangent-continuous (G1); a guide with sharp corners, curve or edge guides, or a thin wall from an open section: nx_create_sweep_along_guide.
+Sweep a closed section sketch along a smooth (G1) guide sketch or curve chain. Rectangular-wire spring: helix guide, orientation_vector = its axis (else the section twists). Corners, thin walls: nx_create_sweep_along_guide.
 
 | Argument | Type | Default | Notes |
 | --- | --- | --- | --- |
 | `section` | Ref | required | Ref: sketch |
-| `guide` | Ref | required | Ref: sketch |
+| `guide` | array[1-100] of Ref | required | Sketch or tangent curve/edge chain |
+| `orientation_vector` | array[3] of number or `x` \| `y` \| `z` \| `-x` \| `-y` \| `-z` | optional | Section roll follows it |
 | `combine` | object {operation, targets} | optional |  |
 
 ### `nx_create_sweep_along_guide`

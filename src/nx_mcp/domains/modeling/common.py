@@ -3,11 +3,12 @@
 from __future__ import annotations
 
 import math
-from typing import Literal, TypedDict
+from typing import Annotated, Literal, TypedDict
 
-from nx_mcp.core.errors import KNOWN_NX_CODES, fail
+from nx_mcp.core.errors import KNOWN_NX_CODES, NXError, fail
+from nx_mcp.core.types import RefTo
+from nx_mcp.kit import args, builders, curve, facts, geom, measure, readback, result, select, units
 from nx_mcp.kit import bodies as kbodies
-from nx_mcp.kit import builders, curve, facts, geom, measure, readback, result, select, units
 from nx_mcp.kit import features as kfeatures
 from nx_mcp.kit import sketch as ksketch
 
@@ -29,6 +30,8 @@ SMOOTH_HINT = (
     "Round the corners with nx_create_sketch_corner (kind fillet) or draw the path with arcs "
     "or splines: it must be tangent-continuous (G1); a polyline cannot be followed"
 )
+# A sweep guide or tube path: one sketch, or curves and edges.
+GuideRef = Annotated[str, RefTo("sketch", "curve", "edge")]
 
 
 class FeatureData(TypedDict):
@@ -634,3 +637,75 @@ def smooth_hint(error) -> None:
         and ("tangent" in text or "smooth" in text)
     ):
         error.hint = SMOOTH_HINT
+
+
+def guide(tx, refs, field="/guide", what="guide"):
+    """``(fill, curves, sketch)`` of a sweep guide or tube path given as one ref or a list:
+    one sketch (``sketch`` set), or curves and edges (``sketch`` None). ``fill(into=None)``
+    fills a builder's own section, or makes a new one."""
+    single = isinstance(refs, str)
+    refs = [refs] if single else list(refs)
+    args.distinct(field, refs, f"{what} references")
+    picked = []
+    for i, ref in enumerate(refs):
+        at = field if single else f"{field}/{i}"
+        try:
+            sk = ksketch.resolve(tx, select.resolve(tx, ref, "sketch", field=at), at)
+        except NXError as error:
+            if error.code != "NX_WRONG_KIND":
+                raise
+            picked.append(select.owned(tx, select.resolve(tx, ref, "curve", "edge", field=at),
+                                       at, "curves"))  # fmt: skip
+            continue
+        if len(refs) > 1:
+            fail("NX_INVALID_ARGUMENT", f"A sketch {what} is the only {what} entry", field=field)
+        return (lambda into=None, sk=sk: builders.section(tx, sk, into=into)), sketch_curves(sk), sk
+    return (lambda into=None: builders.curve_section(tx, picked, into=into)), picked, None
+
+
+CHAIN_HINT = "Make the path curves meet end to end in one chain (add the missing curve)"
+
+
+def refuse_gaps(tx, curves, field) -> None:
+    """Refuse a path whose curves do not join end to end in one chain (a gap, a branch,
+    or a closed curve among others) before NX does (tube: 1070008, with no location)."""
+    if len(curves) < 2:
+        return
+    ends = []  # (curve index, point)
+    for i, c in enumerate(curves):
+        try:
+            a, b = curve.ends(tx, c)
+        except Exception:  # a point or an object UF Eval does not take: NX decides
+            return
+        ends += [(i, a), (i, b)]
+    tol = units.part_tolerance(tx)
+
+    def meet(p, q):
+        return geom.dist(p, q) <= max(tol, geom.tol(p, q))
+
+    free = []
+    for k, (i, p) in enumerate(ends):
+        if meet(p, ends[k ^ 1][1]):  # a closed curve among others: a second loop
+            fail("NX_WRONG_GEOMETRY", "The path holds a closed curve among others; a path is "
+                 "one chain", field=field, hint=CHAIN_HINT)  # fmt: skip
+        mates = [j for j, (i2, q) in enumerate(ends) if i2 != i and meet(p, q)]
+        if len(mates) > 1:
+            fail("NX_WRONG_GEOMETRY",
+                 f"The path branches at {[round(v, 6) for v in p]}: {len(mates) + 1} curves meet",
+                 field=field, hint=CHAIN_HINT)  # fmt: skip
+        if not mates:
+            free.append((i, p))
+    if len(free) <= 2:
+        return
+    pairs = [
+        (geom.dist(p, q), p, q) for n, (i, p) in enumerate(free) for j, q in free[n + 1 :] if i != j
+    ]
+    gap, p, q = min(pairs, key=lambda g: g[0])
+    fail(
+        "NX_WRONG_GEOMETRY",
+        f"The path has a gap of {gap:.6g} between {[round(v, 6) for v in p]} and "
+        f"{[round(v, 6) for v in q]}; its curves must join end to end",
+        field=field,
+        hint=CHAIN_HINT,
+        details={"gap": gap, "free_ends": [[round(v, 6) for v in e] for _i, e in free][:10]},
+    )

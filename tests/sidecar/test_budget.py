@@ -73,8 +73,10 @@ DEFINITION_CAP, UNION_CAP = 1_600, 3_000
 # unions, not with verbose writing). 2026-10-13: plain 866 (121 tools), union 1,657.5 (55
 # tools), after the cuts (884 and 1,721 before); caps about 12% above. After the two
 # 2026-10-13 build rounds (explicit descriptions for 90 new tools): plain 965 (174 tools),
-# union 1,711 (87 tools); the plain cap follows at about 9% above.
-PLAIN_P75, UNION_P75 = 1_050, 1_860
+# union 1,711 (87 tools); the plain cap follows at about 9% above. nx_create_sweep gained
+# curve guides and ``orientation_vector`` (a rectangular-wire spring twists without it) and
+# moved past the 75th percentile: cap 1,075.
+PLAIN_P75, UNION_P75 = 1_075, 1_860
 
 # -- Per discovery call ------------------------------------------------------------------
 # nx_find_tools over FIND_QUERIES: each row and the fixed part (wrapper, call_with,

@@ -3,10 +3,18 @@
 Arguments take the short forms agents try first: an extrude ``end``/``start`` may be a
 plain distance (``10``, ``"10 mm"``) and an axis or direction a bare principal name
 (``"z"``, ``"-x"``); both are turned into the object forms before anything is read.
+
+Sweep ``orientation_vector`` sets the Swept builder's ``OrientationMethod.OrientationOption``
+to ``GeometricUtilities.OrientationMethodBuilder.OrientationOptions.ByVectorDirection``
+(NX 2606 probed: ``By``-prefixed, not the journal-style ``VectorDirection``) and
+``OrientationMethod.OrientationVector`` to a smart direction (``_orient``). Without it NX's
+default (Fixed) keeps the section's absolute orientation and a section along a helix
+twists; ``modeling/sweep_orientation`` (a 2 x 1 rectangle along a helix) checks it.
 """
 
 from __future__ import annotations
 
+import math
 from collections import Counter
 from typing import Annotated, NoReturn, cast
 
@@ -16,13 +24,16 @@ from nx_mcp.core.tx import Tx
 from nx_mcp.core.types import (
     Angle,
     Axis,
+    AxisName,
     Combine,
     Direction,
     Doc,
+    Items,
     Length,
     Limit,
     LimitDistance,
     SketchRef,
+    Vec3,
 )
 from nx_mcp.domains.modeling import common
 from nx_mcp.kit import bodies as kbodies
@@ -653,13 +664,60 @@ OPEN_SWEEP_HINT = (
 CORNER_SWEEP_HINT = (
     common.SMOOTH_HINT + "; or use nx_create_sweep_along_guide, which mitres sharp corners"
 )
+CURVE_GUIDE_HINT = (
+    "Give the guide as all its curves, meeting end to end and tangent (e.g. every curve of "
+    "nx_create_helix), with the section sketched at the guide's start across it"
+)
+AXIS_HINT = "; a section turning around an axis (helix, spring) needs orientation_vector = it"
+# A guide tangent within this angle of orientation_vector leaves the section's roll undefined.
+ALONG_GUIDE_DEGREES = 0.5
+
+
+def _orientation(tx, value, curves):
+    """The unit orientation vector, refused when the guide runs along it somewhere."""
+    v = select.direction(tx, value, "/orientation_vector")
+    limit = math.cos(math.radians(ALONG_GUIDE_DEGREES))
+    for c in curves:
+        try:
+            with curve.evaluator(tx, c) as e:
+                samples = [e.at(k / 16) for k in range(17)]
+        except Exception:  # noqa: BLE001 - a point or a curve UF cannot sample: NX judges it
+            continue
+        for p, t in samples:
+            if geom.norm(t) > 1e-12 and abs(geom.dot(geom.unit(t), v)) >= limit:
+                fail(
+                    "NX_WRONG_GEOMETRY",
+                    "The guide runs along orientation_vector at "
+                    f"{[round(x, 6) for x in p]}: the section's roll is undefined there",
+                    field="/orientation_vector",
+                    hint="Give a vector across the guide, e.g. the axis a helix winds around; "
+                    "omit it for a straight or planar guide",
+                )
+    return v
+
+
+def _orient(tx, b, vector) -> None:
+    """Swept orientation Vector Direction along ``vector`` (NX 2606 probed:
+    ``OrientationOptions`` has ByVectorDirection, Fixed, ByForcedDirection, ...)."""
+    method = b.OrientationMethod
+    options = tx.nx.GeometricUtilities.OrientationMethodBuilder.OrientationOptions
+    method.OrientationOption = options.ByVectorDirection
+    method.OrientationVector = builders.direction(tx, vector, field="/orientation_vector")
 
 
 @tool(
     effect="model",
     label="Sweep section along guide",
     summary="Sweep {section} along {guide}",
-    keywords=("sweep", "swept", "sweep along guide", "pipe path", "variational sweep"),
+    keywords=(
+        "sweep",
+        "swept",
+        "sweep along guide",
+        "pipe path",
+        "variational sweep",
+        "rectangular wire spring",
+        "flat wire coil",
+    ),
     requires=("work_part", "no_active_sketch"),
     cost="heavy",
     previewable=True,
@@ -669,23 +727,31 @@ def nx_create_sweep(
     tx: Tx,
     *,
     section: SketchRef,
-    guide: SketchRef,
+    guide: Annotated[
+        list[common.GuideRef], Items(1, 100), Doc("Sketch or tangent curve/edge chain")
+    ],
+    orientation_vector: Annotated[Vec3 | AxisName, Doc("Section roll follows it")] | None = None,
     combine: Combine | None = None,
 ) -> common.FeatureData:
-    """Sweep a closed section sketch along a guide sketch, as a new body or combined with
-    bodies (a separate Boolean feature). The guide must be tangent-continuous (G1); a guide
-    with sharp corners, curve or edge guides, or a thin wall from an open section:
-    nx_create_sweep_along_guide."""
-    if section == guide:
+    """Sweep a closed section sketch along a smooth (G1) guide sketch or curve chain.
+    Rectangular-wire spring: helix guide, orientation_vector = its axis (else the section
+    twists). Corners, thin walls: nx_create_sweep_along_guide."""
+    if section in guide:
         fail("NX_INVALID_ARGUMENT", "section and guide must differ", field="/guide")
     common.check_one_target(combine, "sweep")
     with tx.checks():
         a = ksketch.resolve(tx, section, "/section")
-        g = ksketch.resolve(tx, guide, "/guide")
-        if int(a.Tag) == int(g.Tag):
+        fill, curves, g = common.guide(tx, guide)
+        own = ksketch.tags(a)
+        if (g is not None and int(g.Tag) == int(a.Tag)) or any(int(c.Tag) in own for c in curves):
             fail("NX_INVALID_ARGUMENT", "section and guide must differ", field="/guide")
         refuse_open(tx, a, "/section", OPEN_SWEEP_HINT)
-        common.refuse_corners(tx, common.sketch_curves(g), "/guide", "guide", CORNER_SWEEP_HINT)
+        if g is None:
+            common.refuse_gaps(tx, curves, "/guide")
+        common.refuse_corners(tx, curves, "/guide", "guide", CORNER_SWEEP_HINT)
+        vector = (
+            None if orientation_vector is None else _orientation(tx, orientation_vector, curves)
+        )
     targets = common.one_target(tx, combine, "sweep")
     before = measure.volume(tx, targets) if targets else 0.0
 
@@ -694,10 +760,15 @@ def nx_create_sweep(
             b.G0Tolerance = units.part_tolerance(tx)
             b.G1Tolerance = 0.1
             b.SectionList.Append(builders.section(tx, a))
-            b.GuideList.Append(builders.section(tx, g))
+            b.GuideList.Append(fill())
+            if vector is not None:
+                _orient(tx, b, vector)
             feature = b.commit()
     except NXError as error:
         common.smooth_hint(error)
+        if g is None and error.code == "NX_BUILD_FAILED" and not error.hint:
+            error.hint = CURVE_GUIDE_HINT + ("" if vector is not None else AXIS_HINT)
+            error.field = error.field or "/guide"
         raise
     swept = common.feature_bodies(feature)
     readback.expect(bool(swept), "bodies", "The sweep built no body")
