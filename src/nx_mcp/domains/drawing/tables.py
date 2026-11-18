@@ -850,7 +850,9 @@ def _edit_column(tx, obj, edit, sh):
     tab = uf.Tabnot
     width = sh.to_part([edit["width"], 0])[0] if "width" in edit else None
     if edit["action"] == "append":
-        prefs = uf.Plist.AskDefaultColPrefs()
+        # An existing column's settings: the defaults are refused once ASME is loaded ("Invalid text
+        # line space factor").
+        prefs = uf.Plist.AskColPrefs(tab.AskNthColumn(obj.Tag, 0))
         prefs.DefaultString = edit["field"]
         prefs.IsKeyField = bool(edit.get("key", False))
         prefs.IsProtected = bool(edit.get("protected", False))

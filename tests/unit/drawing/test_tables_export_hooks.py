@@ -223,3 +223,32 @@ def test_update_annotations_rebuilds_automatic_bend_tables_and_detail_boundaries
     kinds = sorted(r["kind"] for r in ok.data["refreshed"])
     assert kinds == ["drawing_table", "drawing_view"]
     assert nx.last("DetailViewBuilder").commits == 1 and nx.live_builders == 0
+
+
+def test_an_appended_column_copies_an_existing_columns_settings():
+    # NX refuses the default column settings once ASME is loaded ("Invalid text line space
+    # factor"), so the new column starts from the first column's.
+    from nx_mcp.domains.drawing import tables
+
+    first = NS(DefaultString="$~C", IsKeyField=True, IsProtected=True)
+    created, added = [], []
+    plist = NS(
+        AskDefaultColPrefs=Mock(side_effect=AssertionError("default prefs are refused")),
+        AskColPrefs=lambda col: first if col == "col0" else NS(),
+        CreateColumn=lambda width, prefs, kind: created.append((width, prefs)) or "new",
+        SetColPrefs=lambda col, prefs: None,
+    )
+    tab = NS(
+        AskNthColumn=lambda tag, i: f"col{i}",
+        AskNmColumns=lambda tag: 3,
+        AddColumn=lambda tag, col, at: added.append((col, at)),
+        SetColumnWidth=lambda col, width: None,
+    )
+    general = NS(Plist=NS(ColumnType=NS(COLUMN_TYPE_GENERAL="general")))
+    tx = NS(uf=NS(Plist=plist, Tabnot=tab), nx=NS(UF=general))
+    sh = NS(to_part=lambda xy: xy)
+    edit = {"action": "append", "field": "$~MASS", "width": 20}
+    tables._edit_column(tx, NS(Tag=7), edit, sh)
+    ((width, prefs),) = created
+    assert width == 20 and prefs is first and added == [("new", 3)]
+    assert (prefs.DefaultString, prefs.IsKeyField, prefs.IsProtected) == ("$~MASS", False, False)
