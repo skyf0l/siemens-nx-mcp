@@ -170,3 +170,58 @@ def test_registry_errors_and_missing_winreg_are_not_fatal(tmp_path, env, monkeyp
 
     monkeypatch.setattr(builtins, "__import__", no_winreg)
     assert dev_start_nx.registry_installs() == []
+
+
+class FakeClient:
+    """DescriptorBridgeClient whose calls fail ``fails`` times, then answer."""
+
+    def __init__(self, fails):
+        self.fails, self.calls = fails, 0
+
+    async def call(self, tool, arguments):
+        self.calls += 1
+        if self.calls <= self.fails:
+            raise ConnectionRefusedError("not listening yet")
+        return {"ok": True}
+
+
+@pytest.fixture
+def bridge(tmp_path, monkeypatch):
+    """A descriptor path, a fake bridge client and a clock that never sleeps."""
+    from nx_mcp import bridge as bridge_module
+    from nx_mcp.acceptance import runner
+
+    path = tmp_path / "interactive-bridge.json"
+    monkeypatch.setattr(runner, "descriptor_path", lambda: path)
+    state = {"client": FakeClient(0), "now": 0.0}
+    monkeypatch.setattr(bridge_module, "DescriptorBridgeClient", lambda *a, **k: state["client"])
+    monkeypatch.setattr(dev_start_nx.time, "monotonic", lambda: state["now"])
+
+    def sleep(seconds):
+        state["now"] += seconds
+
+    monkeypatch.setattr(dev_start_nx.time, "sleep", sleep)
+    monkeypatch.setattr(dev_start_nx, "nx_pids", lambda: [42])
+    state["path"] = path
+    return state
+
+
+def test_the_bridge_counts_once_a_fresh_descriptor_answers_a_call(bridge, capsys):
+    bridge["path"].write_text("{}")
+    bridge["client"] = FakeClient(fails=2)
+    launched = bridge["path"].stat().st_mtime
+    assert dev_start_nx.wait_for_bridge(launched, deadline=60) == 0
+    assert bridge["client"].calls == 3 and "bridge ready" in capsys.readouterr().out
+
+
+def test_a_descriptor_older_than_the_new_nx_is_not_its_bridge(bridge, capsys):
+    bridge["path"].write_text("{}")
+    launched = bridge["path"].stat().st_mtime + 60  # written by an earlier NX
+    assert dev_start_nx.wait_for_bridge(launched, deadline=10) == 3
+    assert bridge["client"].calls == 0 and "--wait" in capsys.readouterr().out
+
+
+def test_nx_exiting_before_its_host_answers_stops_the_wait(bridge, monkeypatch, capsys):
+    monkeypatch.setattr(dev_start_nx, "nx_pids", lambda: [])
+    assert dev_start_nx.wait_for_bridge(0.0, deadline=60) == 3
+    assert "NX exited" in capsys.readouterr().out
