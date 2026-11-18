@@ -540,6 +540,15 @@ def is_explicit(tx, part) -> bool:
         return False
 
 
+def structure_loaded(part) -> bool:
+    """Whether NX lets us read ``part``'s assembly structure. A part only partially loaded
+    (a component prototype NX loaded for display, or one NX refused as "not a valid version
+    of component part" after its file was rebuilt) raises on ``ComponentAssembly``
+    (641097, 641032); its occurrences are reachable only through the fully loaded
+    assemblies that use it."""
+    return bool(getattr(part, "IsFullyLoaded", True))
+
+
 def components(part) -> list:
     """``[(component, [names from the root])]`` of every occurrence, depth first."""
     assembly = getattr(part, "ComponentAssembly", None)

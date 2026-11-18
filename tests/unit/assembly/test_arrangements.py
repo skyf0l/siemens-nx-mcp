@@ -417,3 +417,33 @@ def test_deleting_every_component_warns_that_the_arrangements_go(nx):
     assert every.ok, every
     note = every.warnings[0]  # first, as acceptance/assembly/arrangements_delete_all checks
     assert "Arrangement 1, OPEN" in note["message"] and "add the" in note["message"]
+
+
+def test_a_sub_assembly_uses_one_of_its_own_arrangements_per_parent_arrangement(nx):
+    """Nested mechanisms: the lid sub-assembly shows its UP arrangement in the parent's
+    OPEN and its default elsewhere, and undo puts the previous choice back."""
+    fake = nx.arr
+    up, down = Object("UP"), Object("DOWN")
+    up.Name, down.Name = "UP", "DOWN"
+    nx.blk.ComponentAssembly = NS(Arrangements=[down, up], RootComponent=None)
+    used = {}  # parent arrangement name -> the sub-assembly arrangement it uses
+
+    class Lid(type(nx.lid)):
+        UsedArrangement = property(lambda self: used.get(fake.active.Name, down))
+
+    nx.lid.__class__ = Lid
+    nx.lid.SetUsedArrangement = lambda a: used.__setitem__(fake.active.Name, a)
+    assert run(nx, "nx_create_arrangement", part="asm", name="OPEN").ok
+    ok = run(nx, "nx_set_arrangement_component", part="asm", arrangement="open",
+             component=nx.lid.ref, used_arrangement="up")  # fmt: skip
+    assert ok.ok and ok.data["used_arrangement"] == "UP", ok
+    assert used == {"OPEN": up} and fake.active.Name == "Arrangement 1"  # active again after
+    missing = run(nx, "nx_set_arrangement_component", part="asm", arrangement="OPEN",
+                  component=nx.lid.ref, used_arrangement="SIDEWAYS")  # fmt: skip
+    assert missing.error["field"] == "/used_arrangement"
+    assert missing.error["details"]["available"] == ["DOWN", "UP"]
+    flat = run(nx, "nx_set_arrangement_component", part="asm", arrangement="OPEN",
+               component=nx.base.ref, used_arrangement="UP")  # fmt: skip
+    assert flat.error["code"] == "NX_NOT_FOUND"  # base's part has no arrangements
+    undone = run(nx, "nx_undo_operation", part="asm", mode="compensate")
+    assert undone.ok and used["OPEN"] is down, undone

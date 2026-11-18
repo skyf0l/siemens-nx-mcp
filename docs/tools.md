@@ -497,14 +497,15 @@ Run a stored clearance set again and return its interferences, e.g. after a move
 
 **Set component in arrangement** · effect `model` · NX 2406: tested; 40 checks in `acceptance/assembly/assembly_cut.json`
 
-Set a direct component's pose and/or suppression in one arrangement only. A pose makes the component positioned per arrangement (other arrangements keep their poses); it is absolute in the assembly frame, unrotated without rotation, as nx_set_component_pose.
+Set a direct component's pose, suppression or used arrangement in one arrangement only. A pose makes it positioned per arrangement (others keep theirs), absolute in the assembly frame as nx_set_component_pose. Nested mechanism: used_arrangement per level.
 
 | Argument | Type | Default | Notes |
 | --- | --- | --- | --- |
-| `arrangement` | string | required | Arrangement name (any case); nx_list_arrangements |
+| `arrangement` | Text | required | Arrangement name (any case); nx_list_arrangements |
 | `component` | Ref | required | Component id 'o:N' (nx_list_components) |
 | `pose` | object {translation, rotation} | optional | Absolute pose in this arrangement only |
 | `suppressed` | boolean | optional | Suppress (true) or unsuppress in this arrangement |
+| `used_arrangement` | Text | optional | Sub-assembly: which of its arrangements it shows |
 
 ### `nx_set_component_deformation`
 
