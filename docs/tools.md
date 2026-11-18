@@ -2724,7 +2724,7 @@ Report weight and centre of gravity per component and in total, for trim and sta
 
 **Measure bounding box** · effect `read` · NX 2406: tested; 82 checks in `acceptance/inspection/measure.json`
 
-Measure the absolute axis-aligned bounding box of bodies, the part or the assembly. Features and components count their whole bodies. conservative: NX's quick box, may be larger than the true box on curved or rotated bodies; exact: the tight box.
+Measure the absolute axis-aligned bounding box of bodies, the part or the assembly. Features and components count their whole bodies. conservative: NX's quick box, may be larger than the true box on curved or rotated bodies; exact: the tight box. objects: one box per listed ref (each component's own, e.g. to frame a view).
 
 | Argument | Type | Default | Notes |
 | --- | --- | --- | --- |
