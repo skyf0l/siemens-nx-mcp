@@ -98,6 +98,36 @@ def test_relations_move_the_second_curve():
     ]  # fmt: skip
 
 
+def test_a_relation_the_existing_constraints_imply_is_a_no_op_not_a_refusal(monkeypatch):
+    """NX creates nothing for a relation its constraints imply already (concentric arcs
+    held by others; repeat runs on NX 2606): the item is kept as already there and the
+    other items still apply, as for an equal existing constraint."""
+    from nx_mcp.domains.sketch import constraints
+
+    nx = sketch_nx()
+    sk = nx.sketch(active=True)
+    r1, r2 = nx.arc(sk, (40, 0, 0), 3, 0, 360), nx.arc(sk, (40, 0, 0), 2, 0, 360)
+    line = nx.line(sk, (0, 0, 0), (10, 2, 0))
+    real = constraints._apply
+
+    def apply(tx, sk_, kind, objs, row, field):
+        if kind != "concentric":  # NX makes no constraint for the implied one
+            real(tx, sk_, kind, objs, row, field)
+
+    monkeypatch.setattr(constraints, "_apply", apply)
+    ok = _constrain(nx, sk, {"type": "concentric", "curves": [nx.cref(r1), nx.cref(r2)]},
+                    {"type": "horizontal", "curves": [nx.cref(line)]})  # fmt: skip
+    assert ok.ok, ok
+    first, second = ok.data["constraints"]
+    assert first["already_existed"] and first["constraints"] == []
+    assert not second.get("already_existed") and second["constraints"]
+    assert any(w["code"] == "NX_NOTE" and "holds already" in w["message"] for w in ok.warnings)
+    apart = nx.arc(sk, (60, 0, 0), 2, 0, 360)  # not concentric: still refused
+    bad = _constrain(nx, sk, {"type": "concentric", "curves": [nx.cref(r1), nx.cref(apart)]})
+    assert bad.error["code"] == "NX_CONSTRAINT_UNSATISFIED", bad
+    assert bad.mutation_outcome == "rolled_back"
+
+
 def test_tangent_line_and_circle():
     nx = sketch_nx()
     sk = nx.sketch(active=True)
