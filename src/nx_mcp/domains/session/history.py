@@ -67,6 +67,7 @@ from nx_mcp.core.target import ANY, counts, file_name, part_by_key
 from nx_mcp.core.tx import Tx
 from nx_mcp.core.types import Doc, Range, Text
 from nx_mcp.domains.session import compensate, delete, preview
+from nx_mcp.kit import bodies
 from nx_mcp.kit import sketch as ksketch
 
 CHECKPOINT_ID = r"^cp_[0-9a-f]{32}$"
@@ -485,6 +486,7 @@ def _nx_undo(tx: Tx, mark, start: int, undone: list, by: str) -> tuple[list[Redo
     redo = _redo_steps(services, undone)
     _undo_to(tx, mark)
     _drop_own_mark(tx)
+    _revalidate(tx)
     _mark_reverted(services, undone, by)
     del history[start:]
     references = tx.after_undo()
@@ -492,6 +494,25 @@ def _nx_undo(tx: Tx, mark, start: int, undone: list, by: str) -> tuple[list[Redo
     _expire(services, checkpoints, key, len(history), restorable, marked)
     _push_redo(services, undone)
     return redo, references
+
+
+def _revalidate(tx: Tx) -> None:
+    """NX's undo can leave a solid invalid in memory although its shape is right (a
+    second Scale Body undone: ``kit.bodies.recompute_invalid``); nx_check_model then
+    reported it self-overlapping until a save and reopen. Such bodies are recomputed;
+    one that stays invalid is named."""
+    part = tx.part
+    if part is None:
+        return
+    repaired, still = bodies.recompute_invalid(tx, part)
+    if repaired:
+        names = ", ".join(tx.ref(b, kind="body")["id"] for b in repaired[:5])
+        tx.warn("NX_NOTE", f"NX's undo left {len(repaired)} solid(s) invalid ({names}); "
+                "their features were recomputed and they are valid again")  # fmt: skip
+    if still:
+        names = ", ".join(tx.ref(b, kind="body")["id"] for b in still[:5])
+        tx.warn("NX_UPDATE_WARNING", f"After the undo NX calls {names} invalid even after "
+                "recomputing its feature: save and reopen the part, then nx_check_model")  # fmt: skip
 
 
 def _repark(tx: Tx, undone: list) -> None:

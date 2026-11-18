@@ -328,6 +328,56 @@ def clashing_faces(tx, body, part=None) -> list:
                 examine.Destroy()
 
 
+VALIDATE_BODIES = 100  # solid bodies of a part checked after an undo (more: not checked)
+
+
+def invalid_bodies(tx, part) -> list:
+    """Solid bodies of ``part`` NX's body validation (UF_MODL_validate_body) calls
+    invalid; ``[]`` above ``VALIDATE_BODIES`` solids or when NX cannot tell."""
+    solids = [b for b in getattr(part, "Bodies", []) or [] if getattr(b, "IsSolidBody", False)]
+    if len(solids) > VALIDATE_BODIES:
+        return []
+    out = []
+    for body in solids:
+        tx.checkpoint()
+        try:
+            state = tx.uf.Modeling.ValidateBody(1, [body.Tag])
+        except Exception:  # NX cannot validate it: no verdict
+            continue
+        state = state[0] if isinstance(state, (list, tuple)) else state
+        if int(state) == 2:  # 1 valid, 2 invalid
+            out.append(body)
+    return out
+
+
+def recompute_invalid(tx, part) -> tuple[list, list]:
+    """``(repaired, still invalid)`` bodies of ``part``: an invalid solid's last feature is
+    recomputed (logged for update, one model update under its own invisible mark).
+
+    NX 2606, measured: undoing a second Scale Body of the same body leaves it invalid
+    in memory (validation 2, BodyFaceIntersections on the faces the scale moved) although
+    its faces, edges, volume and box are right; recomputing the feature, or a save and
+    reopen, makes it valid. Other features undone the same way stayed valid."""
+    bad = invalid_bodies(tx, part)
+    if not bad:
+        return [], []
+    manager = tx.session.UpdateManager
+    for body in bad:
+        with contextlib.suppress(Exception):
+            features = list(body.GetFeatures() or [])
+            if features:
+                manager.LogForUpdate(features[-1])
+    mark = tx.services.set_mark("NX MCP: recompute invalid bodies", visible=False)
+    try:
+        with contextlib.suppress(Exception):
+            manager.DoUpdate(mark)
+    finally:
+        with contextlib.suppress(Exception):
+            tx.services.delete_mark(mark)
+    still = {int(b.Tag) for b in invalid_bodies(tx, part)}
+    return [b for b in bad if int(b.Tag) not in still], [b for b in bad if int(b.Tag) in still]
+
+
 def clashing(tx, found) -> set[int]:
     """Tags of the bodies in ``found`` whose faces already cut each other (before a
     change: such a body does not fail :func:`expect_no_clash`); bodies over
