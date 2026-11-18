@@ -54,6 +54,15 @@ def png(path, size):
     Path(path).write_bytes(_png_bytes(tuple(size)))
 
 
+def bmp(path, size):
+    """A white 24-bit BMP, as NX's Studio capture writes for a ``.bmp`` name."""
+    width, height = size
+    stride = (width * 3 + 3) // 4 * 4
+    header = struct.pack("<2sIHHI", b"BM", 54 + stride * height, 0, 0, 54)
+    info = struct.pack("<IiiHHIIiiII", 40, width, height, 1, 24, 0, stride * height, 0, 0, 0, 0)
+    Path(path).write_bytes(header + info + b"\xff" * (stride * height))
+
+
 @functools.cache
 def _png_bytes(size) -> bytes:
     def chunk(kind, body):
@@ -263,7 +272,9 @@ class Capture:
         self.blanked = [bool(o.IsBlanked) for o in getattr(self.fake, "watch", [])]
         self.matrix = self.fake.work_view.Matrix
         self.modified = bool(self.fake.part.IsModified)
-        if self.kind == "studio":
+        if self.kind == "studio" and str(self.NativeFileBrowser).lower().endswith(".bmp"):
+            bmp(self.NativeFileBrowser, (self.dims[1], self.dims[0]))
+        elif self.kind == "studio":
             png(self.NativeFileBrowser, (self.dims[1], self.dims[0]))
         else:
             png(self.FileName, WINDOW)

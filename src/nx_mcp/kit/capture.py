@@ -9,7 +9,9 @@ NX 2406 findings encoded here:
 - ``StudioImageCaptureBuilder`` honours the requested pixel size, also while a
   drawing sheet is shown, but draws only what the graphics window frames, letterboxed to
   the window's aspect (NX 2606 measured): :func:`studio_png` renders at the window's
-  aspect and keeps the middle (:func:`cover_size`), so the image is full-bleed.
+  aspect and keeps the middle (:func:`cover_size`), so the image is full-bleed. NX
+  writes the format the file name says (``.bmp``, ``.png``, ``.tif``, ``.jpg``); a render
+  to crop is a BMP, whose rows read without decoding (:func:`bmp_to_png`).
 - ``ImageExportBuilder`` (and UF ``Disp.CreateImage``) rasterise the graphics
   window at its own size and ignore ``DeviceWidth``/``DeviceHeight``: callers
   report the requested and the actual resolution.
@@ -77,12 +79,18 @@ def _background(builder, background, color):
 
 @contextlib.contextmanager
 def _styled(tx, part, style):
-    """Apply a rendering style to the model work view for the block (None: unchanged)."""
+    """Apply a rendering style to the model work view for the block (None or the style it
+    has: unchanged, no redraw)."""
     if style is None:
         yield
         return
     view = part.ModelingViews.WorkView
     original = view.RenderingStyle
+    kinds = getattr(getattr(tx.nx, "View", None), "RenderingStyleType", None)
+    wanted = getattr(kinds, STYLES[style], None)
+    if wanted is not None and original == wanted:
+        yield
+        return
     try:
         with native(default="NX_CAPTURE_FAILED"):
             view.RenderingStyle = getattr(tx.nx.View.RenderingStyleType, STYLES[style])
@@ -224,6 +232,10 @@ def studio_png(
     # Studio draws only the graphics window's frame, letterboxed into the image: render at
     # the window's aspect, covering the request, and keep the middle (cover_size).
     render = cover_size(window_aspect(tx, part), int(width), int(height)) or (width, height)
+    # A crop renders a BMP (no PNG to decode: see the module notes); a transparent
+    # background needs the PNG's alpha.
+    via_bmp = tuple(map(int, render)) != (int(width), int(height)) and background != "transparent"
+    written = target.with_name(target.stem + ".render.bmp") if via_bmp else target
     try:
         with _styled(tx, part, style), _lighting(part, lighting):
             try:
@@ -234,13 +246,15 @@ def studio_png(
                     builder.SetImageDimensionsInteger([int(render[1]), int(render[0])])
                     with contextlib.suppress(Exception):  # builds without the option
                         builder.AASamplesEnum = getattr(builder.AASamplesEnumType, ANTIALIAS)
-                    builder.NativeFileBrowser = str(target)
+                    builder.NativeFileBrowser = str(written)
                     _background(builder, background, color)
                     builder.Commit()
             finally:
                 with contextlib.suppress(Exception):
                     if builder is not None:
                         builder.Destroy()
+        if via_bmp:
+            return bmp_to_png(written, target, int(width), int(height), render)
         size = _written(target)
         if size != (int(render[0]), int(render[1])):
             fail("NX_CAPTURE_FAILED", f"NX rendered {size}, not {render[0]}x{render[1]}")
@@ -251,6 +265,58 @@ def studio_png(
         with contextlib.suppress(OSError):
             target.unlink(missing_ok=True)
         raise
+    finally:
+        if via_bmp:
+            with contextlib.suppress(OSError):
+                written.unlink(missing_ok=True)
+
+
+def read_bmp(path) -> tuple[int, int, int, list[bytes]]:
+    """``(width, height, channels, rows)`` of an uncompressed 24- or 32-bit BMP, rows top
+    first and channels in BMP order (BGR, BGRA); ValueError for any other kind."""
+    raw = Path(path).read_bytes()
+    if raw[:2] != b"BM" or len(raw) < 34:
+        raise ValueError("not a BMP")
+    offset = struct.unpack_from("<I", raw, 10)[0]
+    width, height = struct.unpack_from("<ii", raw, 18)
+    bits, compression = struct.unpack_from("<HI", raw, 28)
+    if bits not in (24, 32) or compression != 0 or width <= 0 or height == 0:
+        raise ValueError(f"only uncompressed 24/32-bit BMPs are read ({bits} bit, {compression})")
+    channels = bits // 8
+    stride = (width * channels + 3) // 4 * 4
+    rows = [raw[offset + y * stride : offset + y * stride + width * channels]
+            for y in range(abs(height))]  # fmt: skip
+    if len(rows[-1]) != width * channels:
+        raise ValueError("BMP data cut short")
+    if height > 0:  # stored bottom row first
+        rows.reverse()
+    return width, abs(height), channels, rows
+
+
+def bmp_to_png(source, target, width: int, height: int, render) -> tuple[int, int]:
+    """The middle ``width`` x ``height`` of the BMP NX rendered at ``render`` size, written
+    as an RGB PNG at ``target``.
+
+    NX 2606 measured on a 1950 x 1080 render: decoding NX's PNG in Python (its rows use
+    all four PNG filters) took 3.0 s; the BMP of the same render takes 0.1 s to write and
+    cutting it a few milliseconds, with the same pixels."""
+    if not Path(source).is_file():
+        fail("NX_CAPTURE_FAILED", "NX did not write the image")
+    try:
+        src_w, src_h, channels, rows = read_bmp(source)
+    except ValueError as error:
+        fail("NX_CAPTURE_FAILED", f"NX wrote an image this tool cannot read: {error}")
+    if (src_w, src_h) != (int(render[0]), int(render[1])):
+        fail("NX_CAPTURE_FAILED", f"NX rendered {src_w}x{src_h}, not {render[0]}x{render[1]}")
+    left, top = (src_w - width) // 2, (src_h - height) // 2
+    out = []
+    for row in rows[top : top + height]:
+        cut = row[left * channels : (left + width) * channels]
+        rgb = bytearray(3 * width)
+        rgb[0::3], rgb[1::3], rgb[2::3] = cut[2::channels], cut[1::channels], cut[0::channels]
+        out.append(bytes(rgb))
+    write_png(target, width, height, 3, out)
+    return width, height
 
 
 def viewport_png(tx, path, width, height, *, style=None, background="white", color=None):
