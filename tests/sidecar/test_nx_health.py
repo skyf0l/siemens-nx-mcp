@@ -66,6 +66,7 @@ def nx(monkeypatch):
     monkeypatch.setattr(dialogs, "scan", lambda pid, **kw: list(seen.dialogs))
     monkeypatch.setattr(heartbeat, "responding", lambda pid: seen.responding)
     monkeypatch.setattr(heartbeat, "cpu_seconds", cpu)
+    monkeypatch.setattr(heartbeat, "nx_processes", lambda: [])
     monkeypatch.setattr(heartbeat, "SAMPLE_SECONDS", 0.01)
     monkeypatch.setattr(heartbeat.time, "sleep", lambda s: None)
     return seen
@@ -123,6 +124,14 @@ def test_a_gone_process_or_no_host_is_down(tmp_path, nx):
     assert health["state"] == "down" and f"pid {PID}" in health["message"]
     health = heartbeat.assess(tmp_path, None, registered=False)
     assert health["state"] == "down" and "No NX MCP host is registered" in health["message"]
+
+
+def test_nx_open_without_a_host_says_so_and_names_the_start_journal(tmp_path, nx, monkeypatch):
+    monkeypatch.setattr(heartbeat, "nx_processes", lambda: [5150])
+    health = heartbeat.assess(tmp_path, None, registered=False)
+    assert health["state"] == "down" and health["nx_pids"] == [5150]
+    assert "NX is open (pid 5150)" in health["message"]
+    assert "Alt+F8" in health["hint"] and "start.py" in health["hint"]
 
 
 def test_a_modal_dialog_is_reported_as_such(tmp_path, nx):

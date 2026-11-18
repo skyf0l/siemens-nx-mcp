@@ -110,6 +110,31 @@ def test_dev_restart_starts_a_new_host_and_survives_bad_code(tmp_path, monkeypat
     assert state["ok"] is False and state["generation"] == 3
 
 
+@pytest.mark.parametrize("dev", [False, True])
+def test_a_start_request_starts_a_stopped_host_in_any_mode(tmp_path, monkeypatch, dev):
+    """host-start (scripts/start_host.py): the bridge comes back after the panel was
+    stopped, without development mode; a running host ignores the request."""
+    app = load(tmp_path, monkeypatch, dev=dev)
+    started = []
+    monkeypatch.setattr(app, "purge_nx_mcp", lambda: None)
+    monkeypatch.setattr(app, "nx_has_main_window", lambda: True)
+    monkeypatch.setitem(sys.modules, "nx_mcp.interactive", fake_interactive(started))
+    monkeypatch.setattr(app.importlib, "import_module", lambda name: sys.modules[name])
+    app.tick()
+    first = app.state["host"]
+    app.START_FILE.write_text("")
+    app.tick()  # running: ignored, the marker is removed
+    assert app.state["host"] is first and len(started) == 1 and not app.START_FILE.exists()
+    first.stop()  # the engineer pressed Stop
+    app.tick()
+    assert json.loads(app.STATE_FILE.read_text())["running"] is False
+    app.START_FILE.write_text("")
+    app.tick()
+    assert app.state["host"] is not first and len(started) == 2
+    state = json.loads(app.STATE_FILE.read_text())
+    assert state["ok"] and state["running"] and state["generation"] == 2
+
+
 @pytest.mark.parametrize("dev", [False])
 def test_production_mode_starts_with_the_engineer_in_control(tmp_path, monkeypatch, dev):
     app = load(tmp_path, monkeypatch, dev=dev)

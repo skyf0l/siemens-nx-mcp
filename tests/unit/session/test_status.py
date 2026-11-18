@@ -8,6 +8,7 @@ from nx_mcp.core import target
 from nx_mcp.core.errors import NXError
 from nx_mcp.core.receipts import Receipts
 from nx_mcp.domains.session import status as st
+from nx_mcp.host import heartbeat
 from nx_mcp.sidecar.proxy import CatalogueProxy
 from nx_mcp.workspace import Workspace
 from tests.kit import fake_nx, run
@@ -188,6 +189,7 @@ def test_snapshot_parts_survive_a_broken_session():
 
 async def test_the_proxy_answers_status_when_the_bridge_is_down(tmp_path, monkeypatch):
     monkeypatch.setenv("NX_MCP_DEV", "1")
+    monkeypatch.setattr(heartbeat, "nx_processes", lambda: [])  # no NX on this machine
     bridge = AsyncMock()
     bridge.call.side_effect = NXError("NX_BRIDGE_UNAVAILABLE", "connection refused")
     proxy = CatalogueProxy(bridge, Workspace(tmp_path), None, build=None)

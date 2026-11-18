@@ -126,7 +126,7 @@ class HealthRunning(TypedDict):
     since: str | None  # UTC start time
 
 
-class HealthInfo(TypedDict):
+class _HealthInfo(TypedDict):
     state: str  # same as bridge.state
     pid: int | None  # the NX process
     process: dict  # {alive, responding, cpu_busy}: seen from outside NX (None: unknown)
@@ -135,6 +135,10 @@ class HealthInfo(TypedDict):
     dialogs: list[dict]  # modal NX dialogs waiting for the engineer
     message: str
     hint: str  # what to do now
+
+
+class HealthInfo(_HealthInfo, total=False):
+    nx_pids: list[int]  # down, no host registered, yet NX runs: the engineer restarts it
 
 
 class _BridgeInfo(TypedDict):

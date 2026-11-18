@@ -189,13 +189,11 @@ def resolve_nx_root(nx_root: Path | None, env: dict[str, str], winreg=None) -> t
 
 
 def nx_pids() -> list[int]:
-    out = subprocess.run(
-        ["tasklist", "/FI", "IMAGENAME eq ugraf.exe", "/FO", "CSV", "/NH"],
-        capture_output=True,
-        text=True,
-        check=False,
-    ).stdout
-    return [int(line.split(",")[1].strip('"')) for line in out.splitlines() if "ugraf.exe" in line]
+    """Running NX processes; an exited NX still listed is not one (``nx_processes``)."""
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
+    from nx_mcp.host.heartbeat import nx_processes
+
+    return nx_processes() or []
 
 
 def main() -> int:

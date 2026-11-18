@@ -22,7 +22,9 @@ This module answers from outside NX instead, in about a second and with no NX ca
 - ``unresponsive``: NX runs but its UI thread neither answers nor runs an agent call
   (an engineer command, a long journal, or NX hangs), or a call stopped using CPU
   while NX's window does not respond.
-- ``down``: no NX MCP host is registered or its NX process is gone.
+- ``down``: no NX MCP host is registered or its NX process is gone. With no host
+  registered, a running ``ugraf.exe`` (:func:`nx_processes`) tells "NX is open, its host
+  stopped" (panel closed or Stop) from "NX is not running": ``nx_pids`` lists them.
 - ``not_answering``: NX runs, the host is idle and its heartbeat fresh, yet the bridge
   did not accept the connection; the message says when a development reload of the host
   is asked for or just done (:func:`reload_state`), never otherwise.
@@ -169,6 +171,69 @@ def responding(pid: int | None) -> bool | None:
         return None
 
 
+NX_EXE = "ugraf.exe"
+# Where the engineer restarts a stopped host from inside NX (Alt+F8, play the journal).
+START_JOURNAL = Path(__file__).resolve().parents[3] / "nx_app" / "journals" / "start.py"
+START_SCRIPT = Path(__file__).resolve().parents[3] / "scripts" / "start_host.py"
+
+
+def _alive(pid: int) -> bool:  # pragma: no cover - needs Windows
+    """False only when Windows says process ``pid`` has exited."""
+    import ctypes
+
+    kernel = ctypes.windll.kernel32
+    handle = kernel.OpenProcess(0x1000, False, pid)  # QUERY_LIMITED_INFORMATION
+    if not handle:
+        return True  # not ours to open (access denied): listed with threads, so running
+    try:
+        code = ctypes.c_ulong()
+        return not kernel.GetExitCodeProcess(handle, ctypes.byref(code)) or code.value == 259
+    finally:
+        kernel.CloseHandle(handle)
+
+
+def nx_processes() -> list[int] | None:
+    """Pids of running ``ugraf.exe`` processes (None: unknown, off Windows). Never raises.
+
+    An NX that exited but whose process object another process still holds open stays
+    in the process list with no threads (seen after a killed NX); it is not running."""
+    if sys.platform != "win32":
+        return None
+    try:  # pragma: no cover - needs Windows
+        import ctypes
+        from ctypes import wintypes as w
+
+        class Entry(ctypes.Structure):
+            _fields_ = [
+                ("dwSize", w.DWORD), ("cntUsage", w.DWORD), ("th32ProcessID", w.DWORD),
+                ("th32DefaultHeapID", ctypes.c_void_p), ("th32ModuleID", w.DWORD),
+                ("cntThreads", w.DWORD), ("th32ParentProcessID", w.DWORD),
+                ("pcPriClassBase", ctypes.c_long), ("dwFlags", w.DWORD),
+                ("szExeFile", ctypes.c_wchar * 260),
+            ]  # fmt: skip
+
+        kernel = ctypes.windll.kernel32
+        kernel.CreateToolhelp32Snapshot.restype = w.HANDLE
+        snap = kernel.CreateToolhelp32Snapshot(0x2, 0)  # TH32CS_SNAPPROCESS
+        if not snap or snap == w.HANDLE(-1).value:
+            return None
+        try:
+            entry = Entry()
+            entry.dwSize = ctypes.sizeof(Entry)
+            found = []
+            ok = kernel.Process32FirstW(snap, ctypes.byref(entry))
+            while ok:
+                pid = int(entry.th32ProcessID)
+                if entry.szExeFile.lower() == NX_EXE and entry.cntThreads and _alive(pid):
+                    found.append(pid)
+                ok = kernel.Process32NextW(snap, ctypes.byref(entry))
+            return found
+        finally:
+            kernel.CloseHandle(snap)
+    except Exception:
+        return None
+
+
 def probe(pid: int | None, *, sample: float = SAMPLE_SECONDS) -> dict:
     """``{pid, alive, responding, cpu_busy}`` of the NX process; None = unknown.
     ``cpu_busy`` watches the CPU time for ``sample`` seconds (0: not sampled)."""
@@ -301,6 +366,18 @@ def _doing(call: dict) -> str:
 def _verdict(registered, process, call, age, found, reloading=None) -> dict:
     pid, alive = process.get("pid"), process.get("alive")
     if not registered:
+        running_nx = nx_processes()
+        if running_nx:
+            journal = START_JOURNAL if START_JOURNAL.exists() else "nx_app/journals/start.py"
+            return {
+                "state": "down",
+                "nx_pids": running_nx,
+                "message": f"NX is open (pid {', '.join(map(str, running_nx))}) but no NX MCP "
+                "host runs in it: its panel was closed or stopped, or NX started without it",
+                "hint": f"Run python {START_SCRIPT} to start it again (it never touches NX's "
+                f"parts); if it gets no answer, ask the engineer to press Alt+F8 and play "
+                f"{journal}. Never kill NX",
+            }
         return {
             "state": "down",
             "message": "No NX MCP host is registered (no bridge descriptor): NX with the NX "
