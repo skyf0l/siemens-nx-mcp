@@ -148,6 +148,25 @@ async def test_find_ranks_by_name_keywords_and_synonyms(tmp_path, tested):
     assert all(r["effect"] == "read" for r in reads["data"]["tools"])
 
 
+async def test_a_server_older_than_the_code_says_so_on_searches_and_unknown_names(tmp_path, tested):
+    """Tools added to the code after this server started are missing from its catalogue
+    (a fresh process, such as acceptance call, has them): searches and unknown names say to
+    reconnect instead of letting the agent conclude the tool does not exist."""
+    agent = server(tmp_path)
+    surface = agent.nx_surface
+    found = body(await agent.call_tool("nx_find_tools", {"query": "list faces"}))["data"]
+    assert "stale_server" not in found  # the code is as loaded
+    surface.loaded_stamp -= 3600.0  # the code changed an hour after this server started
+    surface._stale = (0.0, None)
+    found = body(await agent.call_tool("nx_find_tools", {"query": "list faces"}))["data"]
+    assert "Reconnect the nx MCP server" in found["stale_server"]
+    nope = body(await agent.call_tool("nx_invoke", {"tool": "nx_new_tool", "arguments": {}}))
+    assert nope["error"]["code"] == "NX_UNKNOWN_TOOL"
+    assert nope["error"]["hint"].startswith("This MCP server started before")
+    schemas = body(await agent.call_tool("nx_get_tool_schemas", {"names": ["nx_new_tool"]}))
+    assert "Reconnect" in schemas["error"]["hint"]
+
+
 async def test_untested_tools_are_hidden_and_refused_unless_in_development(
     tmp_path, tested, monkeypatch
 ):

@@ -27,6 +27,8 @@ import contextlib
 import logging
 import os
 import re
+import time
+from pathlib import Path
 from typing import Any, cast
 
 from mcp.server.lowlevel.server import NotificationOptions
@@ -104,6 +106,27 @@ READ_ONLY_NOTE = (
     "and view tools are offered."
 )
 TASK_JOINS = re.compile(r"[,;+&]|\b(?:and|then|also)\b", re.IGNORECASE)
+# This server's catalogue is the code it imported at start; tools added to the code later
+# exist for fresh processes (acceptance call) but not here. Said on tool searches and
+# unknown names while the code on disk is newer (checked at most every STALE_CHECK_SECONDS).
+STALE_NOTE = (
+    "This MCP server started before the NX MCP code changed ({changed}): tools added since "
+    "are missing here. Reconnect the nx MCP server (Claude Code: /mcp, nx, Reconnect)"
+)
+STALE_CHECK_SECONDS = 30.0
+PACKAGE = Path(__file__).resolve().parents[1]  # src/nx_mcp
+
+
+def code_stamp(root: Path = PACKAGE) -> float:
+    """Newest modification time of the package's Python files (0.0 when unknown)."""
+    newest = 0.0
+    with contextlib.suppress(OSError):
+        for path in root.rglob("*.py"):
+            with contextlib.suppress(OSError):
+                newest = max(newest, path.stat().st_mtime)
+    return newest
+
+
 FULL_INSTRUCTIONS = (
     "Siemens NX integration. Runtime support varies by NX version; no general certification "
     "is claimed. Tools return {ok, mutation_outcome, data | error}. Every changing tool takes "
@@ -164,6 +187,21 @@ class Surface:
             for s in self.specs.values()
         ]
         self.index = gateways.Index(self.entries)  # word rarity over the whole catalogue
+        self.loaded_stamp = code_stamp()
+        self._stale: tuple[float, str | None] = (0.0, None)  # (checked at, note)
+
+    def stale_note(self) -> str | None:
+        """:data:`STALE_NOTE` while the code on disk is newer than this server's, else None."""
+        checked, note = self._stale
+        now = time.monotonic()
+        if note is not None or now - checked < STALE_CHECK_SECONDS:
+            return note  # once stale, stale until the server restarts
+        newest = code_stamp()
+        if self.loaded_stamp and newest > self.loaded_stamp + 1.0:
+            changed = time.strftime("%Y-%m-%d %H:%M", time.localtime(newest))
+            note = STALE_NOTE.format(changed=changed)
+        self._stale = (now, note)
+        return note
 
     # -- listing ---------------------------------------------------------------
 
@@ -341,9 +379,13 @@ class Surface:
                 + (f" (close: {', '.join(matches)})" if matches else ""),
                 details={"not_available": name, "reason": reason, "close_matches": matches},
             )
-        return gateways.unknown_tool(
+        error = gateways.unknown_tool(
             name, self.known(), field=field, entries=self._visible_entries(), index=self.index
         )
+        stale = self.stale_note()
+        if stale is not None:
+            error.hint = f"{stale}. {error.hint}"
+        return error
 
     def effect_of(self, name) -> str | None:
         spec = self.specs.get(name)
@@ -502,6 +544,7 @@ class Surface:
         listing = self.build_note(first=not request.offset)
         if listing is not None:
             data["listing"] = listing
+        self._note_stale(data)
         end = min(request.offset + limit, len(hits))
         return result(
             {
@@ -539,6 +582,7 @@ class Surface:
         listing = self.build_note(first=not request.offset)
         if listing is not None:
             data["listing"] = listing
+        self._note_stale(data)
         return result(
             {
                 "ok": True,
@@ -547,6 +591,12 @@ class Surface:
                 "data": data,
             }
         )
+
+    def _note_stale(self, data: dict[str, Any]) -> None:
+        """``data.stale_server`` while this server is older than the code (:meth:`stale_note`)."""
+        stale = self.stale_note()
+        if stale is not None:
+            data["stale_server"] = stale
 
     def _domains(self, effect) -> list[dict[str, Any]]:
         """The domains with their tool counts and a few key tools each."""
@@ -660,6 +710,7 @@ class Surface:
         data: dict[str, Any] = {"tools": group_variants(tools)}
         if missing:
             data["not_found"] = missing
+            self._note_stale(data)
         if unavailable:
             data["not_available"] = unavailable
         if self.proxy.listing()[1]:
@@ -674,11 +725,12 @@ class Surface:
             )
             return result(failure("nx_get_tool_schemas", problem, "not_applicable"))
         if not tools:
+            stale = self.stale_note()
             problem = NXError(
                 "NX_UNKNOWN_TOOL",
                 "None of the names is a known tool",
                 field="/names",
-                hint="Find tools with nx_find_tools",
+                hint=(f"{stale}. " if stale else "") + "Find tools with nx_find_tools",
                 details={"not_found": missing},
             )
             return result(failure("nx_get_tool_schemas", problem, "not_applicable"))
