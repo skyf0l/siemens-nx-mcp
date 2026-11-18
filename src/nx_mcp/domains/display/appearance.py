@@ -283,6 +283,12 @@ def _appearance_summary(a, say):
 
 @tool(
     effect="view",
+    # Colour is an object attribute stored in its part: NX sets it on a part that is not
+    # displayed (NX 2606, 5 ms; it persists through save and reopen), so the call makes
+    # the owning part the work part quietly and never switches the display: re-showing a
+    # large displayed assembly took seconds per call. Occurrences pin their assembly.
+    target="assembly",
+    switch="work",
     label="Set appearance",
     summary=_appearance_summary,
     keywords=("color", "colour", "transparency", "translucency", "edit object display"),
@@ -308,7 +314,7 @@ def nx_set_appearance(
     spec = _color(color)
     transparency = _percent(transparency)
     with tx.checks():
-        part = display.shown_part(tx, work=True)
+        part = tx.part
         values = targets(tx, objects, expand=True)
         if transparency is not None and any(kind_of(tx, v) not in ("body", "face") for v in values):
             fail(
