@@ -291,8 +291,10 @@ async def test_a_background_run_builds_checks_reports_and_closes_its_background(
 async def test_a_work_tool_that_switches_the_display_is_a_break(setup, capsys, monkeypatch):
     nx, workspace = setup["nx"], setup["workspace"]
     nx.misbehave = True
+    # nx_find_geometry always slower than its clean time: a fake call can take under the
+    # millisecond the step times are rounded to, so its clean time is below any reading
     _log(workspace, "clean", "2026-11-01T00:00:00Z",
-         [(c["call"], 1e-6 if c["call"] == "nx_find_geometry" else 1000.0)
+         [(c["call"], -1.0 if c["call"] == "nx_find_geometry" else 1000.0)
           for c in SCENARIO["steps"]])  # fmt: skip
     monkeypatch.setattr(background, "SLOW_MARGIN", 0.0)
     evidence = setup["evidence"] / "v2406" / "modeling"
