@@ -471,7 +471,7 @@ def nx_create_loft(
                          tangent)  # fmt: skip
     except NXError as error:
         _align_hint(error, start_points is not None)
-        _build_hint(error, made_sections, starts, guides is not None)
+        _build_hint(tx, error, made_sections, starts, guides is not None)
         raise
     bodies = common.feature_bodies(feature)
     readback.expect(bool(bodies), "bodies", "The loft built no body")
@@ -488,6 +488,7 @@ def nx_create_loft(
         made = cast(LoftData, common.result_of(tx, feature))
         common.warn_coincident(tx, bodies, "loft")
         if solid:
+            _refuse_empty(tx, made["volume"], made_sections, starts, guides is not None)
             common.changed(0.0, made["volume"], "positive")
             _warn_twist(tx, made_sections, made["volume"])
         else:
@@ -497,6 +498,17 @@ def nx_create_loft(
     if starts is not None:
         made["start_points"] = starts
     return made
+
+
+def _refuse_empty(tx, volume, sections, starts, swept: bool) -> None:
+    """A solid loft NX built with no volume, refused with its cause when the input
+    establishes one (``_cause``); otherwise ``common.changed`` reports it."""
+    if volume > common.VOLUME_REL:
+        return
+    cause = _cause(tx, sections, starts, swept)
+    if cause is not None:
+        fail("NX_BUILD_FAILED", f"NX built a loft of no volume ({volume:.6g})",
+             field=cause["field"], hint=cause["hint"], details=cause["details"])  # fmt: skip
 
 
 def _open_ends(pieces, tol) -> int:
@@ -568,33 +580,78 @@ def _align_hint(error: NXError, given: bool) -> None:
 # Successive start corners turning more than this about the loft axis twist it past what
 # NX can surface ("Cannot create B-surface by through curves").
 TWIST_DEGREES = 90.0
+# Consecutive section planes within this angle of each other are stacked along one loft
+# axis: only then does a start corner's turn about that axis measure a twist (projected onto
+# the first plane, the corner's angle errs by well under a degree at 10 degrees, far below
+# TWIST_DEGREES). Planes farther apart (sections set around a curve, e.g. radially along a
+# helix) mix their own turn into that angle: live, sections 15-60 degrees apart were blamed on
+# a 180 degree twist when NX had refused the Swept scaling method.
+PARALLEL_DEGREES = 10.0
+# Sections whose areas agree within this share are one profile placed several times.
+SAME_AREA = 0.02
+SWEEP_HINT = (
+    "These are one profile set at angles along the guides: sweep it instead with "
+    "nx_create_sweep, section = the first, guide = the guide curve, orientation_vector = the "
+    "axis the sections turn about (a spring's axis)"
+)
 
 
-def _build_hint(error: NXError, sections, starts, swept: bool) -> None:
-    """Give a bare loft build failure its likely cause: start corners that twist the loft
-    (over 90 degrees from one section to the next), or a guide NX cannot follow."""
+def _plane_turn(a, b) -> float | None:
+    """Degrees between two section planes (sides ignored); None when one has no plane."""
+    if a["normal"] is None or b["normal"] is None:
+        return None
+    cos = abs(geom.dot(geom.unit(a["normal"]), geom.unit(b["normal"])))
+    return math.degrees(math.acos(min(1.0, cos)))
+
+
+def _cause(tx, sections, starts, swept: bool) -> dict | None:
+    """``{hint, field, details}`` of a loft NX failed when its cause is established from the
+    input, else None (no hint beats a wrong one): one profile set at angles along guides
+    (sweep it), or start corners on stacked sections that turn past TWIST_DEGREES."""
+    turns = [_plane_turn(a.frame, b.frame) for a, b in zip(sections, sections[1:], strict=False)]
+    known = [t for t in turns if t is not None]
+    if swept and known and max(known) > PARALLEL_DEGREES:
+        try:
+            areas = [_section_area(tx, s) for s in sections]
+        except Exception:  # noqa: BLE001 - no area: the premise is not established
+            return None
+        if any(x is None or x <= 0 for x in areas) or max(areas) > (1 + SAME_AREA) * min(areas):
+            return None
+        return {"hint": SWEEP_HINT, "field": "/sections",
+                "details": {"plane_turn_degrees": round(max(known), 3)}}  # fmt: skip
+    turn = _start_turn(sections, starts) if starts is not None else None
+    if turn is None or turn[1] <= TWIST_DEGREES:
+        return None
+    return {
+        "hint": f"start_points[{turn[0]}] turns {turn[1]:.0f} degrees from the previous "
+        "section's start about the loft axis, which twists the loft: give the same corner of "
+        "each profile (on matching sides)",
+        "field": f"/start_points/{turn[0]}",
+        "details": {"twist_degrees": round(turn[1], 3)},
+    }
+
+
+def _build_hint(tx, error: NXError, sections, starts, swept: bool) -> None:
+    """Give a bare loft build failure its cause when the input establishes one (``_cause``)."""
     if error.code != "NX_BUILD_FAILED" or error.hint:
         return
-    turn = _start_turn(sections, starts) if starts is not None else None
-    if turn is not None and turn[1] > TWIST_DEGREES:
-        error.hint = (
-            f"start_points[{turn[0]}] turns {turn[1]:.0f} degrees from the previous section's "
-            "start about the loft axis, which twists the loft: give the same corner of each "
-            "profile (on matching sides)"
-        )
-        error.field = error.field or f"/start_points/{turn[0]}"
-        error.details = {**(error.details or {}), "twist_degrees": round(turn[1], 3)}
-    elif swept:
-        error.hint = GUIDE_HINT
-        error.field = error.field or "/guides"
+    cause = _cause(tx, sections, starts, swept)
+    if cause is not None:
+        error.hint = cause["hint"]
+        error.field = error.field or cause["field"]
+        error.details = {**(error.details or {}), **cause["details"]}
 
 
 def _start_turn(sections, starts) -> tuple[int, float] | None:
     """``(index, degrees)``: the largest turn of a start corner about the loft axis from the
-    previous section's, each seen from its section's centre; None when unknown."""
+    previous section's, each seen from its section's centre; None when unknown, or when two
+    consecutive section planes are not stacked (over PARALLEL_DEGREES apart)."""
     worst = None
     for i in range(1, len(sections)):
         a, b = sections[i - 1].frame, sections[i].frame
+        tilt = _plane_turn(a, b)
+        if tilt is not None and tilt > PARALLEL_DEGREES:
+            return None
         axis = a["normal"] if a["normal"] is not None else b["normal"]
         if axis is None:
             return None
