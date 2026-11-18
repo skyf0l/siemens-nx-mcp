@@ -970,6 +970,118 @@ def nx_close_part(
     return out
 
 
+class CloseAllData(TypedDict, total=False):
+    closed: list[result.Row]
+    closed_count: int
+    kept: list[KeptPart]  # loaded under the folder and left loaded, with the reason
+    remaining_count: int  # parts loaded in NX after the call, any folder
+    saved: bool
+    undo_marks: Annotated[str, Doc("kept, or dropped (NX's plain close)")]
+
+
+@tool(
+    target="none",
+    effect="session",
+    label="Close parts under a folder",
+    summary=lambda a, say: (
+        f"Close every part under {a.get('under')}"
+        + (", saving them" if a.get("save") else " without saving")
+    ),
+    keywords=(
+        "close all",
+        "close folder",
+        "close parts under",
+        "unload project",
+        "close everything",
+    ),
+    cost="heavy",
+    example={"under": "projects/demo", "save": False},
+)
+def nx_close_parts(
+    tx: Tx,
+    *,
+    under: Annotated[str, PathTo("dir"), Doc("Folder: every loaded part filed in it or below")],
+    save: bool,
+    force: Force = False,
+) -> CloseAllData:
+    """Close every loaded part filed under a workspace folder in one call, assemblies first.
+    save true saves each, false discards every change (sub-assemblies a pose or arrangement
+    marked modified too). Never the engineer's parts; another agent's only with force. Parts
+    left loaded are in kept, with the reason."""
+    with tx.checks():
+        try:
+            folder = Path(tx.workspace.resolve(under))
+        except Exception as error:
+            fail("NX_PATH_OUTSIDE_WORKSPACE", f"/under: {error}", field="/under",
+                 details={"under": under})  # fmt: skip
+
+    def inside(part) -> bool:
+        try:
+            Path(parts.file_of(part)).resolve().relative_to(folder.resolve())
+            return True
+        except Exception:
+            return False
+
+    kept: dict[int, KeptPart] = {}
+    pending = [p for p in tx.session.Parts if inside(p)]
+    for part in list(pending):
+        try:
+            tx.require_owned(part, field="/under")
+            busy.refuse_close(tx.services, part, tx.caller, save=save, force=force,
+                              field="/under")  # fmt: skip
+        except NXError as error:
+            kept[int(part.Tag)] = _kept(tx, part, error.message)
+            pending.remove(part)
+    had_undo = undo_marks.has_undo_state(tx.services)
+    rows: list = []
+    dropped = False
+    progress = True
+    while pending and progress:
+        progress = False
+        loaded = {int(p.Tag) for p in tx.session.Parts}
+        for part in list(pending):
+            if int(part.Tag) not in loaded:  # NX unloaded it with an assembly
+                pending.remove(part)
+                continue
+            users = parts.dependents(tx, part)  # files of the loaded assemblies using it
+            if users:  # its assemblies close first; one outside the call keeps it
+                closing = [parts.file_of(q) for q in pending]
+                if not any(parts.same_file(u, f) for u in users for f in closing):
+                    kept[int(part.Tag)] = _kept(
+                        tx, part, "used by a loaded assembly this call does not close: "
+                        + ", ".join(_rel(tx, u) for u in users[:3]))  # fmt: skip
+                    pending.remove(part)
+                continue
+            tx.checkpoint(len(rows), len(rows) + len(pending))
+            closed = _saving.close_part(tx, part, save=save)
+            rows += list(closed["closed"])
+            dropped = dropped or closed["undo_marks"] == "dropped"
+            pending.remove(part)
+            progress = True
+            loaded = {int(p.Tag) for p in tx.session.Parts}
+    for part in pending:  # nothing closed in the last round: a loop of uses
+        kept[int(part.Tag)] = _kept(tx, part, "could not be closed: its assemblies stay loaded")
+    if dropped and had_undo:
+        tx.warn("NX_NOTE", "NX's plain close dropped every undo mark: earlier operations can no "
+                "longer be undone")  # fmt: skip
+    if not rows and not kept:
+        tx.warn("NX_NO_EFFECT", f"No loaded part is filed under {under}: nothing to close")
+    _report_units(tx)
+    out: CloseAllData = {
+        "closed": rows,
+        "closed_count": len(rows),
+        "kept": list(kept.values()),
+        "remaining_count": len(list(tx.session.Parts)),
+        "saved": bool(save),
+        "undo_marks": "dropped" if dropped else "kept",
+    }
+    return out
+
+
+def _kept(tx, part, reason: str) -> KeptPart:
+    return {"part": _row(tx, part), "path": _rel(tx, parts.file_of(part)), "reason": reason}
+
+
 def _report_closed(tx, part) -> None:
     """``envelope.part`` names the closed part with the ref it had (gate 14 reads the
     call's target after the close, when NX no longer lists the part: its row would

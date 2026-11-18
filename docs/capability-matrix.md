@@ -3,14 +3,14 @@
 Generated from the catalogue (`nx_mcp.core.catalogue`) with the acceptance evidence in `src/nx_mcp/evidence/`; do not edit this table by hand.
 Run `python scripts/generate_capability_matrix.py` to regenerate, or add `--check` to detect drift.
 
-Canonical SHA-256 (catalogue evidence): `1f74f39cf85801b05a410bb6226a8e9a48e8a9e368fb403bee836872a9168ca2`.
+Canonical SHA-256 (catalogue evidence): `4012a2007ef33d73267da3c3b498224f73b67bc5f44d8d3a77f703a1f421b8f3`.
 
 These labels report recorded evidence, not certification or independent verification of its claims. A catalogue tool is Native-tested when the acceptance runner recorded machine-checked scenario evidence for an NX build (listed per variant); only that scope and build are covered. Without it the tool is Experimental, hidden from discovery and refused in production.
 
 | Tool classification | Count |
 | --- | ---: |
 | Native-tested | 369 |
-| Experimental | 0 |
+| Experimental | 1 |
 
 ## Catalogue tools
 
@@ -39,6 +39,7 @@ These labels report recorded evidence, not certification or independent verifica
 | nx_check_sheet_boundaries | Native-tested | inspection | read | v2406: tested; 21 checks in acceptance/inspection/sheet_boundaries.json |
 | nx_check_sketch | Native-tested | sketch | read | v2406: tested; 55 checks in acceptance/sketch/sketch_natural_args.json |
 | nx_close_part | Native-tested | parts_files | session | v2406: tested; 58 checks in acceptance/parts_files/part_ownership.json |
+| nx_close_parts | Experimental | parts_files | session | no acceptance evidence: hidden and refused in production |
 | nx_create_aerospace_flange | Native-tested | sheet_metal | model | v2406: all variants; 22 checks in acceptance/sheet_metal/aerospace_two_flanges.json |
 | nx_create_anchor | Native-tested | inspection | read | v2406: tested; 91 checks in acceptance/inspection/holes_and_words.json |
 | nx_create_arrangement | Native-tested | assembly | model | v2406: tested; 40 checks in acceptance/assembly/assembly_cut.json |
