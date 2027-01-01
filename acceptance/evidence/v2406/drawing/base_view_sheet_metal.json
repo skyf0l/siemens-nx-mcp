@@ -1,0 +1,50 @@
+{
+  "format": 2,
+  "scenario": "acceptance/drawing/base_view_sheet_metal.json",
+  "scenario_sha256": "9e3a7be808d3006a709783e65487322736cde13996853c1b07f1670982fc0ff0",
+  "domain": "drawing",
+  "covers": {
+    "nx_create_drawing_view": [
+      "base"
+    ]
+  },
+  "nx_version": "v2406",
+  "nx_build": "2406.9160",
+  "sources": {
+    "nx_create_drawing_view": "a71456278efc73af11a494e731b294b5ce150691f528d8aae77d2d0207d46748"
+  },
+  "recorded": "2027-01-01T14:37:50Z",
+  "passed": true,
+  "checks": 3,
+  "failed_checks": 0,
+  "steps": [
+    {
+      "index": 1,
+      "call": "nx_open_part",
+      "setup": true,
+      "passed": true,
+      "checks": 0
+    },
+    {
+      "index": 2,
+      "call": "nx_get_sheet_metal",
+      "setup": true,
+      "passed": true,
+      "checks": 0
+    },
+    {
+      "index": 3,
+      "call": "nx_create_drawing_sheet",
+      "setup": true,
+      "passed": true,
+      "checks": 0
+    },
+    {
+      "index": 4,
+      "call": "nx_create_drawing_view",
+      "setup": false,
+      "passed": true,
+      "checks": 3
+    }
+  ]
+}

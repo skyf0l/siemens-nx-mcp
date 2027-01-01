@@ -559,7 +559,7 @@ def _sheet(tx, sheet_ref):
     return sheet_of(tx, sheet_ref, "/sheet")
 
 
-def _formed_bodies(part) -> list:
+def formed_bodies(part) -> list:
     """The part's bodies without those a Flat Pattern made: a sheet-metal part keeps them beside
     its formed body, and a model view does not draw them."""
     return [b for b in part.Bodies if not bodies.is_flat_pattern(b)]
@@ -578,8 +578,11 @@ def _create_base(tx, sheet_ref, orientation, body_ref, explosion_ref, position, 
             if explosion_ref is not None:
                 fail("NX_INVALID_ARGUMENT", "explosion needs an assembly", field="/explosion")
             if body_ref is not None:
-                select.resolve(tx, body_ref, "body", field="/body", work_part=True)
-            count = len(_formed_bodies(part))
+                chosen = select.resolve(tx, body_ref, "body", field="/body", work_part=True)
+                if bodies.is_flat_pattern(chosen):
+                    fail("NX_WRONG_GEOMETRY", "This is a Flat Pattern body: omit body to draw the "
+                         "formed one, or use type flat_pattern", field="/body")  # fmt: skip
+            count = len(formed_bodies(part))
             if count != 1:
                 fail(
                     "NX_UNSUPPORTED_OPTION",
