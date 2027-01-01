@@ -103,6 +103,23 @@ class Target:
 # Call keys
 
 
+def cae_shown(services):
+    """The FEM or SIM part NX shows, else None. ``Parts.Work`` and ``Parts.Display`` raise (NX
+    3520028, "not a .prt part") while one is current; only the ``Base`` readers answer."""
+    parts = getattr(getattr(services, "session", None), "Parts", None)
+    if parts is None:
+        return None
+    for plain, base in (("Work", "BaseWork"), ("Display", "BaseDisplay")):
+        try:
+            getattr(parts, plain)
+        except Exception:  # another NX failure with a .prt in front is not this case
+            with contextlib.suppress(Exception):
+                shown = getattr(parts, base, None)
+                if shown is not None and not file_name(shown).casefold().endswith(".prt"):
+                    return shown
+    return None
+
+
 def split_call_keys(spec, args) -> tuple[Any, dict]:
     """``(args, keys)``: the call keys of ``args`` that are not the tool's own parameters
     (``nx_close_part``'s ``part`` stays an argument)."""
