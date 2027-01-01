@@ -3,7 +3,7 @@
 Generated from the catalogue (`nx_mcp.core.catalogue`) with the acceptance evidence in `src/nx_mcp/evidence/`; do not edit this table by hand.
 Run `python scripts/generate_capability_matrix.py` to regenerate, or add `--check` to detect drift.
 
-Canonical SHA-256 (catalogue evidence): `a0fb20a88928e08793026f17e8d036afa7f2b8e37f7d8ac309766b5ab6c424cd`.
+Canonical SHA-256 (catalogue evidence): `b71082f40a5c4587754f58164fee33fd2b32ce3536a35a7ede3ff3f5f4fac742`.
 
 These labels report recorded evidence, not certification or independent verification of its claims. A catalogue tool is Native-tested when the acceptance runner recorded machine-checked scenario evidence for an NX build (listed per variant); only that scope and build are covered. Without it the tool is Experimental, hidden from discovery and refused in production.
 

@@ -150,7 +150,8 @@ def test_a_shift_beyond_the_tolerances_is_rolled_back(add):
     def lift(b):
         line.StartPoint, line.EndPoint = P([0, 5]), P([50, 5])
 
-    nx.on_commit("DragGeometryBuilder", lift)
+    kind = "SketchMakeHorizontalBuilder" if add == "relations" else "DragGeometryBuilder"
+    nx.on_commit(kind, lift)
     bad = _auto(nx, sk, add)
     assert bad.error["details"]["check"] == "curves_in_place", bad
     assert bad.mutation_outcome == "rolled_back" and sk.constraints == []
@@ -162,7 +163,8 @@ def test_an_existing_constraint_nx_drops_is_rolled_back():
     old = Constraint(CT.Fixed, [(line, "StartVertex")], sk)
     sk.constraints.append(old)
     nx.on_commit(
-        "DragGeometryBuilder", lambda b: old in sk.constraints and sk.constraints.remove(old)
+        "SketchMakeHorizontalBuilder",
+        lambda b: old in sk.constraints and sk.constraints.remove(old),
     )
     bad = _auto(nx, sk, curves=[nx.cref(other)])
     assert bad.error["code"] == "NX_CONSTRAINT_UNSATISFIED" and sk.constraints == [old], bad
