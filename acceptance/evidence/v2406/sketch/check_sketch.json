@@ -1,7 +1,7 @@
 {
   "format": 2,
   "scenario": "acceptance/sketch/check_sketch.json",
-  "scenario_sha256": "dcfe1b8997f246f15e873335a33d4be9ad245420654018a9b099f5a7d9530209",
+  "scenario_sha256": "c54432e45fe9e3d7fd1f868470b9616695223b656154b6f62c7e48a6a532b8bc",
   "domain": "sketch",
   "covers": {
     "nx_check_sketch": []
@@ -11,7 +11,7 @@
   "sources": {
     "nx_check_sketch": "639033db5662e7f05efceec7be9a650a023911bff15fe47ae6eb5ca5ac21582b"
   },
-  "recorded": "2026-12-31T18:42:58Z",
+  "recorded": "2027-01-01T14:23:59Z",
   "passed": true,
   "checks": 28,
   "failed_checks": 0,
