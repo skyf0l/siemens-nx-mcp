@@ -1,6 +1,7 @@
 """Lofted, advanced and variational flanges, gussets, edge rips and closed corners of
 nx_create_sheet_metal_feature on the shared fake, through the real kernel."""
 
+import math
 from types import SimpleNamespace as NS
 
 import pytest
@@ -71,10 +72,10 @@ def test_lofted_flange_takes_two_profiles_and_reads_the_thickness_back(monkeypat
         ("variational_flange", "VariationalFlangeBuilder"),
     ],
 )
-def test_flange_variants_set_edges_inside_length_and_angle(operation, kind):
+def test_flange_variants_set_edges_inside_length_and_angle(operation, kind, monkeypatch):
     nx = sm_nx()
     body = nx.tab()
-    edge = body.edges[0]
+    edge = web_edge(nx, body, monkeypatch)
     nx.on_commit(kind, flanged(nx, body, radius=4.0))
     ok = create(nx, operation, edges=[edge.ref], length=20, radius=4, neutral_factor=0.4)
     assert ok.ok, ok
@@ -93,7 +94,60 @@ def test_flange_variants_set_edges_inside_length_and_angle(operation, kind):
     # A flange that adds no bend is not what was asked.
     nx.on_commit(kind, lambda b: nx.made("SB_FLANGE", body))
     bad = create(nx, operation, edges=[nx.ref_of(edge, "edge")], length=20)
-    assert bad.error["details"]["check"] == "bend_count" and bad.mutation_outcome == "rolled_back"
+    wrong = "volume" if operation == "variational_flange" else "bend_count"
+    assert bad.error["details"]["check"] == wrong and bad.mutation_outcome == "rolled_back"
+
+
+def web_edge(nx, body, monkeypatch):
+    """A straight edge along X between the web (+Z, larger) and a thickness face."""
+    edge = nx.edge((0, 0, 0), (100, 0, 0), body=body)
+    web = nx.face(normal=(0, 0, 1), body=body)
+    side = nx.face(normal=(0, -1, 0), body=body)
+    edge.GetFaces = lambda: [side, web]
+    monkeypatch.setattr(features.measure, "area", lambda tx, fs: 8000 if web in fs else 200)
+    return edge
+
+
+@pytest.mark.parametrize(
+    ("angle", "built", "radius", "check"),
+    [(90, 90, 3.0, None), (45, 45, 3.0, None), (90, 45, 3.0, "angle"), (90, 90, 2.0, "bend_count")],
+)
+def test_a_variational_flange_is_checked_on_its_faces(monkeypatch, angle, built, radius, check):
+    """NX 2406 builds it but does not list its bend: radius and angle come from its faces."""
+    nx = sm_nx()
+    body = nx.tab()
+    edge = web_edge(nx, body, monkeypatch)
+    at = math.radians(built)
+    made = {
+        "bend": (23, (1, 0, 0), radius),
+        "web": (43, (0, 0, 0), 0.0),  # NX makes it a spline surface: no normal
+        "end": (22, (0, -math.cos(at), math.sin(at)), 0.0),  # faces along the flange
+        "side": (22, (1, 0, 0), 0.0),  # says nothing about the angle
+    }
+    frames = {}
+
+    def hook(b):
+        feature = nx.made("SB_VARIATIONAL", body)
+        faces = [nx.face(body=body) for _ in made]
+        frames.update({f.Tag: v for f, v in zip(faces, made.values(), strict=True)})
+        feature.GetFaces = lambda: faces
+        body.volume += 4656.637
+        return feature
+
+    monkeypatch.setattr(
+        features.readback,
+        "face_frame",
+        lambda tx, f: dict(zip(("type", "dir", "radius"), frames[f.Tag], strict=True)),
+    )
+    nx.on_commit("VariationalFlangeBuilder", hook)
+    got = create(nx, "variational_flange", edges=[nx.ref_of(edge, "edge")], length=20,
+                 angle=angle, radius=3)  # fmt: skip
+    if check is None:
+        assert got.ok and got.data["bend_count"] == 0, got
+        assert any("does not list" in w["message"] for w in got.warnings)
+    else:
+        assert got.error["details"]["check"] == check, got
+        assert got.mutation_outcome == "rolled_back"
 
 
 def test_gusset_spans_the_middle_of_one_bend(monkeypatch):

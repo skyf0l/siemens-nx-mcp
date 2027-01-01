@@ -627,8 +627,9 @@ def nx_find_geometry(
     )
     if len(ranked) > 1 and abs(ranked[0][0] - ranked[1][0]) <= TIE:
         tx.warn("NX_NOTE", f"The best two candidates tie on order {order} (rank "
-                f"{ranked[0][0]:.6g}): nx_resolve_reference refuses this selector; add near or "
-                "owner so one ranks first")  # fmt: skip
+                f"{ranked[0][0]:.6g}): nx_resolve_reference refuses this selector; "
+                + ("move near towards one of them" if near is not None else "add near or owner")
+                + " so one ranks first")  # fmt: skip
     selected, page = result.page(ranked, offset, limit)
     items = [
         cast(GeometryRow, {**tx.ref(obj, kind=kind), **facts})  # a row plus _describe's facts

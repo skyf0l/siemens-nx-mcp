@@ -1,0 +1,179 @@
+{
+ "covers": {
+  "nx_edit_facet_defects": [
+   "repair",
+   "fill_holes"
+  ]
+ },
+ "fixture": null,
+ "part": "new",
+ "steps": [
+  {
+   "call": "nx_create_part",
+   "setup": true,
+   "args": {
+    "path": "$part",
+    "units": "mm"
+   }
+  },
+  {
+   "call": "nx_upload_file",
+   "setup": true,
+   "args": {
+    "path": "$run/facet_defects_tray.stl",
+    "content": "solid mesh\nfacet normal 0 0 0\nouter loop\nvertex 0 0 0\nvertex 0 20 0\nvertex 40 20 0\nendloop\nendfacet\nfacet normal 0 0 0\nouter loop\nvertex 0 0 0\nvertex 40 20 0\nvertex 40 0 0\nendloop\nendfacet\nfacet normal 0 0 0\nouter loop\nvertex 0 0 0\nvertex 40 0 0\nvertex 40 0 10\nendloop\nendfacet\nfacet normal 0 0 0\nouter loop\nvertex 0 0 0\nvertex 40 0 10\nvertex 0 0 10\nendloop\nendfacet\nfacet normal 0 0 0\nouter loop\nvertex 0 20 0\nvertex 0 20 10\nvertex 40 20 10\nendloop\nendfacet\nfacet normal 0 0 0\nouter loop\nvertex 0 20 0\nvertex 40 20 10\nvertex 40 20 0\nendloop\nendfacet\nfacet normal 0 0 0\nouter loop\nvertex 0 0 0\nvertex 0 0 10\nvertex 0 20 10\nendloop\nendfacet\nfacet normal 0 0 0\nouter loop\nvertex 0 0 0\nvertex 0 20 10\nvertex 0 20 0\nendloop\nendfacet\nfacet normal 0 0 0\nouter loop\nvertex 40 0 0\nvertex 40 20 0\nvertex 40 20 10\nendloop\nendfacet\nfacet normal 0 0 0\nouter loop\nvertex 40 0 0\nvertex 40 20 10\nvertex 40 0 10\nendloop\nendfacet\nendsolid mesh\n"
+   }
+  },
+  {
+   "call": "nx_import_mesh",
+   "setup": true,
+   "save": "m",
+   "args": {
+    "path": "$run/facet_defects_tray.stl",
+    "units": "mm"
+   }
+  },
+  {
+   "call": "nx_edit_facet_defects",
+   "intent": "The missing 40 x 20 top is a loop of four edges: two flat facets close it",
+   "args": {
+    "body": "$m.data.bodies.0.body.id",
+    "method": "fill_holes",
+    "copy": true
+   },
+   "expect": {
+    "mutation_outcome": "committed",
+    "data.holes_filled": 1,
+    "data.before.facets": 10,
+    "data.before.holes": 1,
+    "data.after.facets": 12,
+    "data.after.closed": true,
+    "data.after.area": {
+     "close": 2800,
+     "tol": 0.01
+    },
+    "data.after.volume": {
+     "close": 8000,
+     "tol": 0.05
+    }
+   }
+  },
+  {
+   "call": "nx_edit_facet_defects",
+   "intent": "The only hole has four edges",
+   "args": {
+    "body": "$m.data.bodies.0.body.id",
+    "method": "fill_holes",
+    "max_edges": 3
+   },
+   "expect": {
+    "ok": false,
+    "error.code": "NX_INVALID_ARGUMENT",
+    "error.field": "/max_edges",
+    "mutation_outcome": "not_started"
+   }
+  },
+  {
+   "call": "nx_upload_file",
+   "setup": true,
+   "args": {
+    "path": "$run/facet_defects_thin.stl",
+    "content": "solid mesh\nfacet normal 0 0 0\nouter loop\nvertex 0 0 0\nvertex 10 0 0\nvertex 10 10 0\nendloop\nendfacet\nfacet normal 0 0 0\nouter loop\nvertex 0 0 0\nvertex 10 10 0\nvertex 0 10 0\nendloop\nendfacet\nfacet normal 0 0 0\nouter loop\nvertex 10 0 0\nvertex 20 0 0\nvertex 20 10 0\nendloop\nendfacet\nfacet normal 0 0 0\nouter loop\nvertex 10 0 0\nvertex 20 10 0\nvertex 10 10 0\nendloop\nendfacet\nfacet normal 0 0 0\nouter loop\nvertex 20 0 0\nvertex 30 0 0\nvertex 30 10 0\nendloop\nendfacet\nfacet normal 0 0 0\nouter loop\nvertex 20 0 0\nvertex 30 10 0\nvertex 20 10 0\nendloop\nendfacet\nfacet normal 0 0 0\nouter loop\nvertex 30 0 0\nvertex 40 0 0\nvertex 40 10 0\nendloop\nendfacet\nfacet normal 0 0 0\nouter loop\nvertex 30 0 0\nvertex 40 10 0\nvertex 30 10 0\nendloop\nendfacet\nfacet normal 0 0 0\nouter loop\nvertex 0 10 0\nvertex 10 10 0\nvertex 10 20 0\nendloop\nendfacet\nfacet normal 0 0 0\nouter loop\nvertex 0 10 0\nvertex 10 20 0\nvertex 0 20 0\nendloop\nendfacet\nfacet normal 0 0 0\nouter loop\nvertex 10 10 0\nvertex 20 10 0\nvertex 20 20 0\nendloop\nendfacet\nfacet normal 0 0 0\nouter loop\nvertex 10 10 0\nvertex 20 20 0\nvertex 14.99929289 15.00070711 0\nendloop\nendfacet\nfacet normal 0 0 0\nouter loop\nvertex 20 20 0\nvertex 10 20 0\nvertex 14.99929289 15.00070711 0\nendloop\nendfacet\nfacet normal 0 0 0\nouter loop\nvertex 10 20 0\nvertex 10 10 0\nvertex 14.99929289 15.00070711 0\nendloop\nendfacet\nfacet normal 0 0 0\nouter loop\nvertex 20 10 0\nvertex 30 10 0\nvertex 30 20 0\nendloop\nendfacet\nfacet normal 0 0 0\nouter loop\nvertex 20 10 0\nvertex 30 20 0\nvertex 20 20 0\nendloop\nendfacet\nfacet normal 0 0 0\nouter loop\nvertex 30 10 0\nvertex 40 10 0\nvertex 40 20 0\nendloop\nendfacet\nfacet normal 0 0 0\nouter loop\nvertex 30 10 0\nvertex 40 20 0\nvertex 30 20 0\nendloop\nendfacet\nfacet normal 0 0 0\nouter loop\nvertex 0 20 0\nvertex 10 20 0\nvertex 10 30 0\nendloop\nendfacet\nfacet normal 0 0 0\nouter loop\nvertex 0 20 0\nvertex 10 30 0\nvertex 0 30 0\nendloop\nendfacet\nfacet normal 0 0 0\nouter loop\nvertex 10 20 0\nvertex 20 20 0\nvertex 20 30 0\nendloop\nendfacet\nfacet normal 0 0 0\nouter loop\nvertex 10 20 0\nvertex 20 30 0\nvertex 10 30 0\nendloop\nendfacet\nfacet normal 0 0 0\nouter loop\nvertex 20 20 0\nvertex 30 20 0\nvertex 30 30 0\nendloop\nendfacet\nfacet normal 0 0 0\nouter loop\nvertex 20 20 0\nvertex 30 30 0\nvertex 20 30 0\nendloop\nendfacet\nfacet normal 0 0 0\nouter loop\nvertex 30 20 0\nvertex 40 20 0\nvertex 40 30 0\nendloop\nendfacet\nfacet normal 0 0 0\nouter loop\nvertex 30 20 0\nvertex 40 30 0\nvertex 30 30 0\nendloop\nendfacet\nfacet normal 0 0 0\nouter loop\nvertex 0 30 0\nvertex 10 30 0\nvertex 10 40 0\nendloop\nendfacet\nfacet normal 0 0 0\nouter loop\nvertex 0 30 0\nvertex 10 40 0\nvertex 0 40 0\nendloop\nendfacet\nfacet normal 0 0 0\nouter loop\nvertex 10 30 0\nvertex 20 30 0\nvertex 20 40 0\nendloop\nendfacet\nfacet normal 0 0 0\nouter loop\nvertex 10 30 0\nvertex 20 40 0\nvertex 10 40 0\nendloop\nendfacet\nfacet normal 0 0 0\nouter loop\nvertex 20 30 0\nvertex 30 30 0\nvertex 30 40 0\nendloop\nendfacet\nfacet normal 0 0 0\nouter loop\nvertex 20 30 0\nvertex 30 40 0\nvertex 20 40 0\nendloop\nendfacet\nfacet normal 0 0 0\nouter loop\nvertex 30 30 0\nvertex 40 30 0\nvertex 40 40 0\nendloop\nendfacet\nfacet normal 0 0 0\nouter loop\nvertex 30 30 0\nvertex 40 40 0\nvertex 30 40 0\nendloop\nendfacet\nendsolid mesh\n"
+   }
+  },
+  {
+   "call": "nx_import_mesh",
+   "setup": true,
+   "save": "t",
+   "args": {
+    "path": "$run/facet_defects_thin.stl",
+    "units": "mm"
+   }
+  },
+  {
+   "call": "nx_edit_facet_defects",
+   "intent": "A 40 x 40 plate of 34 facets, one of them 14.1 long and 0.001 high: gone, the area stays 1600",
+   "save": "r",
+   "args": {
+    "body": "$t.data.bodies.0.body.id",
+    "method": "repair"
+   },
+   "expect": {
+    "mutation_outcome": "committed",
+    "data.before.facets": 34,
+    "data.faults_before.degenerate_facets": 1,
+    "data.faults_before.folded_edges": 0,
+    "data.faults_after.degenerate_facets": 0,
+    "data.faults_after.folded_edges": 0,
+    "data.faults_after.crossing_facets": 0,
+    "data.faults_after.flipped_facets": 0,
+    "data.faults_after.slits": 0,
+    "data.after.holes": 1,
+    "data.after.area": {
+     "close": 1600,
+     "tol": 0.05
+    }
+   }
+  },
+  {
+   "call": "nx_edit_facet_defects",
+   "intent": "Nothing is left to repair: refused before NX opens its modal box",
+   "args": {
+    "body": "$r.data.body.id",
+    "method": "repair"
+   },
+   "expect": {
+    "ok": false,
+    "error.code": "NX_WRONG_GEOMETRY",
+    "error.field": "/body",
+    "mutation_outcome": "not_started"
+   }
+  },
+  {
+   "call": "nx_measure_facet_body",
+   "intent": "The refused mesh is as it was",
+   "args": {
+    "body": "$r.data.body.id"
+   },
+   "expect": {
+    "data.area": {
+     "close": 1600,
+     "tol": 0.05
+    },
+    "data.degenerate_facets": 0
+   }
+  },
+  {
+   "call": "nx_upload_file",
+   "setup": true,
+   "args": {
+    "path": "$run/facet_defects_needle.stl",
+    "content": "solid mesh\nfacet normal 0 0 0\nouter loop\nvertex 0 0 0\nvertex 40 0 0\nvertex 20 0.01 0\nendloop\nendfacet\nfacet normal 0 0 0\nouter loop\nvertex 40 0 0\nvertex 40 20 0\nvertex 20 0.01 0\nendloop\nendfacet\nfacet normal 0 0 0\nouter loop\nvertex 40 20 0\nvertex 0 20 0\nvertex 20 0.01 0\nendloop\nendfacet\nfacet normal 0 0 0\nouter loop\nvertex 0 20 0\nvertex 0 0 0\nvertex 20 0.01 0\nendloop\nendfacet\nendsolid mesh\n"
+   }
+  },
+  {
+   "call": "nx_import_mesh",
+   "setup": true,
+   "save": "n",
+   "args": {
+    "path": "$run/facet_defects_needle.stl",
+    "units": "mm"
+   }
+  },
+  {
+   "call": "nx_edit_facet_defects",
+   "intent": "One facet of four is a needle: NX's analysis would open a modal box, so it is not asked",
+   "args": {
+    "body": "$n.data.bodies.0.body.id",
+    "method": "repair"
+   },
+   "expect": {
+    "ok": false,
+    "error.code": "NX_WRONG_GEOMETRY",
+    "error.field": "/body",
+    "error.details.needles": 1,
+    "mutation_outcome": "not_started"
+   }
+  }
+ ]
+}

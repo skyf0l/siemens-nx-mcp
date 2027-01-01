@@ -19,12 +19,12 @@
   "nx_build": "2406.9160",
   "sources": {
     "nx_list_view_edges": "ce634bb7086ee3a1b4770f69f0009f9fc125eb2229d3f5990fb8b756ebf3d8b1",
-    "nx_create_drawing_view": "427bcf89de9f2baeef97b5fd5f82f504a5ddcba003bf744f988038d12517107a",
-    "nx_edit_drawing_view": "427bcf89de9f2baeef97b5fd5f82f504a5ddcba003bf744f988038d12517107a",
-    "nx_get_drawing_view": "427bcf89de9f2baeef97b5fd5f82f504a5ddcba003bf744f988038d12517107a",
+    "nx_create_drawing_view": "b37d371b829405afdc99bba3486352ac3b23ab4024e9fd4e2c6b4aa91ae2ccb3",
+    "nx_edit_drawing_view": "b37d371b829405afdc99bba3486352ac3b23ab4024e9fd4e2c6b4aa91ae2ccb3",
+    "nx_get_drawing_view": "b37d371b829405afdc99bba3486352ac3b23ab4024e9fd4e2c6b4aa91ae2ccb3",
     "nx_set_view_settings": "57242da9c8f15b3dcc08c8d28866ddd78bc27671e5ba81b064e12dff94ce52dd"
   },
-  "recorded": "2026-10-19T12:45:10Z",
+  "recorded": "2026-12-31T16:55:33Z",
   "passed": true,
   "checks": 38,
   "failed_checks": 0,

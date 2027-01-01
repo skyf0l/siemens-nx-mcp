@@ -1,0 +1,69 @@
+{
+  "format": 2,
+  "scenario": "acceptance/sheet_metal/conversion_relief.json",
+  "scenario_sha256": "89862b7045465171857fc6c38ce16f16d696316ca27b6a5e0b5da592daa2df96",
+  "domain": "sheet_metal",
+  "covers": {
+    "nx_create_sheet_metal_conversion": []
+  },
+  "nx_version": "v2406",
+  "nx_build": "2406.9160",
+  "sources": {
+    "nx_create_sheet_metal_conversion": "bd172f2a500af330c8d6828b47ccbcb75bebeae82ae17eb52a7d90bcb7f7139c"
+  },
+  "recorded": "2027-01-01T02:56:38Z",
+  "passed": true,
+  "checks": 8,
+  "failed_checks": 0,
+  "steps": [
+    {
+      "index": 1,
+      "call": "nx_create_part",
+      "setup": true,
+      "passed": true,
+      "checks": 0
+    },
+    {
+      "index": 2,
+      "call": "nx_activate_application",
+      "setup": true,
+      "passed": true,
+      "checks": 0
+    },
+    {
+      "index": 3,
+      "call": "nx_set_sheet_metal_defaults",
+      "setup": true,
+      "passed": true,
+      "checks": 0
+    },
+    {
+      "index": 4,
+      "call": "nx_create_primitive",
+      "setup": true,
+      "passed": true,
+      "checks": 0
+    },
+    {
+      "index": 5,
+      "call": "nx_create_primitive",
+      "setup": true,
+      "passed": true,
+      "checks": 0
+    },
+    {
+      "index": 6,
+      "call": "nx_find_geometry",
+      "setup": true,
+      "passed": true,
+      "checks": 0
+    },
+    {
+      "index": 7,
+      "call": "nx_create_sheet_metal_conversion",
+      "setup": false,
+      "passed": true,
+      "checks": 8
+    }
+  ]
+}

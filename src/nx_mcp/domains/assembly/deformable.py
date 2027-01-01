@@ -455,11 +455,10 @@ def nx_set_component_deformation(
     values: Annotated[list[DeformValue], Items(1, MAX_VARYING)],
 ) -> DeformData:
     """Deform a direct component of a deformable part: set its varying expressions for this
-    occurrence only, not the part file. Creates or edits the deformation. A value
-    is a number, '70 mm' or a formula of assembly expressions ('hatch_len - 40', followed on
+    occurrence only, not the part file. Creates or edits it. A value is a number,
+    '70 mm' or a formula of assembly expressions ('hatch_len - 40', followed on
     update). Values outside min/max are refused; nx_update_assembly warns when a formula
-    drives one out later. The deformed shape is assembly bodies (bodies); the component then
-    shows none."""
+    drives one out later. The deformed shape becomes assembly bodies, not the component's."""
     wanted: dict[str, str] = {}
     for i, item in enumerate(values):
         name = item["expression"]

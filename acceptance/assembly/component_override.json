@@ -1,0 +1,32 @@
+{
+ "covers": {"nx_set_component_override": ["position", "remove_position", "arrangement"]},
+ "part": "new",
+ "steps": [
+  {"call": "nx_create_part", "setup": true, "args": {"path": "$run/ov/ov_rod.prt", "units": "mm"}},
+  {"call": "nx_create_primitive", "setup": true, "args": {"part": "ov_rod", "length": 10, "width": 10, "height": 40}},
+  {"call": "nx_save_part", "setup": true, "args": {"part": "ov_rod"}},
+  {"call": "nx_create_part", "setup": true, "args": {"path": "$run/ov/ov_sub.prt", "units": "mm"}},
+  {"call": "nx_create_component", "setup": true, "save": "OWN", "args": {"part": "ov_sub", "path": "$run/ov/ov_rod.prt", "name": "ROD", "pose": {"translation": [10, 0, 0]}}},
+  {"call": "nx_create_arrangement", "setup": true, "args": {"part": "ov_sub", "name": "OUT"}},
+  {"call": "nx_set_arrangement_component", "setup": true, "args": {"part": "ov_sub", "arrangement": "OUT", "component": "$OWN.data.component.id", "pose": {"translation": [35, 0, 0]}}},
+  {"call": "nx_save_part", "setup": true, "args": {"part": "ov_sub"}},
+  {"call": "nx_create_part", "setup": true, "args": {"path": "$part", "units": "mm"}},
+  {"call": "nx_create_component", "setup": true, "save": "SUB1", "args": {"part": "$part", "path": "$run/ov/ov_sub.prt", "name": "SUB1", "pose": {"translation": [100, 0, 0]}}},
+  {"call": "nx_create_component", "setup": true, "save": "SUB2", "args": {"part": "$part", "path": "$run/ov/ov_sub.prt", "name": "SUB2", "pose": {"translation": [0, 200, 0], "rotation": {"axis": "z", "angle": 90}}}},
+  {"call": "nx_list_components", "save": "rods", "args": {"part": "$part", "name_contains": "ROD", "include_poses": true}, "expect": {"data.items": {"count": 2}, "data.items.0.translation": {"close": [110, 0, 0], "tol": 1e-06}, "data.items.1.translation": {"close": [0, 210, 0], "tol": 1e-06}}},
+  {"call": "nx_set_component_override", "args": {"component": "$SUB1.data.component.id", "action": "arrangement", "arrangement": "NOPE"}, "expect": {"error.code": "NX_NOT_FOUND", "error.field": "/arrangement", "mutation_outcome": "not_started"}},
+  {"call": "nx_set_component_override", "args": {"component": "$SUB1.data.component.id", "action": "arrangement", "arrangement": "OUT"}, "expect": {"mutation_outcome": "committed", "data.used_arrangement": "OUT", "data.previous_arrangement": "Arrangement 1", "data.moved": {"count": 1}, "data.moved.0.path": "SUB1/ROD", "data.moved.0.translation": {"close": [135, 0, 0], "tol": 1e-06}}},
+  {"call": "nx_undo_operation", "args": {"part": "$part", "mode": "compensate"}, "expect": {"ok": true, "data.compensated": true, "data.restored.0": {"matches": "back to arrangement Arrangement 1"}}},
+  {"call": "nx_set_component_override", "args": {"component": "$SUB1.data.component.id", "action": "position", "pose": {"translation": [0, 0, 0]}}, "expect": {"error.code": "NX_INVALID_ARGUMENT", "error.field": "/component", "mutation_outcome": "not_started"}},
+  {"call": "nx_set_component_override", "args": {"component": "$rods.data.items.0.id", "action": "remove_position"}, "expect": {"error.code": "NX_INVALID_ARGUMENT", "error.field": "/component", "mutation_outcome": "not_started"}},
+  {"call": "nx_set_component_override", "args": {"component": "$rods.data.items.0.id", "action": "position", "pose": {"translation": [150, 0, 20], "rotation": {"axis": "z", "angle": 90}}}, "expect": {"mutation_outcome": "committed", "data.overridden": true, "data.component.translation": {"close": [150, 0, 20], "tol": 1e-06}, "data.component.rotation": {"close": [[0, -1, 0], [1, 0, 0], [0, 0, 1]], "tol": 1e-06}, "data.moved": {"count": 1}}},
+  {"call": "nx_get_component", "args": {"component": "$rods.data.items.0.id", "include": ["placement"]}, "expect": {"data.position_override.type": "explicit"}},
+  {"call": "nx_list_components", "args": {"part": "$part", "name_contains": "ROD", "include_poses": true}, "expect": {"data.items.0.translation": {"close": [150, 0, 20], "tol": 1e-06}, "data.items.1.translation": {"close": [0, 210, 0], "tol": 1e-06}}},
+  {"call": "nx_list_components", "args": {"part": "ov_sub", "include_poses": true}, "expect": {"data.items.0.translation": {"close": [10, 0, 0], "tol": 1e-06}}},
+  {"call": "nx_set_component_override", "args": {"component": "$rods.data.items.0.id", "action": "remove_position"}, "expect": {"mutation_outcome": "committed", "data.overridden": false, "data.component.translation": {"close": [110, 0, 0], "tol": 1e-06}, "data.component.rotation": {"close": [[1, 0, 0], [0, 1, 0], [0, 0, 1]], "tol": 1e-06}}},
+  {"call": "nx_set_component_override", "args": {"component": "$SUB1.data.component.id", "action": "arrangement", "arrangement": "OUT"}, "expect": {"mutation_outcome": "committed", "data.used_arrangement": "OUT", "data.moved.0.translation": {"close": [135, 0, 0], "tol": 1e-06}}},
+  {"call": "nx_set_component_override", "args": {"component": "$rods.data.items.0.id", "action": "position", "pose": {"translation": [150, 0, 20]}}, "expect": {"mutation_outcome": "committed", "data.overridden": true, "data.component.translation": {"close": [150, 0, 20], "tol": 1e-06}}},
+  {"call": "nx_set_component_override", "args": {"component": "$rods.data.items.0.id", "action": "remove_position"}, "expect": {"mutation_outcome": "committed", "data.overridden": false, "data.component.translation": {"close": [135, 0, 0], "tol": 1e-06}}},
+  {"call": "nx_list_components", "args": {"part": "$part", "name_contains": "ROD", "include_poses": true}, "expect": {"data.items.0.translation": {"close": [135, 0, 0], "tol": 1e-06}, "data.items.1.translation": {"close": [0, 210, 0], "tol": 1e-06}}}
+ ]
+}

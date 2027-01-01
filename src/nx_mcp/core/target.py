@@ -12,8 +12,8 @@ do because the handler only reports it; a resolver marked ``yields_to_part``, th
 a batch or preview, gives way to a ``part`` key, and so does a part the resolver takes from
 session state rather than the call's arguments: :func:`_from_state`), then the references' part (an
 occurrence pins its prototype's owner, except under ``target="assembly"`` and for components, which pin the assembly)
-and the ``part`` key (a loaded part's file name with or without ``.prt``, its workspace
-path or ``p:N``; a ``part`` that contradicts the references is ``NX_WRONG_PART_CONTEXT``,
+and the ``part`` key (a loaded part's file name with or without ``.prt``, a motion
+simulation's with ``.sim``, its workspace path or ``p:N``; a ``part`` that contradicts the references is ``NX_WRONG_PART_CONTEXT``,
 reads included), then the parent call's part (a redo's own calls), then the work part.
 
 One rule, no mode and no hidden state: a call without refs and without ``part`` acts on
@@ -47,6 +47,7 @@ from nx_mcp.core.validate import get_at, pointer
 CALL_KEYS = ("part", "expires_at", "caller")
 CALLER_ID_MAX = 200
 PART_TEXT_MAX = 260
+PART_SUFFIXES = (".prt", ".sim")  # a part file; a motion simulation is a part of its own
 LISTED = 10  # parts a hint or details list
 # Reference kinds that decide the target when references span parts.
 DECIDERS = {
@@ -314,7 +315,8 @@ def _close(services, loaded, text: str) -> tuple[str, list]:
 
 def part_from_text(services, text: str, field: str = "/part"):
     """The loaded part ``text`` names: ``p:N``, a workspace path, or a file name with or
-    without ``.prt`` (``bracket.v2`` is ``bracket.v2.prt``, never ``bracket.prt``)."""
+    without ``.prt`` (``bracket.v2`` is ``bracket.v2.prt``, never ``bracket.prt``). A motion
+    simulation is named with its ``.sim``."""
     loaded = list(services.parts() or [])
     text = text.strip()
     if re.match(REF_PATTERN, text):
@@ -330,7 +332,11 @@ def part_from_text(services, text: str, field: str = "/part"):
                     f"(e.g. {EXAMPLE}) or p:N from nx_list_parts"
                 )
             raise
-    name = text if text.casefold().endswith(".prt") else text + ".prt"
+    name = text if text.casefold().endswith(PART_SUFFIXES) else text + ".prt"
+    if name.casefold().endswith(".sim"):  # "bracket.sim" may also be the stem of a .prt
+        files = {file_name(p).casefold() for p in loaded}
+        base = re.split(r"[/\\]", name)[-1].casefold()
+        name += ".prt" if base not in files and base + ".prt" in files else ""
     on_disk = False
     if re.search(r"[/\\:]", text):  # a path: inside the workspace only, never by stem
         try:

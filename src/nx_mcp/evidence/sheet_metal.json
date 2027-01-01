@@ -1,13 +1,93 @@
 {
-  "nx_create_sheet_metal_feature": {
+  "nx_analyze_nesting": {
+    "v2406": {
+      "checks": 19,
+      "nx_build": "2406.9160",
+      "recorded": "2026-12-31T17:07:26Z",
+      "scenario": "acceptance/sheet_metal/nesting.json",
+      "scenario_sha256": "aa78e08c33d00663b5bdf1988380bb31887213a2965bc44bcf3965c530249306",
+      "source_sha256": "b1e807b80360207ad38aa0a4d7e6dac87e7207acdd689d61b477ad8019810b3c",
+      "variants": []
+    }
+  },
+  "nx_create_aerospace_flange": {
+    "v2406": {
+      "checks": 22,
+      "nx_build": "2406.9160",
+      "recorded": "2027-01-01T02:56:35Z",
+      "scenario": "acceptance/sheet_metal/aerospace_two_flanges.json",
+      "scenario_sha256": "c56cda18850a0d985f1179de067dfe948fd7482b310566def2fd7c8974b4f1df",
+      "source_sha256": "3bd4171dd0929885d1d4a220d4e9ae25865c6cef716c08ebb765f601b6aca899",
+      "variants": [
+        "flange",
+        "reform",
+        "unform"
+      ]
+    }
+  },
+  "nx_create_detailed_flange": {
+    "v2406": {
+      "checks": 5,
+      "nx_build": "2406.9160",
+      "recorded": "2027-01-01T02:56:43Z",
+      "scenario": "acceptance/sheet_metal/detailed_flange_relief.json",
+      "scenario_sha256": "89f98a0a66628a0fd9022550d66cc45b8db2592ab8c7aaa283e3c38fc0142e90",
+      "source_sha256": "91be14143610295f243632e461b9cd599758ea6c6601b5d1de9306d5c8ad4f78",
+      "variants": [
+        "at_end",
+        "both_ends",
+        "center",
+        "from_end",
+        "full"
+      ]
+    }
+  },
+  "nx_create_flexible_cable": {
+    "v2406": {
+      "checks": 29,
+      "nx_build": "2406.9160",
+      "recorded": "2026-12-31T17:06:44Z",
+      "scenario": "acceptance/sheet_metal/flexible_cable.json",
+      "scenario_sha256": "15b5a9a04bb7f18b1a338b9f5aec863e834950fdaae2cbe011254bdc645b8706",
+      "source_sha256": "f283d6b1e66f21ea9b15c821189f44b7732313ab5a92a5d8cb04a31a78815ed7",
+      "variants": []
+    }
+  },
+  "nx_create_sheet_metal_callout": {
     "v2406": {
       "checks": 11,
       "nx_build": "2406.9160",
-      "recorded": "2026-10-19T11:06:40Z",
-      "scenario": "acceptance/sheet_metal/three_bend_corner.json",
-      "scenario_sha256": "fe0be90a3540b4c56acda34e47216997b5224d8ac99422567aefc59f10cd21ff",
-      "source_sha256": "5bcc6534bc661ee7fcbf023cd40259cc879fc6e62dbfd213500cdcccb104b823",
+      "recorded": "2026-12-31T23:05:48Z",
+      "scenario": "acceptance/sheet_metal/callout.json",
+      "scenario_sha256": "9ec010d5a1501812393b449b64a20c847ae653052eece3c1d17f57da8f343501",
+      "source_sha256": "9b2794125e84ff8a5641a43050985d1cacd3ea166e7da914724d12661f622c3a",
       "variants": [
+        "bend",
+        "body"
+      ]
+    }
+  },
+  "nx_create_sheet_metal_conversion": {
+    "v2406": {
+      "checks": 7,
+      "nx_build": "2406.9160",
+      "recorded": "2026-12-31T03:49:39Z",
+      "scenario": "acceptance/sheet_metal/conversion_sharp.json",
+      "scenario_sha256": "172761c9da3b86eab8ed6c539cab94a4e1b7442362384acf298cf3b53305376e",
+      "source_sha256": "bd172f2a500af330c8d6828b47ccbcb75bebeae82ae17eb52a7d90bcb7f7139c",
+      "variants": []
+    }
+  },
+  "nx_create_sheet_metal_feature": {
+    "v2406": {
+      "checks": 4,
+      "nx_build": "2406.9160",
+      "recorded": "2027-01-01T00:51:14Z",
+      "scenario": "acceptance/sheet_metal/variational_flange.json",
+      "scenario_sha256": "5a69511bc0b44ce15807722e79c196c45e7a741cdb8ac6f4676301d77420cd28",
+      "source_sha256": "dff8fe06299f8d78c89dfa0a7bd377e9637f14679f9785730703e1295fba7756",
+      "variants": [
+        "advanced_flange",
         "bead",
         "bend",
         "bend_taper",
@@ -27,6 +107,8 @@
         "gusset",
         "hem",
         "jog",
+        "joggle",
+        "lightening_cutout",
         "lofted_flange",
         "louver",
         "normal_cutout",
@@ -37,15 +119,38 @@
         "solid_punch",
         "tab",
         "three_bend_corner",
-        "unbend"
+        "unbend",
+        "variational_flange"
       ]
+    }
+  },
+  "nx_edit_bend_sequence": {
+    "v2406": {
+      "checks": 12,
+      "nx_build": "2406.9160",
+      "recorded": "2026-12-30T23:11:45Z",
+      "scenario": "acceptance/sheet_metal/bend_sequence.json",
+      "scenario_sha256": "21eaa71303f4ecf24cfb90227cc5383a18802fd05338aef8a53b57ceb9d994e8",
+      "source_sha256": "660f2f6931120fbeb4a46162a9d43de6cf42479c6c45a11fc9891673f80b14b1",
+      "variants": []
+    }
+  },
+  "nx_edit_flat_pattern": {
+    "v2406": {
+      "checks": 27,
+      "nx_build": "2406.9160",
+      "recorded": "2027-01-01T03:11:06Z",
+      "scenario": "acceptance/sheet_metal/flat_pattern_edit.json",
+      "scenario_sha256": "b98a224d8b73f22c1a6741d36e593e23a09d6aacf940b3bfcaef3ce16e088139",
+      "source_sha256": "6917baac9f48298bb884ca2525e5972fee93b88ee0542de9d1ae53d3a646fcc4",
+      "variants": []
     }
   },
   "nx_export_bend_list": {
     "v2406": {
       "checks": 43,
       "nx_build": "2406.9160",
-      "recorded": "2026-10-19T11:05:18Z",
+      "recorded": "2027-01-01T01:01:58Z",
       "scenario": "acceptance/sheet_metal/default_followers.json",
       "scenario_sha256": "8331124dc8721d3dc071663a98c38c3d255a3c454bdff3ee5a56eb54c7f767ac",
       "source_sha256": "1e4908a6b8519d5893a8fede38a67c96a81bbea1f3ed46273f0a1cf98a0e7f3a",
@@ -56,7 +161,7 @@
     "v2406": {
       "checks": 14,
       "nx_build": "2406.9160",
-      "recorded": "2026-10-19T11:06:11Z",
+      "recorded": "2027-01-01T00:49:35Z",
       "scenario": "acceptance/sheet_metal/inch.json",
       "scenario_sha256": "068e2ea6b438fb6885532ecc0ab27981957cc46092d2ac9992e9301ff7816124",
       "source_sha256": "40ecad55fd6619c0fc0802f835521b76e22b7f7636f9723f96d6d637ce864aa9",
@@ -67,10 +172,21 @@
     "v2406": {
       "checks": 43,
       "nx_build": "2406.9160",
-      "recorded": "2026-10-19T11:05:18Z",
+      "recorded": "2027-01-01T01:01:58Z",
       "scenario": "acceptance/sheet_metal/default_followers.json",
       "scenario_sha256": "8331124dc8721d3dc071663a98c38c3d255a3c454bdff3ee5a56eb54c7f767ac",
       "source_sha256": "1e4908a6b8519d5893a8fede38a67c96a81bbea1f3ed46273f0a1cf98a0e7f3a",
+      "variants": []
+    }
+  },
+  "nx_get_flat_pattern": {
+    "v2406": {
+      "checks": 27,
+      "nx_build": "2406.9160",
+      "recorded": "2027-01-01T03:11:06Z",
+      "scenario": "acceptance/sheet_metal/flat_pattern_edit.json",
+      "scenario_sha256": "b98a224d8b73f22c1a6741d36e593e23a09d6aacf940b3bfcaef3ce16e088139",
+      "source_sha256": "6917baac9f48298bb884ca2525e5972fee93b88ee0542de9d1ae53d3a646fcc4",
       "variants": []
     }
   },
@@ -78,7 +194,7 @@
     "v2406": {
       "checks": 14,
       "nx_build": "2406.9160",
-      "recorded": "2026-10-19T11:06:11Z",
+      "recorded": "2027-01-01T00:49:35Z",
       "scenario": "acceptance/sheet_metal/inch.json",
       "scenario_sha256": "068e2ea6b438fb6885532ecc0ab27981957cc46092d2ac9992e9301ff7816124",
       "source_sha256": "5264c1fc98bed0eee71c44115494ef2bb2997bfced8713ee352c1bb7094d0e9f",
@@ -89,7 +205,7 @@
     "v2406": {
       "checks": 25,
       "nx_build": "2406.9160",
-      "recorded": "2026-10-19T11:05:43Z",
+      "recorded": "2027-01-01T01:02:15Z",
       "scenario": "acceptance/sheet_metal/flat_pattern_axes.json",
       "scenario_sha256": "eb69e2e8b0ed051ac2e879cd39be3e869928a3aae7e66aecde22a2e8bbd94b66",
       "source_sha256": "c51770958a272fb8e6af24a00d630b921e8709f53e9f369fb36bdda5961c1c99",
@@ -100,7 +216,7 @@
     "v2406": {
       "checks": 14,
       "nx_build": "2406.9160",
-      "recorded": "2026-10-19T11:06:11Z",
+      "recorded": "2027-01-01T00:49:35Z",
       "scenario": "acceptance/sheet_metal/inch.json",
       "scenario_sha256": "068e2ea6b438fb6885532ecc0ab27981957cc46092d2ac9992e9301ff7816124",
       "source_sha256": "c51770958a272fb8e6af24a00d630b921e8709f53e9f369fb36bdda5961c1c99",

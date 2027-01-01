@@ -1,0 +1,24 @@
+{
+ "covers": {
+  "nx_check_sheet_boundaries": []
+ },
+ "fixture": null,
+ "part": "new",
+ "steps": [
+  {"call": "nx_create_part", "setup": true, "args": {"path": "$part", "units": "mm"}},
+  {"call": "nx_check_sheet_boundaries", "intent": "No sheet body yet", "args": {}, "expect": {"error.code": "NX_NOT_FOUND", "error.field": "/bodies"}},
+  {"call": "nx_create_sketch", "setup": true, "save": "s1_sk", "args": {"placement": {"principal": "xy"}}},
+  {"call": "nx_create_sketch_curves", "setup": true, "args": {"sketch": "$s1_sk.data.sketch.id", "curves": [{"type": "line", "start": [0, 0], "end": [20, 0]}]}},
+  {"call": "nx_finish_sketch", "setup": true, "args": {"sketch": "$s1_sk.data.sketch.id"}},
+  {"call": "nx_create_extrude", "setup": true, "save": "s1", "args": {"sketch": "$s1_sk.data.sketch.id", "end": 10}},
+  {"call": "nx_create_sketch", "setup": true, "save": "s2_sk", "args": {"placement": {"principal": "xy"}}},
+  {"call": "nx_create_sketch_curves", "setup": true, "args": {"sketch": "$s2_sk.data.sketch.id", "curves": [{"type": "line", "start": [20.03, 0], "end": [40, 0]}]}},
+  {"call": "nx_finish_sketch", "setup": true, "args": {"sketch": "$s2_sk.data.sketch.id"}},
+  {"call": "nx_create_extrude", "setup": true, "save": "s2", "args": {"sketch": "$s2_sk.data.sketch.id", "end": 10}},
+  {"call": "nx_check_sheet_boundaries", "intent": "Two 10 high sheets, 20 and 19.97 long: one closed loop each", "args": {}, "expect": {"mutation_outcome": "not_applicable", "data.watertight": false, "data.bodies_checked": 2, "data.free_edges": 8, "data.loop_count": 2, "data.total_length": {"close": 119.94, "tol": 0.001}, "data.loops.0.length": {"close": 60, "tol": 0.001}, "data.loops.0.closed": true, "data.loops.0.edge_count": 4}},
+  {"call": "nx_check_sheet_boundaries", "intent": "The facing edges meet within 0.05: 6 rim edges stay open", "args": {"gap_tolerance": 0.05}, "expect": {"mutation_outcome": "not_applicable", "data.sewable": false, "data.unmatched_edges": 6, "data.gaps.6.matched": true, "data.gaps.6.max_gap": {"close": 0.03, "tol": 0.001}, "data.gaps.7.max_gap": {"close": 0.03, "tol": 0.001}}},
+  {"call": "nx_check_sheet_boundaries", "intent": "0.03 is too wide for 0.02", "args": {"gap_tolerance": 0.02}, "expect": {"mutation_outcome": "not_applicable", "data.unmatched_edges": 8}},
+  {"call": "nx_create_primitive", "setup": true, "save": "solid", "args": {"shape": "block", "length": 10, "width": 10, "height": 10, "origin": [0, 50, 0]}},
+  {"call": "nx_check_sheet_boundaries", "intent": "A solid has no boundary", "args": {"bodies": ["$solid.data.bodies.0.id"]}, "expect": {"error.code": "NX_WRONG_GEOMETRY", "error.field": "/bodies/0"}}
+ ]
+}

@@ -21,6 +21,7 @@ NX 2406 findings encoded here:
 from __future__ import annotations
 
 import contextlib
+import re
 from typing import Annotated, Literal, TypedDict, cast
 
 from nx_mcp.core.catalogue import restorer, tool
@@ -209,6 +210,7 @@ def table_info(tx, obj, kind=None):
             out["row_height"] = float(tab.AskRowHeight(tab.AskNthRow(tag, 0))) / scale
     if tag is not None and kind not in ("hole", "bend"):
         _warn_wrapped(tx, tag, out.get("rows") or [])
+        _warn_zeros(tx, tag, out.get("rows") or [])
     return out
 
 
@@ -229,6 +231,21 @@ def _warn_wrapped(tx, tag, rows):
             f"NX wraps {len(wrapped)} cell(s) whose text is wider than its column (row {i}, "
             f"column {j}: {raw[i][j]!r}); rows show the wrapped text. Widen widths {columns}",
         )
+
+
+def _warn_zeros(tx, tag, rows):
+    """Warn about cells holding a zero that NX shows as a dash or an empty cell (the table's
+    zero display setting)."""
+    raw = cells(tx, tag, raw=True)
+    for i, (shown, stored) in enumerate(zip(rows, raw, strict=False)):
+        for j, (text, value) in enumerate(zip(shown, stored, strict=False)):
+            if text.strip() in ("", "-") and re.fullmatch(r"0+(\.0*)?", value.strip()):
+                tx.warn(
+                    "NX_NOTE",
+                    f"NX shows the zero in row {i}, column {j} as {text!r} (the table's zero "
+                    "display setting); the cell holds 0",
+                )
+                return
 
 
 def _warn_views(tx, out, sheet):

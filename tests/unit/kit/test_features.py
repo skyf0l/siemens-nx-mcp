@@ -30,6 +30,16 @@ def test_states_tell_user_suppression_from_rolled_back_features():
     assert got == {1: (False, True), 2: (True, True), 3: (False, False)}
 
 
+def test_a_suppress_expression_suppresses_too():
+    found = [_feature(tag, tag) for tag in (1, 2, 3)]
+    masks = {1: 0, 2: features.BY_EXPRESSION, 3: features.BY_EXPRESSION | features.USER_SUPPRESSED}
+    tx = NS(uf=NS(Modeling=NS(AskSuppressFeature=lambda tag: masks[tag])))
+    got = {t: s for t, (_f, s, _a) in features.states(tx, NS(Features=found)).items()}
+    assert got == {1: False, 2: True, 3: True}
+    assert [features.by_expression(tx, f) for f in found] == [False, True, True]
+    assert not features.by_expression(NS(uf=NS()), found[1])
+
+
 def test_alerts_read_warnings_in_order_without_repeats_and_never_raise():
     missed = "One or more tools did not intersect the target."
     f = NS(

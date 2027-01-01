@@ -1,0 +1,585 @@
+{
+ "covers": {
+  "nx_edit_subdivision_shell": [
+   "fill",
+   "bridge",
+   "sew",
+   "mirror"
+  ]
+ },
+ "fixture": null,
+ "part": "new",
+ "steps": [
+  {
+   "call": "nx_create_part",
+   "setup": true,
+   "args": {
+    "path": "$part",
+    "units": "mm"
+   }
+  },
+  {
+   "call": "nx_create_subdivision_primitive",
+   "setup": true,
+   "save": "a",
+   "args": {
+    "shape": "block",
+    "length": 100,
+    "width": 100,
+    "height": 100,
+    "origin": [
+     0,
+     0,
+     0
+    ]
+   },
+   "expect": {
+    "mutation_outcome": "committed",
+    "data.cage.vertices": 8,
+    "data.cage.faces": 6,
+    "data.cage.open_edges": 0
+   }
+  },
+  {
+   "call": "nx_edit_subdivision_faces",
+   "setup": true,
+   "args": {
+    "feature": "$a.data.feature.id",
+    "operation": "delete",
+    "faces": [
+     0
+    ]
+   },
+   "expect": {
+    "mutation_outcome": "committed",
+    "data.cage.vertices": 8,
+    "data.cage.faces": 5,
+    "data.cage.open_edges": 4
+   }
+  },
+  {
+   "call": "nx_get_subdivision_cage",
+   "setup": true,
+   "save": "ac",
+   "args": {
+    "feature": "$a.data.feature.id"
+   }
+  },
+  {
+   "call": "nx_edit_subdivision_shell",
+   "intent": "The missing face closed again: a solid",
+   "args": {
+    "feature": "$a.data.feature.id",
+    "operation": "fill",
+    "edge": "$ac.data.open_edges.0"
+   },
+   "expect": {
+    "mutation_outcome": "committed",
+    "data.cage.vertices": 8,
+    "data.cage.faces": 6,
+    "data.cage.open_edges": 0,
+    "data.sheet": false
+   }
+  },
+  {
+   "call": "nx_set_subdivision_crease",
+   "intent": "With every edge sharp it is the whole cube",
+   "args": {
+    "feature": "$a.data.feature.id",
+    "crease": "sharp"
+   },
+   "expect": {
+    "mutation_outcome": "committed",
+    "data.volume": {
+     "close": 1000000.0,
+     "tol": 100.0
+    }
+   }
+  },
+  {
+   "call": "nx_create_subdivision_body",
+   "setup": true,
+   "save": "b",
+   "args": {
+    "vertices": [
+     [
+      200,
+      0,
+      0
+     ],
+     [
+      240,
+      0,
+      0
+     ],
+     [
+      240,
+      40,
+      0
+     ],
+     [
+      200,
+      40,
+      0
+     ],
+     [
+      200,
+      0,
+      40
+     ],
+     [
+      240,
+      0,
+      40
+     ],
+     [
+      240,
+      40,
+      40
+     ],
+     [
+      200,
+      40,
+      40
+     ],
+     [
+      300,
+      0,
+      0
+     ],
+     [
+      340,
+      0,
+      0
+     ],
+     [
+      340,
+      40,
+      0
+     ],
+     [
+      300,
+      40,
+      0
+     ],
+     [
+      300,
+      0,
+      40
+     ],
+     [
+      340,
+      0,
+      40
+     ],
+     [
+      340,
+      40,
+      40
+     ],
+     [
+      300,
+      40,
+      40
+     ]
+    ],
+    "faces": [
+     [
+      0,
+      3,
+      2,
+      1
+     ],
+     [
+      4,
+      5,
+      6,
+      7
+     ],
+     [
+      0,
+      1,
+      5,
+      4
+     ],
+     [
+      1,
+      2,
+      6,
+      5
+     ],
+     [
+      2,
+      3,
+      7,
+      6
+     ],
+     [
+      3,
+      0,
+      4,
+      7
+     ],
+     [
+      8,
+      11,
+      10,
+      9
+     ],
+     [
+      12,
+      13,
+      14,
+      15
+     ],
+     [
+      8,
+      9,
+      13,
+      12
+     ],
+     [
+      9,
+      10,
+      14,
+      13
+     ],
+     [
+      10,
+      11,
+      15,
+      14
+     ],
+     [
+      11,
+      8,
+      12,
+      15
+     ]
+    ]
+   },
+   "expect": {
+    "mutation_outcome": "committed",
+    "data.cage.vertices": 16,
+    "data.cage.faces": 12,
+    "data.cage.open_edges": 0
+   }
+  },
+  {
+   "call": "nx_edit_subdivision_shell",
+   "intent": "The facing sides of two cubes 60 mm apart give way to a square tunnel in two rows: 10 + 8 faces, 4 new vertices",
+   "args": {
+    "feature": "$b.data.feature.id",
+    "operation": "bridge",
+    "faces": [
+     8
+    ],
+    "to_faces": [
+     0
+    ],
+    "segments": 2
+   },
+   "expect": {
+    "mutation_outcome": "committed",
+    "data.cage.vertices": 20,
+    "data.cage.faces": 18,
+    "data.cage.open_edges": 0,
+    "data.sheet": false,
+    "data.cage.bounds.min": {
+     "close": [
+      200,
+      0,
+      0
+     ],
+     "tol": 0.01
+    },
+    "data.cage.bounds.max": {
+     "close": [
+      340,
+      40,
+      40
+     ],
+     "tol": 0.01
+    },
+    "data.new_vertices": {
+     "count": 4
+    }
+   }
+  },
+  {
+   "call": "nx_create_subdivision_body",
+   "setup": true,
+   "save": "s",
+   "args": {
+    "vertices": [
+     [
+      0,
+      200,
+      0
+     ],
+     [
+      40,
+      200,
+      0
+     ],
+     [
+      40,
+      240,
+      0
+     ],
+     [
+      0,
+      240,
+      0
+     ],
+     [
+      80,
+      200,
+      0
+     ],
+     [
+      120,
+      200,
+      0
+     ],
+     [
+      120,
+      240,
+      0
+     ],
+     [
+      80,
+      240,
+      0
+     ]
+    ],
+    "faces": [
+     [
+      0,
+      1,
+      2,
+      3
+     ],
+     [
+      4,
+      5,
+      6,
+      7
+     ]
+    ]
+   },
+   "expect": {
+    "mutation_outcome": "committed",
+    "data.cage.vertices": 8,
+    "data.cage.faces": 2,
+    "data.cage.open_edges": 8
+   }
+  },
+  {
+   "call": "nx_edit_subdivision_shell",
+   "intent": "NX builds no tunnel wall along an open border",
+   "args": {
+    "feature": "$s.data.feature.id",
+    "operation": "bridge",
+    "faces": [
+     0
+    ],
+    "to_faces": [
+     1
+    ]
+   },
+   "expect": {
+    "ok": false,
+    "error.code": "NX_WRONG_GEOMETRY",
+    "mutation_outcome": "not_started",
+    "error.field": "/faces"
+   }
+  },
+  {
+   "call": "nx_get_subdivision_cage",
+   "intent": "NX numbers the vertices its own way (the last given first); the next step uses these ids",
+   "args": {
+    "feature": "$s.data.feature.id"
+   },
+   "expect": {
+    "data.vertices.0": {
+     "close": [
+      80,
+      240,
+      0
+     ],
+     "tol": 0.01
+    },
+    "data.vertices.3": {
+     "close": [
+      80,
+      200,
+      0
+     ],
+     "tol": 0.01
+    },
+    "data.vertices.5": {
+     "close": [
+      40,
+      240,
+      0
+     ],
+     "tol": 0.01
+    },
+    "data.vertices.6": {
+     "close": [
+      40,
+      200,
+      0
+     ],
+     "tol": 0.01
+    }
+   }
+  },
+  {
+   "call": "nx_edit_subdivision_shell",
+   "intent": "The facing edges meet half way, at x = 60",
+   "args": {
+    "feature": "$s.data.feature.id",
+    "operation": "sew",
+    "edges": [
+     [
+      5,
+      6
+     ]
+    ],
+    "to_edges": [
+     [
+      0,
+      3
+     ]
+    ]
+   },
+   "expect": {
+    "mutation_outcome": "committed",
+    "data.cage.vertices": 6,
+    "data.cage.faces": 2,
+    "data.cage.open_edges": 6,
+    "data.new_vertices": {
+     "count": 2
+    },
+    "data.cage.bounds.min": {
+     "close": [
+      0,
+      200,
+      0
+     ],
+     "tol": 0.01
+    },
+    "data.cage.bounds.max": {
+     "close": [
+      120,
+      240,
+      0
+     ],
+     "tol": 0.01
+    }
+   }
+  },
+  {
+   "call": "nx_create_subdivision_body",
+   "setup": true,
+   "save": "m",
+   "args": {
+    "vertices": [
+     [
+      10,
+      400,
+      0
+     ],
+     [
+      50,
+      400,
+      0
+     ],
+     [
+      50,
+      440,
+      0
+     ],
+     [
+      10,
+      440,
+      0
+     ]
+    ],
+    "faces": [
+     [
+      0,
+      1,
+      2,
+      3
+     ]
+    ]
+   },
+   "expect": {
+    "mutation_outcome": "committed",
+    "data.cage.vertices": 4,
+    "data.cage.faces": 1,
+    "data.cage.open_edges": 4
+   }
+  },
+  {
+   "call": "nx_edit_subdivision_shell",
+   "intent": "A square 10 mm off the YZ plane and its image",
+   "args": {
+    "feature": "$m.data.feature.id",
+    "operation": "mirror",
+    "plane": "yz"
+   },
+   "expect": {
+    "mutation_outcome": "committed",
+    "data.cage.vertices": 8,
+    "data.cage.faces": 2,
+    "data.cage.open_edges": 8,
+    "data.cage.bounds.min": {
+     "close": [
+      -50,
+      400,
+      0
+     ],
+     "tol": 0.01
+    },
+    "data.cage.bounds.max": {
+     "close": [
+      50,
+      440,
+      0
+     ],
+     "tol": 0.01
+    }
+   }
+  },
+  {
+   "call": "nx_edit_subdivision_shell",
+   "intent": "A solid has no hole",
+   "args": {
+    "feature": "$a.data.feature.id",
+    "operation": "fill",
+    "edge": [
+     0,
+     1
+    ]
+   },
+   "expect": {
+    "ok": false,
+    "error.code": "NX_WRONG_GEOMETRY",
+    "mutation_outcome": "not_started",
+    "error.field": "/edge"
+   }
+  },
+  {
+   "call": "nx_check_model",
+   "intent": "The part holds up",
+   "args": {},
+   "expect": {
+    "data.healthy": true
+   }
+  }
+ ]
+}

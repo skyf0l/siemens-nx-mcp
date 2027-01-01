@@ -935,8 +935,9 @@ def _merge_children(children, created, modified, deleted, stale, floor) -> None:
 
 
 def _readback(spec, services: Services, part, before: dict, mark) -> dict:  # gate 11
-    after = services.snapshot(part) if part is not None else {}
+    # The errors first: reading them may update a new feature, which can make its bodies anew.
     failed = services.feature_errors(part, before, mark) if part is not None else []
+    after = services.snapshot(part) if part is not None else {}
     if failed:
         raise NXError(
             "NX_UPDATE_FAILED",
@@ -1837,6 +1838,7 @@ def _settle(spec, services, tx, mark, part, before, error, touched, handler_star
             if not gone:
                 services.delete_mark(mark)
             services.clear_update_errors()
+            services.note_refusal(part, error.message)
         except Exception as rollback_error:
             failed = NXError(
                 "NX_ROLLBACK_FAILED",

@@ -1,0 +1,21 @@
+{
+  "covers": {"nx_edit_sketch_placement": ["principal", "on"]},
+  "fixture": null,
+  "part": "new",
+  "steps": [
+    {"call": "nx_create_part", "setup": true, "args": {"path": "$part", "units": "mm"}},
+    {"call": "nx_create_primitive", "setup": true, "save": "blk", "args": {"length": 40, "width": 20, "height": 10, "origin": [200, 0, 0]}},
+    {"call": "nx_create_sketch", "setup": true, "save": "sk", "args": {"placement": {"principal": "xy"}, "curves": [{"type": "rectangle", "corner1": [0, 0], "corner2": [40, 20]}], "finish": true}},
+    {"call": "nx_edit_sketch_placement", "args": {"sketch": "$sk.data.sketch.id", "placement": {"principal": "xz", "origin": [0, 50, 0]}}, "expect": {"mutation_outcome": "committed", "data.before.normal": {"close": [0, 0, 1], "tol": 1e-06}, "data.frame.origin": {"close": [0, 50, 0], "tol": 1e-06}, "data.frame.normal": {"close": [0, -1, 0], "tol": 1e-06}, "data.frame.x_axis": {"close": [1, 0, 0], "tol": 1e-06}}},
+    {"call": "nx_get_sketch", "intent": "Acceptance: local (40, 20) is now x 40, z 20 on the plane y = 50", "args": {"sketch": "$sk.data.sketch.id", "include": ["geometry"]}, "expect": {"data.curves.0.end": {"close": [40, 0], "tol": 1e-06}, "data.curves.1.end": {"close": [40, 20], "tol": 1e-06}, "data.curves.1.part.end": {"close": [40, 50, 20], "tol": 1e-06}}},
+    {"call": "nx_edit_sketch_placement", "args": {"sketch": "$sk.data.sketch.id", "placement": "xy"}, "expect": {"data.frame.origin": {"close": [0, 0, 0], "tol": 1e-06}, "data.frame.normal": {"close": [0, 0, 1], "tol": 1e-06}, "data.frame.x_axis": {"close": [1, 0, 0], "tol": 1e-06}}},
+    {"call": "nx_create_extrude", "save": "ext", "args": {"sketch": "$sk.data.sketch.id", "end": {"type": "distance", "value": 10}}, "expect": {"data.volume": {"close": 8000, "tol": 0.001}}},
+    {"call": "nx_edit_sketch_placement", "args": {"sketch": "$sk.data.sketch.id", "placement": {"principal": "xy", "origin": [0, 0, 30]}}, "expect": {"data.dependents": {"count": 1}, "data.frame.origin": {"close": [0, 0, 30], "tol": 1e-06}, "data.frame.normal": {"close": [0, 0, 1], "tol": 1e-06}, "data.frame.x_axis": {"close": [1, 0, 0], "tol": 1e-06}}},
+    {"call": "nx_measure_bounds", "intent": "Acceptance: the extrude followed the sketch up", "args": {"bodies": ["$ext.data.bodies.0.id"]}, "expect": {"data.min": {"close": [0, 0, 30], "tol": 0.001}, "data.max": {"close": [40, 20, 40], "tol": 0.001}}},
+    {"call": "nx_find_geometry", "setup": true, "save": "own", "args": {"owner": "$ext.data.bodies.0.id", "kind": "face", "geometry_type": "plane", "normal": [0, 0, 1], "order": "highest", "axis": "z", "limit": 1}},
+    {"call": "nx_edit_sketch_placement", "args": {"sketch": "$sk.data.sketch.id", "placement": {"on": "$own.data.items.0.id"}}, "expect": {"error.code": "NX_DEPENDENCY_ORDER", "mutation_outcome": "not_started"}},
+    {"call": "nx_find_geometry", "setup": true, "save": "top", "args": {"owner": "$blk.data.bodies.0.id", "kind": "face", "geometry_type": "plane", "normal": [0, 0, 1], "order": "highest", "axis": "z", "limit": 1}},
+    {"call": "nx_edit_sketch_placement", "intent": "Acceptance: on a face the origin is the part origin dropped onto it", "args": {"sketch": "$sk.data.sketch.id", "placement": {"on": "$top.data.items.0.id"}}, "expect": {"data.frame.origin": {"close": [0, 0, 10], "tol": 1e-06}, "data.frame.normal": {"close": [0, 0, 1], "tol": 1e-06}, "data.frame.x_axis": {"close": [1, 0, 0], "tol": 1e-06}}},
+    {"call": "nx_edit_sketch_placement", "args": {"sketch": "$sk.data.sketch.id", "placement": {"principal": "xy", "x_axis": [0, 0, 1]}}, "expect": {"error.field": "/placement/x_axis", "mutation_outcome": "not_started"}}
+  ]
+}

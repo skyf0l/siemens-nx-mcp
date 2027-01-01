@@ -43,7 +43,7 @@ from nx_mcp.core.types import (
     Point3,
     Text,
 )
-from nx_mcp.domains.assembly import common, constraints, structure
+from nx_mcp.domains.assembly import common, component_state, constraints, structure
 from nx_mcp.domains.assembly.common import (
     ComponentId,
     ComponentName,
@@ -155,6 +155,7 @@ class ComponentListRow(ComponentRow, total=False):
     load_state: str
     part_path: str | None
     reference_set: str
+    non_geometric: bool
 
 
 class ComponentListData(TypedDict):
@@ -188,7 +189,10 @@ def nx_list_components(
     """List the work part's component occurrences depth first, paged. Rows: id, path, load
     state, reference set, suppression and, with include_poses, absolute poses."""
     found = []
-    for c, names in parts.components(tx.part):
+    hidden = {
+        int(c.Tag): (c, component_state.names_of(c)) for c in component_state.non_geometric(tx)
+    }
+    for c, names in [*parts.components(tx.part), *hidden.values()]:
         if name_contains and name_contains.casefold() not in str(c.Name).casefold():
             continue
         if suppressed is not None and bool(c.IsSuppressed) != suppressed:
@@ -210,6 +214,8 @@ def nx_list_components(
                 "reference_set": reference_set,
             }
         )
+        if int(c.Tag) in hidden:
+            row["non_geometric"] = True
         items.append(row)
     return {"items": items, "page": page}
 

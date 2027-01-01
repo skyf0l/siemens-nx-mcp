@@ -138,6 +138,10 @@ def render(rows: list[dict]) -> str:
         "and calls them through `nx_invoke`/`nx_invoke_read`; mutating tools also take "
         "`operation_id` and `intent`. Per-build scope: [capability matrix](capability-matrix.md).",
         "",
+        "Every NX tool also takes `part` (a loaded part's file name): with two or more of the "
+        "agent's own parts loaded, a call whose references do not name the part needs it, or is "
+        "refused (`NX_AMBIGUOUS_PART`).",
+        "",
     ]
     lines += [f"- [{domain}](#{domain.replace('_', '-')})" for domain in domains]
     for domain in domains:

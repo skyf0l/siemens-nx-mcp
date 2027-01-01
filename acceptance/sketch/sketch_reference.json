@@ -1,0 +1,23 @@
+{
+  "covers": {"nx_create_sketch_reference": ["outline", "piercing_point"]},
+  "fixture": null,
+  "part": "new",
+  "steps": [
+    {"call": "nx_create_part", "setup": true, "args": {"path": "$part", "units": "mm"}},
+    {"call": "nx_create_primitive", "setup": true, "save": "blk", "args": {"length": 40, "width": 20, "height": 10, "origin": [0, 0, 5]}},
+    {"call": "nx_create_primitive", "setup": true, "save": "cyl", "args": {"shape": "cylinder", "diameter": 20, "height": 30, "origin": [0, 100, 20], "direction": [1, 0, 0]}},
+    {"call": "nx_create_primitive", "setup": true, "save": "ball", "args": {"shape": "sphere", "diameter": 20, "origin": [0, 200, 30]}},
+    {"call": "nx_create_primitive", "setup": true, "save": "low", "args": {"length": 20, "width": 10, "height": 20, "origin": [100, 0, -10]}},
+    {"call": "nx_find_geometry", "setup": true, "save": "up", "args": {"kind": "edge", "geometry_type": "line", "near": [100, 0, 0], "order": "nearest", "limit": 1}},
+    {"call": "nx_find_geometry", "setup": true, "save": "above", "args": {"kind": "edge", "geometry_type": "line", "near": [0, 0, 10], "order": "nearest", "limit": 1}},
+    {"call": "nx_create_sketch", "setup": true, "save": "sk", "args": {"placement": {"principal": "xy"}}},
+    {"call": "nx_create_sketch_reference", "save": "out", "args": {"sketch": "$sk.data.sketch.id", "kind": "outline", "object": "$blk.data.bodies.0.id"}, "expect": {"mutation_outcome": "committed", "data.feature.kind": "feature", "data.bounds.0": {"close": [0, 0], "tol": 0.001}, "data.bounds.1": {"close": [40, 20], "tol": 0.001}}},
+    {"call": "nx_create_sketch_reference", "intent": "Acceptance: a lying cylinder: its round sides have no edge to project", "args": {"sketch": "$sk.data.sketch.id", "kind": "outline", "object": "$cyl.data.bodies.0.id"}, "expect": {"data.bounds.0": {"close": [0, 90], "tol": 0.001}, "data.bounds.1": {"close": [30, 110], "tol": 0.001}}},
+    {"call": "nx_create_sketch_reference", "save": "round", "intent": "Acceptance: a sphere has no edge at all: its outline is its great circle", "args": {"sketch": "$sk.data.sketch.id", "kind": "outline", "object": "$ball.data.bodies.0.id"}, "expect": {"data.bounds.0": {"close": [-10, 190], "tol": 0.05}, "data.bounds.1": {"close": [10, 210], "tol": 0.05}}},
+    {"call": "nx_undo_operation", "intent": "Acceptance: the outline goes with the shadow feature made for it", "args": {"operation": "$round.operation_id", "mode": "compensate"}, "expect": {"data.compensated": true}},
+    {"call": "nx_create_sketch_reference", "args": {"sketch": "$sk.data.sketch.id", "kind": "piercing_point", "object": "$up.data.items.0.id"}, "expect": {"data.at": {"close": [100, 0], "tol": 1e-06}, "data.point.kind": "point"}},
+    {"call": "nx_create_sketch_reference", "intent": "Acceptance: an edge from z 5 to 15 does not reach the plane", "args": {"sketch": "$sk.data.sketch.id", "kind": "piercing_point", "object": "$above.data.items.0.id"}, "expect": {"error.field": "/object", "error.details.crossings": 0, "mutation_outcome": "not_started"}},
+    {"call": "nx_create_sketch_reference", "args": {"sketch": "$sk.data.sketch.id", "kind": "piercing_point", "object": "$blk.data.bodies.0.id"}, "expect": {"error.category": "wrong_kind", "mutation_outcome": "not_started"}},
+    {"call": "nx_finish_sketch", "setup": true, "args": {"sketch": "$sk.data.sketch.id"}}
+  ]
+}
