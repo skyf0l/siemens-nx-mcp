@@ -1,0 +1,96 @@
+{
+ "covers": {
+  "nx_edit_facet_mesh": [
+   "decimate"
+  ]
+ },
+ "fixture": null,
+ "part": "new",
+ "steps": [
+  {
+   "call": "nx_create_part",
+   "setup": true,
+   "args": {
+    "path": "$part",
+    "units": "in"
+   }
+  },
+  {
+   "call": "nx_upload_file",
+   "setup": true,
+   "args": {
+    "path": "$run/facet_inch_tent.stl",
+    "content": "solid mesh\nfacet normal 0 0 0\nouter loop\nvertex 0 0 0\nvertex 0 1 0\nvertex 2 1 0\nendloop\nendfacet\nfacet normal 0 0 0\nouter loop\nvertex 0 1 0\nvertex 0 2 0\nvertex 2 2 0\nendloop\nendfacet\nfacet normal 0 0 0\nouter loop\nvertex 2 1 0\nvertex 2 2 0\nvertex 4 2 0\nendloop\nendfacet\nfacet normal 0 0 0\nouter loop\nvertex 0 1 0\nvertex 2 2 0\nvertex 2 1 0\nendloop\nendfacet\nfacet normal 0 0 0\nouter loop\nvertex 0 0 0\nvertex 2 1 0\nvertex 2 0 0\nendloop\nendfacet\nfacet normal 0 0 0\nouter loop\nvertex 2 1 0\nvertex 4 2 0\nvertex 4 1 0\nendloop\nendfacet\nfacet normal 0 0 0\nouter loop\nvertex 2 0 0\nvertex 4 1 0\nvertex 4 0 0\nendloop\nendfacet\nfacet normal 0 0 0\nouter loop\nvertex 2 1 0\nvertex 4 1 0\nvertex 2 0 0\nendloop\nendfacet\nfacet normal 0 0 0\nouter loop\nvertex 0 0 1\nvertex 2 0 1\nvertex 1 0.5 1.025\nendloop\nendfacet\nfacet normal 0 0 0\nouter loop\nvertex 2 0 1\nvertex 4 0 1\nvertex 3 0.5 1.025\nendloop\nendfacet\nfacet normal 0 0 0\nouter loop\nvertex 1 0.5 1.025\nvertex 3 0.5 1.025\nvertex 2 1 1.05\nendloop\nendfacet\nfacet normal 0 0 0\nouter loop\nvertex 2 0 1\nvertex 3 0.5 1.025\nvertex 1 0.5 1.025\nendloop\nendfacet\nfacet normal 0 0 0\nouter loop\nvertex 4 0 1\nvertex 4 1 1\nvertex 3 0.5 1.025\nendloop\nendfacet\nfacet normal 0 0 0\nouter loop\nvertex 4 1 1\nvertex 4 2 1\nvertex 3 1.5 1.025\nendloop\nendfacet\nfacet normal 0 0 0\nouter loop\nvertex 3 0.5 1.025\nvertex 3 1.5 1.025\nvertex 2 1 1.05\nendloop\nendfacet\nfacet normal 0 0 0\nouter loop\nvertex 4 1 1\nvertex 3 1.5 1.025\nvertex 3 0.5 1.025\nendloop\nendfacet\nfacet normal 0 0 0\nouter loop\nvertex 4 2 1\nvertex 2 2 1\nvertex 3 1.5 1.025\nendloop\nendfacet\nfacet normal 0 0 0\nouter loop\nvertex 2 2 1\nvertex 0 2 1\nvertex 1 1.5 1.025\nendloop\nendfacet\nfacet normal 0 0 0\nouter loop\nvertex 3 1.5 1.025\nvertex 1 1.5 1.025\nvertex 2 1 1.05\nendloop\nendfacet\nfacet normal 0 0 0\nouter loop\nvertex 2 2 1\nvertex 1 1.5 1.025\nvertex 3 1.5 1.025\nendloop\nendfacet\nfacet normal 0 0 0\nouter loop\nvertex 0 2 1\nvertex 0 1 1\nvertex 1 1.5 1.025\nendloop\nendfacet\nfacet normal 0 0 0\nouter loop\nvertex 0 1 1\nvertex 0 0 1\nvertex 1 0.5 1.025\nendloop\nendfacet\nfacet normal 0 0 0\nouter loop\nvertex 1 1.5 1.025\nvertex 1 0.5 1.025\nvertex 2 1 1.05\nendloop\nendfacet\nfacet normal 0 0 0\nouter loop\nvertex 0 1 1\nvertex 1 0.5 1.025\nvertex 1 1.5 1.025\nendloop\nendfacet\nfacet normal 0 0 0\nouter loop\nvertex 0 0 0\nvertex 2 0 0\nvertex 2 0 0.5\nendloop\nendfacet\nfacet normal 0 0 0\nouter loop\nvertex 2 0 0\nvertex 4 0 0\nvertex 4 0 0.5\nendloop\nendfacet\nfacet normal 0 0 0\nouter loop\nvertex 2 0 0.5\nvertex 4 0 0.5\nvertex 4 0 1\nendloop\nendfacet\nfacet normal 0 0 0\nouter loop\nvertex 2 0 0\nvertex 4 0 0.5\nvertex 2 0 0.5\nendloop\nendfacet\nfacet normal 0 0 0\nouter loop\nvertex 0 0 0\nvertex 2 0 0.5\nvertex 0 0 0.5\nendloop\nendfacet\nfacet normal 0 0 0\nouter loop\nvertex 2 0 0.5\nvertex 4 0 1\nvertex 2 0 1\nendloop\nendfacet\nfacet normal 0 0 0\nouter loop\nvertex 0 0 0.5\nvertex 2 0 1\nvertex 0 0 1\nendloop\nendfacet\nfacet normal 0 0 0\nouter loop\nvertex 2 0 0.5\nvertex 2 0 1\nvertex 0 0 0.5\nendloop\nendfacet\nfacet normal 0 0 0\nouter loop\nvertex 0 2 0\nvertex 0 2 0.5\nvertex 2 2 0.5\nendloop\nendfacet\nfacet normal 0 0 0\nouter loop\nvertex 0 2 0.5\nvertex 0 2 1\nvertex 2 2 1\nendloop\nendfacet\nfacet normal 0 0 0\nouter loop\nvertex 2 2 0.5\nvertex 2 2 1\nvertex 4 2 1\nendloop\nendfacet\nfacet normal 0 0 0\nouter loop\nvertex 0 2 0.5\nvertex 2 2 1\nvertex 2 2 0.5\nendloop\nendfacet\nfacet normal 0 0 0\nouter loop\nvertex 0 2 0\nvertex 2 2 0.5\nvertex 2 2 0\nendloop\nendfacet\nfacet normal 0 0 0\nouter loop\nvertex 2 2 0.5\nvertex 4 2 1\nvertex 4 2 0.5\nendloop\nendfacet\nfacet normal 0 0 0\nouter loop\nvertex 2 2 0\nvertex 4 2 0.5\nvertex 4 2 0\nendloop\nendfacet\nfacet normal 0 0 0\nouter loop\nvertex 2 2 0.5\nvertex 4 2 0.5\nvertex 2 2 0\nendloop\nendfacet\nfacet normal 0 0 0\nouter loop\nvertex 0 0 0\nvertex 0 0 0.5\nvertex 0 1 0.5\nendloop\nendfacet\nfacet normal 0 0 0\nouter loop\nvertex 0 0 0.5\nvertex 0 0 1\nvertex 0 1 1\nendloop\nendfacet\nfacet normal 0 0 0\nouter loop\nvertex 0 1 0.5\nvertex 0 1 1\nvertex 0 2 1\nendloop\nendfacet\nfacet normal 0 0 0\nouter loop\nvertex 0 0 0.5\nvertex 0 1 1\nvertex 0 1 0.5\nendloop\nendfacet\nfacet normal 0 0 0\nouter loop\nvertex 0 0 0\nvertex 0 1 0.5\nvertex 0 1 0\nendloop\nendfacet\nfacet normal 0 0 0\nouter loop\nvertex 0 1 0.5\nvertex 0 2 1\nvertex 0 2 0.5\nendloop\nendfacet\nfacet normal 0 0 0\nouter loop\nvertex 0 1 0\nvertex 0 2 0.5\nvertex 0 2 0\nendloop\nendfacet\nfacet normal 0 0 0\nouter loop\nvertex 0 1 0.5\nvertex 0 2 0.5\nvertex 0 1 0\nendloop\nendfacet\nfacet normal 0 0 0\nouter loop\nvertex 4 0 0\nvertex 4 1 0\nvertex 4 1 0.5\nendloop\nendfacet\nfacet normal 0 0 0\nouter loop\nvertex 4 1 0\nvertex 4 2 0\nvertex 4 2 0.5\nendloop\nendfacet\nfacet normal 0 0 0\nouter loop\nvertex 4 1 0.5\nvertex 4 2 0.5\nvertex 4 2 1\nendloop\nendfacet\nfacet normal 0 0 0\nouter loop\nvertex 4 1 0\nvertex 4 2 0.5\nvertex 4 1 0.5\nendloop\nendfacet\nfacet normal 0 0 0\nouter loop\nvertex 4 0 0\nvertex 4 1 0.5\nvertex 4 0 0.5\nendloop\nendfacet\nfacet normal 0 0 0\nouter loop\nvertex 4 1 0.5\nvertex 4 2 1\nvertex 4 1 1\nendloop\nendfacet\nfacet normal 0 0 0\nouter loop\nvertex 4 0 0.5\nvertex 4 1 1\nvertex 4 0 1\nendloop\nendfacet\nfacet normal 0 0 0\nouter loop\nvertex 4 1 0.5\nvertex 4 1 1\nvertex 4 0 0.5\nendloop\nendfacet\nendsolid mesh\n"
+   }
+  },
+  {
+   "call": "nx_import_mesh",
+   "intent": "A 4 x 2 x 1 in block whose top rises 0.05 to the middle: 8 + 0.05 x 8 / 3",
+   "save": "m",
+   "args": {
+    "path": "$run/facet_inch_tent.stl"
+   },
+   "expect": {
+    "mutation_outcome": "committed",
+    "data.units": "in",
+    "data.bodies.0.facets": 56,
+    "data.bodies.0.volume": {
+     "close": 8.13333,
+     "tol": 0.001
+    },
+    "data.bounds.max": {
+     "close": [
+      4,
+      2,
+      1.05
+     ],
+     "tol": 0.0001
+    }
+   }
+  },
+  {
+   "call": "nx_edit_facet_mesh",
+   "intent": "Within 0.2 mm (0.0079 in) the tip of 0.05 in stays",
+   "args": {
+    "body": "$m.data.bodies.0.body.id",
+    "method": "decimate",
+    "deviation": "0.2 mm",
+    "copy": true
+   },
+   "expect": {
+    "mutation_outcome": "committed",
+    "data.after.closed": true,
+    "data.after.facets": {
+     "close": 30,
+     "tol": 25
+    },
+    "data.after.volume": {
+     "close": 8.13333,
+     "tol": 0.05
+    }
+   }
+  },
+  {
+   "call": "nx_edit_facet_mesh",
+   "intent": "Within 0.2 in the tip goes: the plain block of 8. Taken as 0.2 mm, NX would keep it",
+   "args": {
+    "body": "$m.data.bodies.0.body.id",
+    "method": "decimate",
+    "deviation": 0.2,
+    "copy": true
+   },
+   "expect": {
+    "mutation_outcome": "committed",
+    "data.after.closed": true,
+    "data.after.facets": {
+     "close": 30,
+     "tol": 25
+    },
+    "data.after.volume": {
+     "close": 8.0,
+     "tol": 0.05
+    }
+   }
+  }
+ ]
+}

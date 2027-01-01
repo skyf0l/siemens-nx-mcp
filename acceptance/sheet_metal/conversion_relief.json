@@ -1,0 +1,125 @@
+{
+ "covers": {
+  "nx_create_sheet_metal_conversion": []
+ },
+ "part": "new",
+ "steps": [
+  {
+   "call": "nx_create_part",
+   "setup": true,
+   "args": {
+    "path": "$part",
+    "units": "mm"
+   }
+  },
+  {
+   "call": "nx_activate_application",
+   "setup": true,
+   "args": {
+    "application": "sheet_metal"
+   }
+  },
+  {
+   "call": "nx_set_sheet_metal_defaults",
+   "setup": true,
+   "args": {
+    "thickness": 2,
+    "bend_radius": 3,
+    "neutral_factor": 0.33,
+    "bend_relief_width": 3,
+    "bend_relief_depth": 3
+   }
+  },
+  {
+   "call": "nx_create_primitive",
+   "setup": true,
+   "save": "p",
+   "args": {
+    "shape": "block",
+    "origin": [
+     0,
+     0,
+     -2
+    ],
+    "length": 100,
+    "width": 80,
+    "height": 2
+   }
+  },
+  {
+   "call": "nx_create_primitive",
+   "setup": true,
+   "save": "w",
+   "args": {
+    "shape": "block",
+    "origin": [
+     30,
+     -1,
+     -2
+    ],
+    "length": 40,
+    "width": 2,
+    "height": 22,
+    "combine": {
+     "operation": "unite",
+     "targets": [
+      "$p.data.bodies.0.id"
+     ]
+    }
+   }
+  },
+  {
+   "call": "nx_find_geometry",
+   "setup": true,
+   "save": "base",
+   "args": {
+    "owner": "$w.data.bodies.0.id",
+    "kind": "face",
+    "near": [
+     50,
+     40,
+     -2
+    ],
+    "limit": 1,
+    "geometry_type": "plane"
+   }
+  },
+  {
+   "call": "nx_create_sheet_metal_conversion",
+   "intent": "Acceptance: a 40 wide wall on a 100 wide base; the bend takes (16 - 4 pi) x 40, each square relief 6 x (4 inside the edge + 4) x 2 (the part's 3 x 3 would take 84 in all)",
+   "args": {
+    "face": "$base.data.items.0.id",
+    "relief": {
+     "type": "square",
+     "depth": 4,
+     "width": 6
+    }
+   },
+   "expect": {
+    "mutation_outcome": "committed",
+    "data.rip": null,
+    "data.bend_count": 1,
+    "data.thickness": {
+     "close": 2,
+     "tol": 1e-06
+    },
+    "data.bends.0.radius": {
+     "close": 3,
+     "tol": 1e-06
+    },
+    "data.bends.0.angle": {
+     "close": 90,
+     "tol": 1e-06
+    },
+    "data.volume_before": {
+     "close": 17680,
+     "tol": 1e-06
+    },
+    "data.volume": {
+     "close": 17350.654824574365,
+     "tol": 0.001
+    }
+   }
+  }
+ ]
+}

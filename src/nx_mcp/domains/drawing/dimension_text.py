@@ -61,8 +61,9 @@ _LIMITS = re.compile(r"<T([^!<>]*)!([^<>]*)>")
 
 def plain(text: str) -> str:
     """Dimension text without NX's control markup: limits ``<T60.10!59.90>`` read
-    ``60.10/59.90``."""
-    return _LIMITS.sub(lambda m: f"{m.group(1).strip()}/{m.group(2).strip()}", str(text))
+    ``60.10/59.90``, the degree sign ``<$s>`` reads `` deg``."""
+    text = _LIMITS.sub(lambda m: f"{m.group(1).strip()}/{m.group(2).strip()}", str(text))
+    return text.replace("<$s>", " deg")
 
 
 def _fixed(value, decimals, sign=False):

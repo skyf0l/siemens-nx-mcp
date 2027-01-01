@@ -368,8 +368,8 @@ def fix_forward(unit: Unit | None) -> str:
             texts.append(f"delete what it created with nx_delete_objects ({', '.join(ids)})")
         if other:
             texts.append(
-                f"remove the {', '.join(other)} it created with the delete or edit option "
-                "of its own tools (nx_delete_objects cannot delete that kind)"
+                f"change or remove the {', '.join(other)} it created with a tool for that kind, or "
+                "ask the engineer to delete it in NX (nx_delete_objects cannot delete that kind)"
             )
     if modified or not created:
         if tool.startswith("nx_create_"):

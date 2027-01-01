@@ -636,3 +636,17 @@ def test_pattern_constraint_and_reference_set_deleters(nx):
     rs = type("RS", (), {"OwningPart": nx.asm, "Tag": 4242})()
     hooks("deleter")["reference_set"](nx.tx, [rs])
     assert removed == [rs]
+
+
+def test_a_reference_set_in_the_engineers_part_is_refused(nx):
+    from tests.kit.kernel import services
+
+    _proto_ref, occ_ref, _proto = _body(nx, nx.b)
+    kit = services(nx)
+    key = kit.part_key(nx.b.Prototype)
+    kit.foreign.add(key)
+    kit.modified_flags = lambda: {key: True}
+    before = len(nx.blk.reference_sets)
+    bad = run(nx, "nx_create_reference_set", name="LIGHT", objects=[occ_ref], component=nx.b.ref)
+    assert bad.error["code"] == "NX_PART_NOT_GRANTED" and bad.error["field"] == "/component", bad
+    assert bad.mutation_outcome == "not_started" and len(nx.blk.reference_sets) == before

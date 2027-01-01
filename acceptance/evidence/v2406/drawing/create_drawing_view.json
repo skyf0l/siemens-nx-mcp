@@ -14,9 +14,9 @@
   "nx_version": "v2406",
   "nx_build": "2406.9160",
   "sources": {
-    "nx_create_drawing_view": "427bcf89de9f2baeef97b5fd5f82f504a5ddcba003bf744f988038d12517107a"
+    "nx_create_drawing_view": "b37d371b829405afdc99bba3486352ac3b23ab4024e9fd4e2c6b4aa91ae2ccb3"
   },
-  "recorded": "2026-10-19T12:40:51Z",
+  "recorded": "2026-12-31T16:49:23Z",
   "passed": true,
   "checks": 52,
   "failed_checks": 0,

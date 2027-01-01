@@ -6,7 +6,7 @@ purpose and rationale. Scope: the public tool surface (names, arguments,
 results, errors, profiles) of the catalogue-based re-architecture. Names and
 arguments change freely: no aliases, no backwards compatibility.
 
-**Summary.** The catalogue has **269 catalogue tools** in 12 domains (3.13), reached in the
+**Summary.** The catalogue has **368 catalogue tools** in 12 domains (3.13), reached in the
 agent profile through 4 gateway tools (2.1). Errors use 22 categories and 72 codes (1.8).
 Code layout and the kernel are specified in [architecture.md](architecture.md). The
 recommended agent profile costs about 4K tokens (measured: architecture.md 6).
@@ -379,7 +379,7 @@ parameter (`nx_activate_part`, `nx_save_part`, `nx_close_part`) stays its argume
 
 | Key | Value |
 |---|---|
-| `part` | A loaded part's file name with or without `.prt`, its workspace path, or `p:N` |
+| `part` | A loaded part's file name with or without `.prt` (a motion simulation's with `.sim`), its workspace path, or `p:N` |
 | `expires_at` | Epoch seconds or ISO 8601. A changing call that reaches NX later never runs (`NX_CALL_EXPIRED`); reads still answer. The sidecar sets send time + 135 s unless the agent passed its own |
 | `caller` | Set by the sidecar on every NX call, never by the agent (one it passes is replaced): `{"id", "shared"}` (architecture 3.4) |
 
@@ -404,7 +404,7 @@ parameter (`nx_activate_part`, `nx_save_part`, `nx_close_part`) stays its argume
 
 | Profile | Listed directly | Reached through gateway | Use |
 |---|---|---|---|
-| `agent` (default, recommended) | 4 gateway tools + 14 core tools | all 269 catalogue tools | Any MCP client; smallest context, read-only gateway can be auto-approved |
+| `agent` (default, recommended) | 4 gateway tools + 14 core tools | all 368 catalogue tools | Any MCP client; smallest context, read-only gateway can be auto-approved |
 | `full` | the 4 gateways and every catalogue tool tested on the connected build, with `readOnlyHint`/`destructiveHint` from `effect` | none needed | Clients with native deferred tool search (they index names and load schemas on demand) |
 
 Gateway tools (always listed):
@@ -700,26 +700,26 @@ Note: section views are edited with `nx_edit_section_view` and deleted with
 
 ### 3.13 Count
 
-The catalogue (`nx_mcp.core.catalogue`) has 269 tools; the 4 gateway tools of 2.1 are
+The catalogue (`nx_mcp.core.catalogue`) has 368 tools; the 4 gateway tools of 2.1 are
 served by the sidecar outside it.
 
 | Domain | Tools |
 |---|---|
-| assembly | 37 |
-| display | 21 |
-| drawing | 29 |
-| freeform | 33 |
-| inspection | 24 |
-| modeling | 60 |
-| motion | 1 |
-| optimization | 7 |
-| parts_files | 22 |
+| assembly | 45 |
+| display | 30 |
+| drawing | 37 |
+| freeform | 57 |
+| inspection | 32 |
+| modeling | 76 |
+| motion | 10 |
+| optimization | 8 |
+| parts_files | 23 |
 | session | 16 |
-| sheet_metal | 8 |
-| sketch | 11 |
-| **Total** | **269** |
+| sheet_metal | 16 |
+| sketch | 18 |
+| **Total** | **368** |
 
-Effects of the 269: 176 model, 58 read, 17 file, 9 session, 9 view.
+Effects of the 368: 253 model, 77 read, 19 file, 9 session, 10 view.
 
 Added after the design and listed only in the [tool reference](../tools.md), by domain:
 
@@ -727,7 +727,7 @@ Added after the design and listed only in the [tool reference](../tools.md), by 
   `nx_create_part_family` (members written from the saved template) and
   `nx_get_part_family`; Knowledge Fusion `nx_get_kf_rules`, `nx_set_kf_rule` (a child
   instance of a KF class, or a typed formula rule), `nx_delete_kf_rule` and
-  `nx_update_kf_rules`.
+  `nx_update_kf_rules`; `nx_delete_file` (a workspace file an NX MCP tool created).
 - **modeling:** `nx_create_emboss_body`, `nx_create_helix`, `nx_create_primitive` (block,
   cylinder, cone or sphere solid; a block combines with one target body), `nx_create_rib`,
   `nx_create_tube` (a self-intersecting tube is refused and rolled back),
@@ -772,6 +772,7 @@ Added after the design and listed only in the [tool reference](../tools.md), by 
   second moments and section moduli of a plane cut), `nx_check_face_continuity` (G1/G2
   across shared edges), `nx_create_surface_analysis` (an NX display analysis to capture,
   made in the displayed part only; `slope` and `distance` maps also return values),
+  `nx_delete_surface_analysis`,
   `nx_measure_assembly_mass`, `nx_export_mass_report`, `nx_analyze_body_changes` (two
   versions of a solid compared face by face).
 - **drawing:** `nx_list_view_edges` (the model edges a drawing view draws, with sheet
@@ -795,7 +796,74 @@ Added after the design and listed only in the [tool reference](../tools.md), by 
   `nx_create_topology_environment` (g-load, scenery bodies, connections),
   `nx_run_topology_study`, `nx_analyze_topology_study` (strength without lightening),
   `nx_get_topology_study`, `nx_set_topology_contour` (plot a solved study's result on its
-  body, or capture it with its legend).
+  body, or capture it with its legend), `nx_delete_topology_results`.
+
+The first NX 2406 coverage wave adds 47 tools for features the catalogue lacked. Their
+acceptance scenarios pass on live NX 2406. The Motion solver checks out a license of its own,
+so the motion scenarios are in two parts and a seat without it can still prove the first:
+`simulation_<name>` builds the mechanism and reads it back, `simulation_<name>_solve` also
+solves it and checks the movement.
+
+- **assembly:** `nx_get_component` (one component of any level), `nx_set_component_override`
+  (position of a nested component in this assembly only, or a subassembly's arrangement),
+  `nx_create_promotion`, `nx_set_component_quantity` (parts-list quantity),
+  `nx_set_component_suppression` (by an expression), `nx_edit_assembly_structure` (move or
+  copy to another subassembly, reorder); WAVE links `nx_list_wave_links` (with broken and
+  out-of-date state) and `nx_edit_wave_link` (break, relink).
+- **drawing:** PMI `nx_create_pmi_annotation` (note, surface finish, weld, datum target,
+  center mark), `nx_create_pmi_dimension`, `nx_create_pmi_section` and `nx_list_pmi`; views
+  `nx_create_standard_views` (front, projected and isometric views fitted to the sheet),
+  `nx_set_view_alignment`, `nx_set_view_pmi` (model PMI in views); `nx_set_table_sorting`.
+- **freeform:** curves `nx_create_curve_length`, `nx_create_circular_blend_curve`,
+  `nx_create_spine_curve`; surfaces `nx_create_enlarge`, `nx_create_fit_surface`,
+  `nx_create_studio_surface`, `nx_create_four_point_surface`.
+- **inspection:** `nx_check_deviation` (geometry or measured points against other geometry),
+  `nx_measure_gap_flushness`, `nx_check_geometry` (NX's Examine Geometry),
+  `nx_check_sheet_boundaries`; manufacturability `nx_check_draft`, `nx_check_minimum_radius`,
+  `nx_check_overhang`.
+- **modeling:** `nx_create_basic_curve`, `nx_create_point_set`, `nx_create_bounding_body`,
+  `nx_create_divided_face`, `nx_create_gear` (external, internal, rack, bevel);
+  `nx_set_feature_group`, `nx_set_suppression_expression`, `nx_delete_parameters`.
+- **motion:** a motion simulation part (.sim), which needs the NX Motion and Simcenter 3D
+  Motion licenses: `nx_create_motion_simulation`, `nx_get_motion_simulation`,
+  `nx_create_motion_body`, `nx_create_motion_joint`, `nx_create_motion_driver`,
+  `nx_create_motion_gear`, `nx_create_motion_force` (spring, damper, force, torque,
+  contact), `nx_run_motion_solution`, `nx_get_motion_results`. Motion objects have no
+  reference kind: they are named inside the simulation, no tool deletes them, and
+  `nx_undo_operation` reverts them only through NX's own undo.
+
+The second coverage wave adds 49 tools. Their acceptance scenarios pass on live NX 2406 too,
+with one gap that production hides and refuses: the `wrap` method of `nx_create_facet_merge` (NX needs Simcenter STAR-CCM+
+for it; not tested).
+
+- **freeform, mesh (convergent) bodies:** `nx_import_mesh` (STL; OBJ is not offered, because
+  `nx_upload_file` does not take it), `nx_create_facet_body` (from solids, sheets or older
+  facet bodies), `nx_measure_facet_body` (closed, holes, faults, area, volume),
+  `nx_edit_facet_defects`, `nx_edit_facet_mesh` (decimate, subdivide, remesh, smooth),
+  `nx_edit_facet_faces`, `nx_create_facet_offset`, `nx_create_facet_snip` and
+  `nx_create_facet_merge` (wrap or average).
+- **freeform, subdivision (Realize Shape):** a body is read and edited through its control
+  cage, whose vertices and faces are numbered in reading order: `nx_create_subdivision_primitive`,
+  `nx_create_subdivision_body` (own cage), `nx_create_subdivision_sweep`,
+  `nx_get_subdivision_cage`, `nx_edit_subdivision_points`, `nx_edit_subdivision_faces`,
+  `nx_edit_subdivision_shell` (fill, bridge, sew, mirror) and `nx_set_subdivision_crease`.
+- **modeling, implicit and lattice:** `nx_create_implicit_body` (shapes combined with smooth
+  joints), `nx_create_implicit_lattice` (TPMS walls or patterned cells),
+  `nx_create_implicit_equation`, `nx_edit_implicit_model`; rod lattices `nx_create_lattice`,
+  `nx_edit_lattice`, `nx_create_tube_lattice`; `nx_measure_lattice` (relative density).
+- **sketch:** `nx_create_sketch_pattern`, `nx_create_sketch_shape` (inclined and arc slots,
+  rotated rectangle, conic), `nx_create_sketch_alignment` (to the origin or an axis),
+  `nx_create_sketch_auto_constraints`, `nx_create_sketch_reference` (body outline, piercing
+  point), `nx_edit_sketch_position` (move, rotate, scale, copy) and
+  `nx_edit_sketch_placement` (another plane).
+- **sheet_metal:** `nx_create_detailed_flange`, `nx_create_aerospace_flange`,
+  `nx_create_sheet_metal_conversion` (rips and reliefs), `nx_create_flexible_cable`,
+  `nx_get_flat_pattern`, `nx_edit_flat_pattern`, `nx_edit_bend_sequence` and
+  `nx_analyze_nesting` (NX nests in a program of its own that needs the .NET 6 runtime).
+- **display:** layers `nx_list_layers`, `nx_set_layer_state`, `nx_set_object_layer`,
+  `nx_set_layer_category`; `nx_list_model_views`, `nx_edit_model_view` (saved views);
+  `nx_set_wcs`, `nx_set_reference_image` and `nx_set_rule_color`. The layer, view and WCS
+  tools have effect `model`: the part file keeps what they change.
 
 Biggest merges: sketch curves and constraints (32 → 11), inventories into
 `nx_list_objects` (15 → 1), drawing views (5 → 1), drawing dimensions (4 → 1),

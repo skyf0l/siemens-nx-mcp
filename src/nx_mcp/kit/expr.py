@@ -347,7 +347,9 @@ def evaluate(services, formula, dim, unit, *, field=None, scratch=False) -> floa
                 "NX_INVALID_ARGUMENT",
                 f"{field or 'value'}: {where} has no expression {formula!r}",
                 field=field,
-                hint=(f"Did you mean {', '.join(close)}? " if close else "") + listing,
+                hint=(f"Did you mean {', '.join(close)}? " if close else "")
+                + f"Give {noun} or an expression name. "
+                + listing,
                 details={"closest": close} if close else None,
             )
         if getattr(exp, "Type", "Number") not in ("Number", "Integer"):

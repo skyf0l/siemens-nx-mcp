@@ -1,0 +1,138 @@
+{
+ "covers": {
+  "nx_set_subdivision_crease": [
+   "sharp",
+   "smooth",
+   "weight"
+  ]
+ },
+ "fixture": null,
+ "part": "new",
+ "steps": [
+  {
+   "call": "nx_create_part",
+   "setup": true,
+   "args": {
+    "path": "$part",
+    "units": "mm"
+   }
+  },
+  {
+   "call": "nx_create_subdivision_primitive",
+   "setup": true,
+   "save": "a",
+   "args": {
+    "shape": "block",
+    "length": 100,
+    "width": 100,
+    "height": 100,
+    "origin": [
+     0,
+     0,
+     0
+    ]
+   },
+   "expect": {
+    "mutation_outcome": "committed",
+    "data.cage.vertices": 8,
+    "data.cage.faces": 6,
+    "data.cage.open_edges": 0
+   }
+  },
+  {
+   "call": "nx_set_subdivision_crease",
+   "intent": "Every edge sharp: the exact cube",
+   "args": {
+    "feature": "$a.data.feature.id",
+    "crease": "sharp"
+   },
+   "expect": {
+    "mutation_outcome": "committed",
+    "data.volume": {
+     "close": 1000000.0,
+     "tol": 100.0
+    }
+   }
+  },
+  {
+   "call": "nx_get_subdivision_cage",
+   "intent": "12 sharp edges",
+   "args": {
+    "feature": "$a.data.feature.id"
+   },
+   "expect": {
+    "data.creases": {
+     "count": 12
+    },
+    "data.creases.0.sharp": true
+   }
+  },
+  {
+   "call": "nx_set_subdivision_crease",
+   "intent": "Smooth again: 0.3276 of the cube",
+   "args": {
+    "feature": "$a.data.feature.id",
+    "crease": "smooth"
+   },
+   "expect": {
+    "mutation_outcome": "committed",
+    "data.volume": {
+     "close": 327550,
+     "tol": 3300
+    }
+   }
+  },
+  {
+   "call": "nx_set_subdivision_crease",
+   "intent": "The four edges of one face half drawn in",
+   "args": {
+    "feature": "$a.data.feature.id",
+    "crease": "weight",
+    "weight": 50,
+    "faces": [
+     0
+    ]
+   },
+   "expect": {
+    "mutation_outcome": "committed",
+    "data.sheet": false
+   }
+  },
+  {
+   "call": "nx_get_subdivision_cage",
+   "intent": "4 edges of weight 50, none sharp",
+   "args": {
+    "feature": "$a.data.feature.id"
+   },
+   "expect": {
+    "data.creases": {
+     "count": 4
+    },
+    "data.creases.0.weight": 50,
+    "data.creases.0.sharp": false
+   }
+  },
+  {
+   "call": "nx_set_subdivision_crease",
+   "intent": "weight needs a value",
+   "args": {
+    "feature": "$a.data.feature.id",
+    "crease": "weight"
+   },
+   "expect": {
+    "ok": false,
+    "error.code": "NX_INVALID_ARGUMENT",
+    "mutation_outcome": "not_started",
+    "error.field": "/weight"
+   }
+  },
+  {
+   "call": "nx_check_model",
+   "intent": "The part holds up",
+   "args": {},
+   "expect": {
+    "data.healthy": true
+   }
+  }
+ ]
+}

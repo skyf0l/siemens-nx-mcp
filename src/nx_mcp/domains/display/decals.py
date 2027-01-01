@@ -46,7 +46,7 @@ from nx_mcp.core.types import (
     Point3,
     Text,
 )
-from nx_mcp.domains.display.visual import is_decal, part_materials
+from nx_mcp.domains.display.visual import is_decal, part_materials, require_render_kit
 from nx_mcp.kit import builders, curve, display, expr, facts, files, geom, readback, select
 from nx_mcp.kit.result import Row
 
@@ -317,6 +317,8 @@ def _place(tx, target, image, point, rows, *, name, projection, width, height):
     decal = next(
         (m for m, n in part_materials(tx) if int(m.Tag) not in before and n == chosen), None
     ) or _find(tx, chosen)
+    if decal is None:
+        require_render_kit("/image")  # without the kit NX commits and makes nothing
     readback.expect(decal is not None, "decal", name=chosen)
     return decal, chosen
 

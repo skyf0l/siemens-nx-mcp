@@ -1,0 +1,352 @@
+{
+ "covers": {
+  "nx_create_basic_curve": [
+   "line",
+   "arc",
+   "circle"
+  ]
+ },
+ "fixture": null,
+ "part": "new",
+ "steps": [
+  {
+   "call": "nx_create_part",
+   "setup": true,
+   "args": {
+    "path": "$part",
+    "units": "mm"
+   }
+  },
+  {
+   "call": "nx_create_basic_curve",
+   "args": {
+    "shape": "line",
+    "start": [
+     0,
+     0,
+     0
+    ],
+    "end": [
+     30,
+     40,
+     0
+    ]
+   },
+   "expect": {
+    "data.length": {
+     "close": 50,
+     "tol": 0.001
+    },
+    "data.start": {
+     "close": [
+      0,
+      0,
+      0
+     ],
+     "tol": 0.001
+    },
+    "data.end": {
+     "close": [
+      30,
+      40,
+      0
+     ],
+     "tol": 0.001
+    }
+   }
+  },
+  {
+   "call": "nx_create_basic_curve",
+   "args": {
+    "shape": "arc",
+    "start": [
+     10,
+     0,
+     0
+    ],
+    "through": [
+     0,
+     10,
+     0
+    ],
+    "end": [
+     -10,
+     0,
+     0
+    ]
+   },
+   "expect": {
+    "data.length": {
+     "close": 31.41592653589793,
+     "tol": 0.01
+    },
+    "data.radius": {
+     "close": 10,
+     "tol": 1e-06
+    },
+    "data.center": {
+     "close": [
+      0,
+      0,
+      0
+     ],
+     "tol": 0.001
+    },
+    "data.normal": {
+     "close": [
+      0,
+      0,
+      1
+     ],
+     "tol": 1e-06
+    },
+    "data.start": {
+     "close": [
+      10,
+      0,
+      0
+     ],
+     "tol": 0.001
+    },
+    "data.end": {
+     "close": [
+      -10,
+      0,
+      0
+     ],
+     "tol": 0.001
+    }
+   }
+  },
+  {
+   "call": "nx_create_basic_curve",
+   "args": {
+    "shape": "circle",
+    "center": [
+     0,
+     0,
+     50
+    ],
+    "radius": 8,
+    "normal": [
+     1,
+     0,
+     0
+    ]
+   },
+   "expect": {
+    "data.length": {
+     "close": 50.26548245743669,
+     "tol": 0.01
+    },
+    "data.radius": {
+     "close": 8,
+     "tol": 1e-06
+    },
+    "data.center": {
+     "close": [
+      0,
+      0,
+      50
+     ],
+     "tol": 0.001
+    },
+    "data.normal": {
+     "close": [
+      1,
+      0,
+      0
+     ],
+     "tol": 1e-06
+    }
+   }
+  },
+  {
+   "call": "nx_set_expression",
+   "setup": true,
+   "args": {
+    "name": "bc_len",
+    "formula": "100",
+    "units": "mm"
+   }
+  },
+  {
+   "call": "nx_create_primitive",
+   "setup": true,
+   "save": "a",
+   "args": {
+    "shape": "block",
+    "origin": [
+     0,
+     0,
+     0
+    ],
+    "length": "bc_len",
+    "width": 40,
+    "height": 20
+   }
+  },
+  {
+   "call": "nx_find_geometry",
+   "setup": true,
+   "save": "e",
+   "args": {
+    "owner": "$a.data.bodies.0.id",
+    "limit": 1,
+    "kind": "edge",
+    "near": [
+     50,
+     0,
+     0
+    ]
+   }
+  },
+  {
+   "call": "nx_create_datum_point",
+   "setup": true,
+   "save": "p",
+   "args": {
+    "position": [
+     50,
+     0,
+     30
+    ]
+   }
+  },
+  {
+   "call": "nx_create_datum_point",
+   "setup": true,
+   "save": "o",
+   "args": {
+    "position": [
+     0,
+     0,
+     0
+    ]
+   }
+  },
+  {
+   "call": "nx_create_basic_curve",
+   "save": "l",
+   "args": {
+    "shape": "line",
+    "start": "$p.data.point.id",
+    "end": {
+     "curve": "$e.data.items.0.id",
+     "percent": 50
+    }
+   },
+   "expect": {
+    "data.length": {
+     "close": 30,
+     "tol": 0.001
+    },
+    "data.end": {
+     "close": [
+      50,
+      0,
+      0
+     ],
+     "tol": 0.001
+    }
+   }
+  },
+  {
+   "call": "nx_set_expression",
+   "setup": true,
+   "args": {
+    "name": "bc_len",
+    "formula": "60"
+   }
+  },
+  {
+   "call": "nx_measure_distance",
+   "args": {
+    "first": "$l.data.curve.id",
+    "second": "$o.data.point.id"
+   },
+   "expect": {
+    "data.distance": {
+     "close": 30,
+     "tol": 0.001
+    }
+   }
+  },
+  {
+   "call": "nx_create_basic_curve",
+   "args": {
+    "shape": "line",
+    "start": [
+     0,
+     0,
+     0
+    ],
+    "end": [
+     0,
+     0,
+     0
+    ]
+   },
+   "expect": {
+    "error.category": "invalid_argument",
+    "error.field": "/end",
+    "mutation_outcome": "not_started"
+   }
+  },
+  {
+   "call": "nx_create_basic_curve",
+   "args": {
+    "shape": "arc",
+    "start": [
+     0,
+     0,
+     0
+    ],
+    "through": [
+     1,
+     0,
+     0
+    ],
+    "end": [
+     2,
+     0,
+     0
+    ]
+   },
+   "expect": {
+    "error.category": "invalid_argument",
+    "error.field": "/through",
+    "mutation_outcome": "not_started"
+   }
+  },
+  {
+   "call": "nx_create_basic_curve",
+   "args": {
+    "shape": "line",
+    "start": [
+     0,
+     0,
+     0
+    ],
+    "end": [
+     1,
+     0,
+     0
+    ],
+    "radius": 3
+   },
+   "expect": {
+    "error.category": "invalid_argument",
+    "error.field": "/radius",
+    "mutation_outcome": "not_started"
+   }
+  },
+  {
+   "call": "nx_check_model",
+   "args": {},
+   "expect": {
+    "data.healthy": true
+   }
+  }
+ ]
+}

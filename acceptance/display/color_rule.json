@@ -1,0 +1,25 @@
+{
+ "covers": {"nx_set_rule_color": ["body", "part", "layer", "material", "attribute", "face_type", "cylinder_radius"]},
+ "fixture": null,
+ "part": "new",
+ "steps": [
+  {"call": "nx_create_part", "setup": true, "args": {"path": "$part", "units": "mm"}},
+  {"call": "nx_create_primitive", "setup": true, "save": "a", "args": {"shape": "block", "origin": [0, 0, 0], "length": 10, "width": 20, "height": 30}},
+  {"call": "nx_create_primitive", "setup": true, "save": "b", "args": {"shape": "cylinder", "origin": [50, 0, 0], "diameter": 10, "height": 20}},
+  {"call": "nx_create_primitive", "setup": true, "save": "d", "args": {"shape": "cylinder", "origin": [100, 0, 0], "diameter": 16, "height": 20}},
+  {"call": "nx_set_rule_color", "save": "by_body", "args": {"rule": "body"}, "expect": {"mutation_outcome": "committed", "data.colored": "bodies", "data.count": 3, "data.legend": {"count": 3}, "data.without_value": 0, "restore_id": {"matches": "^display_"}}},
+  {"call": "nx_get_appearance", "args": {"objects": ["$a.data.bodies.0.id"]}, "expect": {"data.objects.0.color": "$by_body.data.legend.0.color"}},
+  {"call": "nx_restore_display", "args": {"restore_id": "$by_body.restore_id"}, "expect": {"data.identical": true}},
+  {"call": "nx_set_rule_color", "args": {"rule": "cylinder_radius"}, "intent": "Diameters 10 and 16; the block's 6 faces and 2 ends per cylinder are flat: 6 + 4 = 10", "expect": {"data.colored": "faces", "data.count": 2, "data.legend.0.value": {"close": 5, "tol": 1e-06}, "data.legend.1.value": {"close": 8, "tol": 1e-06}, "data.without_value": 10}},
+  {"call": "nx_set_rule_color", "args": {"rule": "face_type"}, "expect": {"data.count": 12, "data.legend": {"count": 2}, "data.legend.0.value": "cylindrical", "data.legend.0.count": 2, "data.legend.1.value": "planar", "data.legend.1.count": 10}},
+  {"call": "nx_set_rule_color", "args": {"rule": "part"}, "expect": {"data.count": 3, "data.legend": {"count": 1}, "data.legend.0.count": 3}},
+  {"call": "nx_set_object_layer", "setup": true, "args": {"objects": ["$d.data.bodies.0.id"], "layer": 33}},
+  {"call": "nx_set_rule_color", "args": {"rule": "layer"}, "expect": {"data.legend": {"count": 2}, "data.legend.0.count": 2, "data.legend.1.value": 33, "data.legend.1.count": 1}},
+  {"call": "nx_set_rule_color", "args": {"rule": "material"}, "expect": {"error.code": "NX_NOT_FOUND", "mutation_outcome": "not_started"}},
+  {"call": "nx_set_material", "setup": true, "args": {"bodies": ["$a.data.bodies.0.id"], "material": "Steel"}},
+  {"call": "nx_set_rule_color", "args": {"rule": "material"}, "expect": {"data.legend": {"count": 1}, "data.legend.0.count": 1, "data.legend.0.value": {"matches": "(?i)steel"}, "data.without_value": 2}},
+  {"call": "nx_set_attributes", "setup": true, "args": {"objects": ["$a.data.bodies.0.id", "$b.data.bodies.0.id"], "attributes": {"MCP_FINISH": "raw"}}},
+  {"call": "nx_set_rule_color", "args": {"rule": "attribute", "attribute": "MCP_FINISH"}, "expect": {"data.legend": {"count": 1}, "data.legend.0.value": "raw", "data.legend.0.count": 2, "data.without_value": 1}},
+  {"call": "nx_set_rule_color", "args": {"rule": "attribute"}, "expect": {"error.code": "NX_INVALID_ARGUMENT", "mutation_outcome": "not_started"}}
+ ]
+}

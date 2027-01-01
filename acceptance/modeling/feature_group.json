@@ -1,0 +1,227 @@
+{
+ "covers": {
+  "nx_set_feature_group": []
+ },
+ "fixture": null,
+ "part": "new",
+ "steps": [
+  {
+   "call": "nx_create_part",
+   "setup": true,
+   "args": {
+    "path": "$part",
+    "units": "mm"
+   }
+  },
+  {
+   "call": "nx_create_primitive",
+   "setup": true,
+   "save": "a",
+   "args": {
+    "shape": "block",
+    "origin": [
+     0,
+     0,
+     0
+    ],
+    "length": 10,
+    "width": 10,
+    "height": 10
+   }
+  },
+  {
+   "call": "nx_create_primitive",
+   "setup": true,
+   "save": "b",
+   "args": {
+    "shape": "block",
+    "origin": [
+     100,
+     0,
+     0
+    ],
+    "length": 10,
+    "width": 10,
+    "height": 10
+   }
+  },
+  {
+   "call": "nx_create_primitive",
+   "setup": true,
+   "save": "c",
+   "args": {
+    "shape": "block",
+    "origin": [
+     200,
+     0,
+     0
+    ],
+    "length": 10,
+    "width": 10,
+    "height": 10
+   }
+  },
+  {
+   "call": "nx_set_feature_group",
+   "save": "g",
+   "args": {
+    "name": "Bosses",
+    "features": [
+     "$a.data.feature.id",
+     "$b.data.feature.id"
+    ]
+   },
+   "expect": {
+    "data.name": {
+     "matches": "(?i)Bosses"
+    },
+    "data.members": {
+     "count": 2
+    },
+    "data.added": 2,
+    "data.removed": 0
+   }
+  },
+  {
+   "call": "nx_set_feature_group",
+   "args": {
+    "group": "$g.data.group.id",
+    "features": [
+     "$b.data.feature.id",
+     "$c.data.feature.id"
+    ]
+   },
+   "expect": {
+    "data.members": {
+     "count": 2
+    },
+    "data.added": 1,
+    "data.removed": 1
+   }
+  },
+  {
+   "call": "nx_set_feature_group",
+   "args": {
+    "group": "$g.data.group.id",
+    "name": "Ribs"
+   },
+   "expect": {
+    "data.name": {
+     "matches": "(?i)Ribs"
+    },
+    "data.members": {
+     "count": 2
+    }
+   }
+  },
+  {
+   "call": "nx_set_feature_group",
+   "args": {
+    "name": "Second",
+    "features": [
+     "$b.data.feature.id"
+    ]
+   },
+   "expect": {
+    "error.category": "invalid_argument",
+    "error.field": "/features/0",
+    "mutation_outcome": "not_started"
+   }
+  },
+  {
+   "call": "nx_set_feature_group",
+   "args": {
+    "features": [
+     "$a.data.feature.id"
+    ]
+   },
+   "expect": {
+    "error.category": "invalid_argument",
+    "error.field": "/name",
+    "mutation_outcome": "not_started"
+   }
+  },
+  {
+   "call": "nx_set_feature_suppression",
+   "args": {
+    "features": [
+     "$g.data.group.id"
+    ],
+    "suppressed": true
+   },
+   "expect": {
+    "ok": true
+   }
+  },
+  {
+   "call": "nx_list_objects",
+   "args": {
+    "kind": "body"
+   },
+   "expect": {
+    "page.total": 1
+   }
+  },
+  {
+   "call": "nx_set_feature_suppression",
+   "args": {
+    "features": [
+     "$g.data.group.id"
+    ],
+    "suppressed": false
+   },
+   "expect": {
+    "ok": true
+   }
+  },
+  {
+   "call": "nx_list_objects",
+   "args": {
+    "kind": "body"
+   },
+   "expect": {
+    "page.total": 3
+   }
+  },
+  {
+   "call": "nx_set_feature_group",
+   "args": {
+    "group": "$g.data.group.id",
+    "name": "X",
+    "features": []
+   },
+   "expect": {
+    "error.category": "invalid_argument",
+    "error.field": "/name",
+    "mutation_outcome": "not_started"
+   }
+  },
+  {
+   "call": "nx_set_feature_group",
+   "args": {
+    "group": "$g.data.group.id",
+    "features": []
+   },
+   "expect": {
+    "data.group": null,
+    "data.removed": 2
+   }
+  },
+  {
+   "call": "nx_list_objects",
+   "args": {
+    "kind": "body"
+   },
+   "expect": {
+    "page.total": 3
+   }
+  },
+  {
+   "call": "nx_check_model",
+   "args": {},
+   "expect": {
+    "data.healthy": true
+   }
+  }
+ ]
+}

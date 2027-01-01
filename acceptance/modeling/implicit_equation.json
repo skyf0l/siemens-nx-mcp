@@ -1,0 +1,343 @@
+{
+ "covers": {
+  "nx_create_implicit_equation": []
+ },
+ "fixture": null,
+ "part": "new",
+ "steps": [
+  {
+   "call": "nx_create_part",
+   "setup": true,
+   "args": {
+    "path": "$part",
+    "units": "mm"
+   }
+  },
+  {
+   "call": "nx_create_implicit_equation",
+   "save": "a",
+   "args": {
+    "equation": "x^2+y^2+z^2-100",
+    "size": 24,
+    "voxel_size": 0.8
+   },
+   "intent": "Acceptance: a ball of radius 10 in a range of 24",
+   "expect": {
+    "mutation_outcome": "committed",
+    "data.volume": {
+     "close": 4188.8,
+     "tol": 170
+    },
+    "data.bounds.0": {
+     "close": [
+      -10,
+      -10,
+      -10
+     ],
+     "tol": 0.9
+    },
+    "data.bounds.1": {
+     "close": [
+      10,
+      10,
+      10
+     ],
+     "tol": 0.9
+    },
+    "data.filled_share": {
+     "close": 0.303,
+     "tol": 0.013
+    }
+   }
+  },
+  {
+   "call": "nx_create_implicit_equation",
+   "args": {
+    "equation": "x^2+y^2+z^2-100",
+    "size": 24,
+    "thickness": 1,
+    "voxel_size": 0.5
+   },
+   "intent": "Acceptance: NX builds nothing with a voxel of half the wall",
+   "expect": {
+    "error.code": "NX_INVALID_ARGUMENT",
+    "error.field": "/voxel_size",
+    "mutation_outcome": "not_started"
+   }
+  },
+  {
+   "call": "nx_create_implicit_equation",
+   "args": {
+    "equation": "x^2+y^2+z^2-100",
+    "size": 24,
+    "thickness": 1,
+    "voxel_size": 0.4,
+    "origin": [
+     -60,
+     0,
+     0
+    ]
+   },
+   "intent": "Acceptance: a wall of 1 about a ball: 4/3 pi (10.5^3 - 9.5^3) = 1257.7, thicker by a tenth of a voxel each side",
+   "expect": {
+    "mutation_outcome": "committed",
+    "data.volume": {
+     "close": 1358,
+     "tol": 25
+    }
+   }
+  },
+  {
+   "call": "nx_create_implicit_equation",
+   "args": {
+    "equation": "z",
+    "size": 20,
+    "thickness": 2,
+    "origin": [
+     110,
+     10,
+     10
+    ],
+    "voxel_size": 0.6
+   },
+   "intent": "Acceptance: a 2 wall about a plane ends closed at its range of 20",
+   "expect": {
+    "data.volume": {
+     "close": 800,
+     "tol": 80
+    },
+    "data.bounds.0": {
+     "close": [
+      100,
+      0,
+      9
+     ],
+     "tol": 0.5
+    },
+    "data.bounds.1": {
+     "close": [
+      120,
+      20,
+      11
+     ],
+     "tol": 0.5
+    }
+   }
+  },
+  {
+   "call": "nx_create_implicit_equation",
+   "args": {
+    "equation": "z",
+    "size": 10
+   },
+   "intent": "Acceptance: a half space would be open at its range: refused, not built with a nonsense volume",
+   "expect": {
+    "error.code": "NX_WRONG_GEOMETRY",
+    "error.field": "/thickness",
+    "mutation_outcome": "not_started"
+   }
+  },
+  {
+   "call": "nx_create_implicit_equation",
+   "args": {
+    "equation": "y^2+z^2-0.5-cos(x)",
+    "size": [
+     5,
+     4,
+     4
+    ],
+    "voxel_size": 0.15,
+    "origin": [
+     0,
+     90,
+     0
+    ]
+   },
+   "intent": "Acceptance: cos takes radians: pi * (0.5 * 4.1888 + 2 * sin(2.0944)) = 12.02; with degrees it would not close",
+   "expect": {
+    "data.volume": {
+     "close": 12.02,
+     "tol": 0.7
+    },
+    "data.bounds.1": {
+     "close": [
+      2.094,
+      91.22,
+      1.22
+     ],
+     "tol": 0.3
+    }
+   }
+  },
+  {
+   "call": "nx_create_implicit_equation",
+   "args": {
+    "equation": "sqrt(x^2+y^2+z^2)/2+abs(x)-2+exp(0-x^2)/10",
+    "size": 9,
+    "voxel_size": 0.35,
+    "origin": [
+     0,
+     120,
+     0
+    ]
+   },
+   "intent": "Acceptance: division, abs, sqrt and exp are computed as the tool computes them",
+   "expect": {
+    "mutation_outcome": "committed"
+   }
+  },
+  {
+   "call": "nx_create_primitive",
+   "setup": true,
+   "save": "cy",
+   "args": {
+    "shape": "cylinder",
+    "origin": [
+     200,
+     0,
+     0
+    ],
+    "diameter": 20,
+    "height": 20
+   }
+  },
+  {
+   "call": "nx_create_implicit_equation",
+   "save": "ball",
+   "args": {
+    "equation": "x^2+y^2+z^2-25",
+    "size": 12,
+    "origin": [
+     205,
+     5,
+     10
+    ],
+    "voxel_size": 0.4
+   },
+   "intent": "Acceptance: a ball of radius 5 about another origin",
+   "expect": {
+    "data.volume": {
+     "close": 523.6,
+     "tol": 26
+    },
+    "data.bounds.0": {
+     "close": [
+      200,
+      0,
+      5
+     ],
+     "tol": 0.5
+    },
+    "data.bounds.1": {
+     "close": [
+      210,
+      10,
+      15
+     ],
+     "tol": 0.5
+    }
+   }
+  },
+  {
+   "call": "nx_create_boolean",
+   "args": {
+    "operation": "intersect",
+    "target": "$ball.data.bodies.0.id",
+    "tools": [
+     "$cy.data.bodies.0.id"
+    ]
+   },
+   "intent": "Acceptance: the equation's body is cut by an exact body afterwards: the ball inside the cylinder",
+   "expect": {
+    "mutation_outcome": "committed",
+    "data.volume": {
+     "close": 451.8,
+     "tol": 22.6
+    }
+   }
+  },
+  {
+   "call": "nx_create_implicit_equation",
+   "args": {
+    "equation": "max(x,y)",
+    "size": 10
+   },
+   "intent": "Acceptance: a function NX would compute for good never reaches it",
+   "expect": {
+    "error.category": "invalid_argument",
+    "error.field": "/equation",
+    "mutation_outcome": "not_started"
+   }
+  },
+  {
+   "call": "nx_create_implicit_equation",
+   "args": {
+    "equation": "x^2+y^2+z^2+1",
+    "size": 10
+   },
+   "intent": "Acceptance: no surface in the range",
+   "expect": {
+    "error.code": "NX_WRONG_GEOMETRY",
+    "error.field": "/equation",
+    "mutation_outcome": "not_started"
+   }
+  },
+  {
+   "call": "nx_create_implicit_equation",
+   "args": {
+    "equation": "x^2=4",
+    "size": 10
+   },
+   "intent": "Acceptance: an equals sign is refused",
+   "expect": {
+    "error.category": "invalid_argument",
+    "error.field": "/equation",
+    "mutation_outcome": "not_started"
+   }
+  },
+  {
+   "call": "nx_create_implicit_equation",
+   "args": {
+    "equation": "2.56e-14*(x^8+y^8+z^8)-sin(pi/2)",
+    "size": 110,
+    "voxel_size": 4,
+    "origin": [
+     0,
+     400,
+     0
+    ]
+   },
+   "intent": "Acceptance: a small constant keeps its digits: (x/50)^8 + (y/50)^8 + (z/50)^8 = 1 holds 8 * 50^3 * G(9/8)^3 / G(11/8) = 939,588; sin(pi/2) is 1, which NX alone takes in degrees",
+   "expect": {
+    "mutation_outcome": "committed",
+    "data.volume": {
+     "close": 939588,
+     "tol": 47000
+    },
+    "data.bounds.0": {
+     "close": [
+      -50,
+      350,
+      -50
+     ],
+     "tol": 4.5
+    },
+    "data.bounds.1": {
+     "close": [
+      50,
+      450,
+      50
+     ],
+     "tol": 4.5
+    }
+   }
+  },
+  {
+   "call": "nx_check_model",
+   "args": {},
+   "expect": {
+    "data.healthy": true
+   }
+  }
+ ]
+}

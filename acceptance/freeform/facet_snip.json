@@ -1,0 +1,272 @@
+{
+ "covers": {
+  "nx_create_facet_snip": []
+ },
+ "fixture": null,
+ "part": "new",
+ "steps": [
+  {
+   "call": "nx_create_part",
+   "setup": true,
+   "args": {
+    "path": "$part",
+    "units": "mm"
+   }
+  },
+  {
+   "call": "nx_upload_file",
+   "setup": true,
+   "args": {
+    "path": "$run/facet_snip_box.stl",
+    "content": "solid mesh\nfacet normal 0 0 0\nouter loop\nvertex 0 0 0\nvertex 0 20 0\nvertex 40 20 0\nendloop\nendfacet\nfacet normal 0 0 0\nouter loop\nvertex 0 0 0\nvertex 40 20 0\nvertex 40 0 0\nendloop\nendfacet\nfacet normal 0 0 0\nouter loop\nvertex 0 0 10\nvertex 40 0 10\nvertex 40 20 10\nendloop\nendfacet\nfacet normal 0 0 0\nouter loop\nvertex 0 0 10\nvertex 40 20 10\nvertex 0 20 10\nendloop\nendfacet\nfacet normal 0 0 0\nouter loop\nvertex 0 0 0\nvertex 40 0 0\nvertex 40 0 10\nendloop\nendfacet\nfacet normal 0 0 0\nouter loop\nvertex 0 0 0\nvertex 40 0 10\nvertex 0 0 10\nendloop\nendfacet\nfacet normal 0 0 0\nouter loop\nvertex 0 20 0\nvertex 0 20 10\nvertex 40 20 10\nendloop\nendfacet\nfacet normal 0 0 0\nouter loop\nvertex 0 20 0\nvertex 40 20 10\nvertex 40 20 0\nendloop\nendfacet\nfacet normal 0 0 0\nouter loop\nvertex 0 0 0\nvertex 0 0 10\nvertex 0 20 10\nendloop\nendfacet\nfacet normal 0 0 0\nouter loop\nvertex 0 0 0\nvertex 0 20 10\nvertex 0 20 0\nendloop\nendfacet\nfacet normal 0 0 0\nouter loop\nvertex 40 0 0\nvertex 40 20 0\nvertex 40 20 10\nendloop\nendfacet\nfacet normal 0 0 0\nouter loop\nvertex 40 0 0\nvertex 40 20 10\nvertex 40 0 10\nendloop\nendfacet\nendsolid mesh\n"
+   }
+  },
+  {
+   "call": "nx_import_mesh",
+   "setup": true,
+   "save": "m",
+   "args": {
+    "path": "$run/facet_snip_box.stl",
+    "units": "mm"
+   }
+  },
+  {
+   "call": "nx_create_facet_snip",
+   "intent": "40 x 20 x 4: 2 x 800 + 120 x 4 of area",
+   "args": {
+    "body": "$m.data.bodies.0.body.id",
+    "plane": {
+     "origin": [
+      0,
+      0,
+      4
+     ],
+     "normal": [
+      0,
+      0,
+      1
+     ]
+    },
+    "keep": "below",
+    "copy": true
+   },
+   "expect": {
+    "mutation_outcome": "committed",
+    "data.capped": true,
+    "data.after.closed": true,
+    "data.after.volume": {
+     "close": 3200,
+     "tol": 0.1
+    },
+    "data.after.area": {
+     "close": 2080,
+     "tol": 0.1
+    },
+    "data.expected_volume": {
+     "close": 3200,
+     "tol": 0.01
+    }
+   }
+  },
+  {
+   "call": "nx_create_facet_snip",
+   "intent": "The upper 6 left open: 800 + 120 x 6",
+   "args": {
+    "body": "$m.data.bodies.0.body.id",
+    "plane": {
+     "origin": [
+      0,
+      0,
+      4
+     ],
+     "normal": [
+      0,
+      0,
+      1
+     ]
+    },
+    "keep": "above",
+    "cap": false,
+    "copy": true
+   },
+   "expect": {
+    "mutation_outcome": "committed",
+    "data.capped": false,
+    "data.after.holes": 1,
+    "data.after.volume": null,
+    "data.after.area": {
+     "close": 1520,
+     "tol": 0.1
+    }
+   }
+  },
+  {
+   "call": "nx_create_facet_snip",
+   "intent": "The plane only touches the top",
+   "args": {
+    "body": "$m.data.bodies.0.body.id",
+    "plane": {
+     "origin": [
+      0,
+      0,
+      10
+     ],
+     "normal": [
+      0,
+      0,
+      1
+     ]
+    },
+    "keep": "below"
+   },
+   "expect": {
+    "ok": false,
+    "error.code": "NX_WRONG_GEOMETRY",
+    "error.field": "/plane",
+    "mutation_outcome": "not_started"
+   }
+  },
+  {
+   "call": "nx_measure_facet_body",
+   "intent": "The body itself is as before",
+   "args": {
+    "body": "$m.data.bodies.0.body.id"
+   },
+   "expect": {
+    "data.volume": {
+     "close": 8000,
+     "tol": 0.05
+    },
+    "data.facets": 12
+   }
+  },
+  {
+   "call": "nx_upload_file",
+   "setup": true,
+   "args": {
+    "path": "$run/facet_snip_step.stl",
+    "content": "solid mesh\nfacet normal 0 0 0\nouter loop\nvertex 0 0 0\nvertex 0 10 0\nvertex 40 10 0\nendloop\nendfacet\nfacet normal 0 0 0\nouter loop\nvertex 0 0 0\nvertex 40 10 0\nvertex 40 0 0\nendloop\nendfacet\nfacet normal 0 0 0\nouter loop\nvertex 40 0 0\nvertex 40 10 0\nvertex 40 10 6\nendloop\nendfacet\nfacet normal 0 0 0\nouter loop\nvertex 40 0 0\nvertex 40 10 6\nvertex 40 0 6\nendloop\nendfacet\nfacet normal 0 0 0\nouter loop\nvertex 40 0 6\nvertex 40 10 6\nvertex 20 10 6\nendloop\nendfacet\nfacet normal 0 0 0\nouter loop\nvertex 40 0 6\nvertex 20 10 6\nvertex 20 0 6\nendloop\nendfacet\nfacet normal 0 0 0\nouter loop\nvertex 20 0 6\nvertex 20 10 6\nvertex 20 10 16\nendloop\nendfacet\nfacet normal 0 0 0\nouter loop\nvertex 20 0 6\nvertex 20 10 16\nvertex 20 0 16\nendloop\nendfacet\nfacet normal 0 0 0\nouter loop\nvertex 20 0 16\nvertex 20 10 16\nvertex 0 10 16\nendloop\nendfacet\nfacet normal 0 0 0\nouter loop\nvertex 20 0 16\nvertex 0 10 16\nvertex 0 0 16\nendloop\nendfacet\nfacet normal 0 0 0\nouter loop\nvertex 0 0 16\nvertex 0 10 16\nvertex 0 10 0\nendloop\nendfacet\nfacet normal 0 0 0\nouter loop\nvertex 0 0 16\nvertex 0 10 0\nvertex 0 0 0\nendloop\nendfacet\nfacet normal 0 0 0\nouter loop\nvertex 0 0 0\nvertex 40 0 0\nvertex 40 0 6\nendloop\nendfacet\nfacet normal 0 0 0\nouter loop\nvertex 0 10 0\nvertex 40 10 6\nvertex 40 10 0\nendloop\nendfacet\nfacet normal 0 0 0\nouter loop\nvertex 0 0 0\nvertex 40 0 6\nvertex 20 0 6\nendloop\nendfacet\nfacet normal 0 0 0\nouter loop\nvertex 0 10 0\nvertex 20 10 6\nvertex 40 10 6\nendloop\nendfacet\nfacet normal 0 0 0\nouter loop\nvertex 0 0 0\nvertex 20 0 6\nvertex 0 0 16\nendloop\nendfacet\nfacet normal 0 0 0\nouter loop\nvertex 0 10 0\nvertex 0 10 16\nvertex 20 10 6\nendloop\nendfacet\nfacet normal 0 0 0\nouter loop\nvertex 20 0 6\nvertex 20 0 16\nvertex 0 0 16\nendloop\nendfacet\nfacet normal 0 0 0\nouter loop\nvertex 20 10 6\nvertex 0 10 16\nvertex 20 10 16\nendloop\nendfacet\nendsolid mesh\n"
+   }
+  },
+  {
+   "call": "nx_import_mesh",
+   "setup": true,
+   "save": "s",
+   "args": {
+    "path": "$run/facet_snip_step.stl",
+    "units": "mm"
+   }
+  },
+  {
+   "call": "nx_create_facet_snip",
+   "intent": "Plane on the step of an L (40 x 10 x 6 under 20 x 10 x 10): the tower, 2 x (200 + 200 + 100), and the step's 200 twice as a flap",
+   "args": {
+    "body": "$s.data.bodies.0.body.id",
+    "plane": {
+     "origin": [
+      0,
+      0,
+      6
+     ],
+     "normal": [
+      0,
+      0,
+      1
+     ]
+    },
+    "keep": "above",
+    "copy": true
+   },
+   "expect": {
+    "mutation_outcome": "committed",
+    "data.capped": true,
+    "data.after.closed": true,
+    "data.after.area": {
+     "close": 1400,
+     "tol": 0.1
+    },
+    "data.after.volume": {
+     "close": 2000,
+     "tol": 0.1
+    },
+    "data.expected_area": {
+     "close": 1400,
+     "tol": 0.01
+    },
+    "warnings.0.code": "NX_NOTE"
+   }
+  },
+  {
+   "call": "nx_create_facet_snip",
+   "intent": "0.01 higher: the clean tower, 2 x 200 + 60 x 9.99",
+   "args": {
+    "body": "$s.data.bodies.0.body.id",
+    "plane": {
+     "origin": [
+      0,
+      0,
+      6.01
+     ],
+     "normal": [
+      0,
+      0,
+      1
+     ]
+    },
+    "keep": "above",
+    "copy": true
+   },
+   "expect": {
+    "mutation_outcome": "committed",
+    "warnings": [],
+    "data.after.closed": true,
+    "data.after.area": {
+     "close": 999.4,
+     "tol": 0.1
+    },
+    "data.after.volume": {
+     "close": 1998,
+     "tol": 0.1
+    }
+   }
+  },
+  {
+   "call": "nx_create_facet_snip",
+   "intent": "The same plane: the base, 2 x (400 + 240 + 60)",
+   "args": {
+    "body": "$s.data.bodies.0.body.id",
+    "plane": {
+     "origin": [
+      0,
+      0,
+      6
+     ],
+     "normal": [
+      0,
+      0,
+      1
+     ]
+    },
+    "keep": "below",
+    "copy": true
+   },
+   "expect": {
+    "mutation_outcome": "committed",
+    "data.capped": true,
+    "data.after.closed": true,
+    "data.after.area": {
+     "close": 1400,
+     "tol": 0.1
+    },
+    "data.after.volume": {
+     "close": 2400,
+     "tol": 0.1
+    },
+    "data.expected_area": {
+     "close": 1400,
+     "tol": 0.01
+    }
+   }
+  }
+ ]
+}

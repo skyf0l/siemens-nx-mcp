@@ -12,8 +12,9 @@ raised, so a swallowed stop would let the loop run on). The hook is removed (the
 previous one restored) when the block ends, whatever happens, so tools never run traced.
 A one-line spin (``while True: pass``) sends the trace hook no events on Python 3.10, so
 a timer thread also raises :class:`ProbeSignal` in the snippet's thread at the deadline
-(``PyThreadState_SetAsyncExc``); it is cancelled, and a pending signal cleared, when
-the block ends. NX-free.
+(``PyThreadState_SetAsyncExc``); it is cancelled, and a pending signal caught, when the
+block ends. It is never cleared with a NULL exception: that leaves Python's pending flag
+set, and Python 3.11 then loops for ever in the next traced call. NX-free.
 """
 
 from __future__ import annotations
@@ -89,9 +90,14 @@ def deadline(
         stack = "".join(traceback.format_list(frames[-6:]))[-4000:]
         raise ProbeTimeout(float(seconds), where, stack) from None
     finally:
-        with guard:
-            state["open"] = False
-            if state["fired"]:  # a signal not yet delivered must not hit the caller
-                ctypes.pythonapi.PyThreadState_SetAsyncExc(ctypes.c_ulong(thread), None)
-        timer.cancel()
+        try:
+            sys.settrace(previous)
+            with guard:
+                state["open"] = False
+            if state["fired"]:  # a signal not yet delivered must not hit the caller: take it
+                for _ in range(100):
+                    pass
+        except ProbeSignal:
+            pass
         sys.settrace(previous)
+        timer.cancel()

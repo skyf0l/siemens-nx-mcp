@@ -59,6 +59,7 @@ The snapshot store lives here, not in a domain: the host's services write it
 
 from __future__ import annotations
 
+import contextlib
 import difflib
 import math
 import re
@@ -165,6 +166,53 @@ def model_view(tx, part):
             hint="Return to the model with nx_activate_drawing_sheet without a sheet",
         )
     return part.ModelingViews.WorkView
+
+
+def show_view(part, view) -> None:
+    """Put model view ``view`` in the window in place of the work view, at its saved scale
+    (what NX's own Replace View does, without a fit). The replaced view loses the camera
+    edits made in the window (NX 2406)."""
+    now = part.ModelingViews.WorkView
+    if same(now, view):
+        return
+    with native(default="NX_ERROR"):
+        part.Layouts.Current.ReplaceView(now, view, False)
+        if not same(part.ModelingViews.WorkView, view):
+            view.MakeWork()
+    shown = part.ModelingViews.WorkView
+    readback.expect(same(shown, view), "shown_view", shown=str(shown.Name))
+
+
+def is_section_view(view) -> bool:
+    """A view a PMI (lightweight) section made: NX sections no such view again."""
+    return type(view).__name__ == "LightweightSectionView"
+
+
+@contextlib.contextmanager
+def keeping_view(tx, part):
+    """Show a plain model view for the block (NX refuses a PMI section while the window shows
+    another one's view), then the view of before with its camera: a new section's own view
+    takes the window (NX 2406)."""
+    before = part.ModelingViews.WorkView
+    cam = camera(tx, before)
+    if is_section_view(before):
+        plain = next((v for v in part.ModelingViews if not is_section_view(v)), None)
+        if plain is None:
+            fail("NX_INVALID_ARGUMENT", "The part has no model view to section")
+        show_view(part, plain)
+
+    def restore():
+        if not same(part.ModelingViews.WorkView, before):
+            show_view(part, before)
+            set_camera(tx, before, cam["rotation"], cam["origin"], cam["scale"])
+
+    try:
+        yield
+    except BaseException:
+        with contextlib.suppress(Exception):  # the block's own error is the one to report
+            restore()
+        raise
+    restore()
 
 
 def style_name(tx, value) -> str:

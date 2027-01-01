@@ -1,0 +1,23 @@
+{
+ "covers": {
+  "nx_check_draft": []
+ },
+ "fixture": null,
+ "part": "new",
+ "steps": [
+  {"call": "nx_create_part", "setup": true, "args": {"path": "$part", "units": "mm"}},
+  {"call": "nx_create_primitive", "setup": true, "save": "a", "args": {"shape": "block", "length": 40, "width": 20, "height": 10, "origin": [0, 0, 0]}},
+  {"call": "nx_check_draft", "intent": "A block: four walls without draft, 2 x 400 + 2 x 200", "args": {"minimum_draft": 2}, "expect": {"mutation_outcome": "not_applicable", "data.passed": false, "data.faces_checked": 6, "data.counts": {"equals": {"ok": 2, "low_draft": 4, "crossing": 0, "undercut": 0}}, "data.areas.low_draft": {"close": 1200, "tol": 0.001}, "data.areas.ok": {"close": 1600, "tol": 0.001}}},
+  {"call": "nx_create_primitive", "setup": true, "save": "cone", "args": {"shape": "cone", "diameter": 20, "top_diameter": 10, "height": 20, "origin": [100, 0, 0]}},
+  {"call": "nx_check_draft", "intent": "Cone r 10 to 5 over 20: atan(0.25) = 14.036 degrees", "args": {"body": "$cone.data.bodies.0.id", "minimum_draft": 14}, "expect": {"mutation_outcome": "not_applicable", "data.passed": true, "data.faces_checked": 3, "data.counts.ok": 3}},
+  {"call": "nx_check_draft", "intent": "The same side under a 15 degree minimum", "args": {"body": "$cone.data.bodies.0.id", "minimum_draft": "15 deg"}, "expect": {"mutation_outcome": "not_applicable", "data.passed": false, "data.counts.low_draft": 1, "data.faces.0.min_draft": {"close": 14.03624, "tol": 0.0001}, "data.faces.0.side": "pull"}},
+  {"call": "nx_create_primitive", "setup": true, "save": "ball", "args": {"shape": "sphere", "diameter": 20, "origin": [200, 0, 50]}},
+  {"call": "nx_check_draft", "intent": "A sphere turns over at the parting plane", "args": {"body": "$ball.data.bodies.0.id"}, "expect": {"mutation_outcome": "not_applicable", "data.passed": false, "data.counts.crossing": 1, "data.counts.undercut": 0, "data.areas.crossing": {"close": 1256.637, "tol": 0.01}}},
+  {"call": "nx_create_primitive", "setup": true, "save": "h", "args": {"shape": "block", "length": 40, "width": 20, "height": 20, "origin": [0, 50, 0]}},
+  {"call": "nx_create_primitive", "setup": true, "save": "bore", "args": {"shape": "cylinder", "diameter": 6, "height": 40, "origin": [0, 60, 10], "direction": "x", "combine": {"operation": "subtract", "targets": ["$h.data.bodies.0.id"]}}},
+  {"call": "nx_check_draft", "intent": "A bore across the pull is trapped: area pi 6 40", "args": {"body": "$bore.data.bodies.0.id"}, "expect": {"mutation_outcome": "not_applicable", "data.passed": false, "data.counts.undercut": 1, "data.areas.undercut": {"close": 753.982, "tol": 0.01}}},
+  {"call": "nx_check_draft", "intent": "Pulled along the bore it is a wall, not an undercut", "args": {"body": "$bore.data.bodies.0.id", "pull_direction": "x"}, "expect": {"mutation_outcome": "not_applicable", "data.counts.undercut": 0, "data.counts.low_draft": 5}},
+  {"call": "nx_check_draft", "intent": "Without rays the bore only crosses", "args": {"body": "$bore.data.bodies.0.id", "undercuts": false}, "expect": {"mutation_outcome": "not_applicable", "data.counts.undercut": 0, "data.counts.crossing": 1}},
+  {"call": "nx_check_draft", "intent": "Several solids: name one", "args": {}, "expect": {"error.code": "NX_INVALID_ARGUMENT", "error.field": "/body"}}
+ ]
+}

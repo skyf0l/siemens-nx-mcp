@@ -81,6 +81,7 @@ class Client:
 def test_a_probe_is_refused_unless_the_owner_holds_the_lock(workspace, monkeypatch, capsys):
     Client.calls = []
     monkeypatch.setattr(dev_python, "DescriptorBridgeClient", Client)
+    monkeypatch.setenv("LOCALAPPDATA", str(workspace))  # set on Windows only
     dev_lock.try_acquire(dev_lock.lock_path(str(workspace)), "a")
     base = ["--workspace", str(workspace), "print('hi')"]
     assert dev_python.main([*base, "--owner", "b"]) == 3 and Client.calls == []

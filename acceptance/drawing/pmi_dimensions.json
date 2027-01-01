@@ -1,0 +1,741 @@
+{
+ "covers": {
+  "nx_create_pmi_dimension": [
+   "linear",
+   "horizontal",
+   "vertical",
+   "radius",
+   "diameter",
+   "angle",
+   "thickness",
+   "arc_length"
+  ]
+ },
+ "fixture": "fixtures/drawing_block_mm.prt",
+ "part": null,
+ "steps": [
+  {
+   "call": "nx_open_part",
+   "setup": true,
+   "save": "part",
+   "args": {
+    "path": "$fixture"
+   }
+  },
+  {
+   "call": "nx_find_geometry",
+   "setup": true,
+   "save": "corner",
+   "args": {
+    "kind": "edge",
+    "geometry_type": "line",
+    "near": [
+     0,
+     0,
+     10
+    ],
+    "limit": 1
+   }
+  },
+  {
+   "call": "nx_create_blend",
+   "setup": true,
+   "args": {
+    "edges": [
+     "$corner.data.items.0.id"
+    ],
+    "radius": 6
+   }
+  },
+  {
+   "call": "nx_find_geometry",
+   "setup": true,
+   "save": "h1",
+   "args": {
+    "kind": "edge",
+    "geometry_type": "circle",
+    "near": [
+     25,
+     25,
+     20
+    ],
+    "limit": 1,
+    "radius": 8
+   }
+  },
+  {
+   "call": "nx_find_geometry",
+   "setup": true,
+   "save": "h2",
+   "args": {
+    "kind": "edge",
+    "geometry_type": "circle",
+    "near": [
+     60,
+     25,
+     20
+    ],
+    "limit": 1,
+    "radius": 5
+   }
+  },
+  {
+   "call": "nx_find_geometry",
+   "setup": true,
+   "save": "front",
+   "args": {
+    "kind": "edge",
+    "geometry_type": "line",
+    "near": [
+     40,
+     0,
+     20
+    ],
+    "limit": 1
+   }
+  },
+  {
+   "call": "nx_find_geometry",
+   "setup": true,
+   "save": "back",
+   "args": {
+    "kind": "edge",
+    "geometry_type": "line",
+    "near": [
+     35,
+     50,
+     20
+    ],
+    "limit": 1
+   }
+  },
+  {
+   "call": "nx_find_geometry",
+   "setup": true,
+   "save": "left",
+   "args": {
+    "kind": "edge",
+    "geometry_type": "line",
+    "near": [
+     0,
+     25,
+     20
+    ],
+    "limit": 1
+   }
+  },
+  {
+   "call": "nx_find_geometry",
+   "setup": true,
+   "save": "upright",
+   "args": {
+    "kind": "edge",
+    "geometry_type": "line",
+    "near": [
+     80,
+     0,
+     10
+    ],
+    "limit": 1
+   }
+  },
+  {
+   "call": "nx_find_geometry",
+   "setup": true,
+   "save": "arc",
+   "args": {
+    "kind": "edge",
+    "geometry_type": "circle",
+    "near": [
+     1.757359,
+     1.757359,
+     20
+    ],
+    "limit": 1,
+    "radius": 6
+   }
+  },
+  {
+   "call": "nx_create_pmi_dimension",
+   "args": {
+    "kind": "linear",
+    "first": "$h1.data.items.0.id",
+    "position": [
+     42,
+     -15,
+     20
+    ],
+    "second": "$h2.data.items.0.id"
+   },
+   "intent": "Acceptance: centre (25, 25) to centre (60, 25)",
+   "expect": {
+    "mutation_outcome": "committed",
+    "data.value": {
+     "close": 35,
+     "tol": 1e-06
+    },
+    "data.expected": {
+     "close": 35,
+     "tol": 1e-06
+    },
+    "data.units": "mm",
+    "data.position": {
+     "close": [
+      42,
+      -15,
+      20
+     ],
+     "tol": 1e-06
+    },
+    "data.plane_normal": {
+     "close": [
+      0,
+      0,
+      1
+     ],
+     "tol": 1e-06
+    },
+    "data.objects": {
+     "count": 2
+    },
+    "data.dimension.kind": "dimension"
+   }
+  },
+  {
+   "call": "nx_create_pmi_dimension",
+   "args": {
+    "kind": "horizontal",
+    "first": "$front.data.items.0.id",
+    "position": [
+     43,
+     -25,
+     20
+    ]
+   },
+   "intent": "Acceptance: the front edge runs from the R6 blend at x = 6 to x = 80",
+   "expect": {
+    "mutation_outcome": "committed",
+    "data.value": {
+     "close": 74,
+     "tol": 1e-06
+    },
+    "data.expected": {
+     "close": 74,
+     "tol": 1e-06
+    },
+    "data.units": "mm",
+    "data.position": {
+     "close": [
+      43,
+      -25,
+      20
+     ],
+     "tol": 1e-06
+    },
+    "data.plane_normal": {
+     "close": [
+      0,
+      0,
+      1
+     ],
+     "tol": 1e-06
+    },
+    "data.objects": {
+     "count": 1
+    },
+    "data.dimension.kind": "dimension"
+   }
+  },
+  {
+   "call": "nx_create_pmi_dimension",
+   "args": {
+    "kind": "vertical",
+    "first": "$left.data.items.0.id",
+    "position": [
+     -20,
+     28,
+     20
+    ]
+   },
+   "intent": "Acceptance: the left edge runs from the blend at y = 6 to y = 50",
+   "expect": {
+    "mutation_outcome": "committed",
+    "data.value": {
+     "close": 44,
+     "tol": 1e-06
+    },
+    "data.expected": {
+     "close": 44,
+     "tol": 1e-06
+    },
+    "data.units": "mm",
+    "data.position": {
+     "close": [
+      -20,
+      28,
+      20
+     ],
+     "tol": 1e-06
+    },
+    "data.plane_normal": {
+     "close": [
+      0,
+      0,
+      1
+     ],
+     "tol": 1e-06
+    },
+    "data.objects": {
+     "count": 1
+    },
+    "data.dimension.kind": "dimension"
+   }
+  },
+  {
+   "call": "nx_create_pmi_dimension",
+   "args": {
+    "kind": "vertical",
+    "first": "$upright.data.items.0.id",
+    "position": [
+     95,
+     0,
+     10
+    ],
+    "plane": "xz"
+   },
+   "intent": "Acceptance: the block's height, read from the front",
+   "expect": {
+    "mutation_outcome": "committed",
+    "data.value": {
+     "close": 20,
+     "tol": 1e-06
+    },
+    "data.expected": {
+     "close": 20,
+     "tol": 1e-06
+    },
+    "data.units": "mm",
+    "data.position": {
+     "close": [
+      95,
+      0,
+      10
+     ],
+     "tol": 1e-06
+    },
+    "data.plane_normal": {
+     "close": [
+      0,
+      -1,
+      0
+     ],
+     "tol": 1e-06
+    },
+    "data.objects": {
+     "count": 1
+    },
+    "data.dimension.kind": "dimension"
+   }
+  },
+  {
+   "call": "nx_create_pmi_dimension",
+   "args": {
+    "kind": "vertical",
+    "first": "$upright.data.items.0.id",
+    "position": [
+     110,
+     0,
+     10
+    ]
+   },
+   "intent": "Acceptance: without a plane the first one with a vertical distance is taken (xz)",
+   "expect": {
+    "mutation_outcome": "committed",
+    "data.value": {
+     "close": 20,
+     "tol": 1e-06
+    },
+    "data.expected": {
+     "close": 20,
+     "tol": 1e-06
+    },
+    "data.units": "mm",
+    "data.position": {
+     "close": [
+      110,
+      0,
+      10
+     ],
+     "tol": 1e-06
+    },
+    "data.plane_normal": {
+     "close": [
+      0,
+      -1,
+      0
+     ],
+     "tol": 1e-06
+    },
+    "data.objects": {
+     "count": 1
+    },
+    "data.dimension.kind": "dimension"
+   }
+  },
+  {
+   "call": "nx_create_pmi_dimension",
+   "args": {
+    "kind": "radius",
+    "first": "$h1.data.items.0.id",
+    "position": [
+     5,
+     70,
+     20
+    ]
+   },
+   "expect": {
+    "mutation_outcome": "committed",
+    "data.value": {
+     "close": 8,
+     "tol": 1e-06
+    },
+    "data.expected": {
+     "close": 8,
+     "tol": 1e-06
+    },
+    "data.units": "mm",
+    "data.position": {
+     "close": [
+      5,
+      70,
+      20
+     ],
+     "tol": 1e-06
+    },
+    "data.plane_normal": {
+     "close": [
+      0,
+      0,
+      1
+     ],
+     "tol": 1e-06
+    },
+    "data.objects": {
+     "count": 1
+    },
+    "data.dimension.kind": "dimension"
+   }
+  },
+  {
+   "call": "nx_create_pmi_dimension",
+   "args": {
+    "kind": "diameter",
+    "first": "$h2.data.items.0.id",
+    "position": [
+     75,
+     70,
+     20
+    ]
+   },
+   "expect": {
+    "mutation_outcome": "committed",
+    "data.value": {
+     "close": 10,
+     "tol": 1e-06
+    },
+    "data.expected": {
+     "close": 10,
+     "tol": 1e-06
+    },
+    "data.units": "mm",
+    "data.position": {
+     "close": [
+      75,
+      70,
+      20
+     ],
+     "tol": 1e-06
+    },
+    "data.plane_normal": {
+     "close": [
+      0,
+      0,
+      1
+     ],
+     "tol": 1e-06
+    },
+    "data.objects": {
+     "count": 1
+    },
+    "data.dimension.kind": "dimension"
+   }
+  },
+  {
+   "call": "nx_create_pmi_dimension",
+   "args": {
+    "kind": "angle",
+    "first": "$front.data.items.0.id",
+    "position": [
+     20,
+     20,
+     20
+    ],
+    "second": "$left.data.items.0.id"
+   },
+   "intent": "Acceptance: front and left edges are perpendicular",
+   "expect": {
+    "mutation_outcome": "committed",
+    "data.value": {
+     "close": 90,
+     "tol": 1e-06
+    },
+    "data.expected": {
+     "close": 90,
+     "tol": 1e-06
+    },
+    "data.units": "deg",
+    "data.position": {
+     "close": [
+      20,
+      20,
+      20
+     ],
+     "tol": 1e-06
+    },
+    "data.plane_normal": {
+     "close": [
+      0,
+      0,
+      1
+     ],
+     "tol": 1e-06
+    },
+    "data.objects": {
+     "count": 2
+    },
+    "data.dimension.kind": "dimension",
+    "data.text": {
+     "matches": "^90(\\.0*)? deg$"
+    }
+   }
+  },
+  {
+   "call": "nx_create_pmi_dimension",
+   "args": {
+    "kind": "thickness",
+    "first": "$front.data.items.0.id",
+    "position": [
+     -35,
+     25,
+     20
+    ],
+    "second": "$back.data.items.0.id"
+   },
+   "intent": "Acceptance: distance of the parallel front and back edges",
+   "expect": {
+    "mutation_outcome": "committed",
+    "data.value": {
+     "close": 50,
+     "tol": 1e-06
+    },
+    "data.expected": {
+     "close": 50,
+     "tol": 1e-06
+    },
+    "data.units": "mm",
+    "data.position": {
+     "close": [
+      -35,
+      25,
+      20
+     ],
+     "tol": 1e-06
+    },
+    "data.plane_normal": {
+     "close": [
+      0,
+      0,
+      1
+     ],
+     "tol": 1e-06
+    },
+    "data.objects": {
+     "count": 2
+    },
+    "data.dimension.kind": "dimension"
+   }
+  },
+  {
+   "call": "nx_create_pmi_dimension",
+   "args": {
+    "kind": "arc_length",
+    "first": "$arc.data.items.0.id",
+    "position": [
+     -12,
+     -12,
+     20
+    ]
+   },
+   "intent": "Acceptance: a quarter of R6: 6 pi / 2 = 9.42477796",
+   "expect": {
+    "mutation_outcome": "committed",
+    "data.value": {
+     "close": 9.42477796,
+     "tol": 1e-05
+    },
+    "data.expected": {
+     "close": 9.42477796,
+     "tol": 1e-05
+    },
+    "data.units": "mm",
+    "data.position": {
+     "close": [
+      -12,
+      -12,
+      20
+     ],
+     "tol": 1e-06
+    },
+    "data.plane_normal": {
+     "close": [
+      0,
+      0,
+      1
+     ],
+     "tol": 1e-06
+    },
+    "data.objects": {
+     "count": 1
+    },
+    "data.dimension.kind": "dimension"
+   }
+  },
+  {
+   "call": "nx_create_pmi_dimension",
+   "args": {
+    "kind": "linear",
+    "first": "$arc.data.items.0.id",
+    "position": [
+     -10,
+     10,
+     20
+    ]
+   },
+   "intent": "Acceptance: an arc's linear dimension is its chord: 6 sqrt 2 = 8.48528137",
+   "expect": {
+    "mutation_outcome": "committed",
+    "data.value": {
+     "close": 8.48528137,
+     "tol": 1e-05
+    },
+    "data.expected": {
+     "close": 8.48528137,
+     "tol": 1e-05
+    },
+    "data.plane_normal": {
+     "close": [
+      0,
+      0,
+      1
+     ],
+     "tol": 1e-06
+    }
+   }
+  },
+  {
+   "call": "nx_list_pmi",
+   "args": {
+    "type": "dimension",
+    "object": "$h2.data.items.0.id"
+   },
+   "intent": "Acceptance: the hole carries the centre distance and its diameter",
+   "expect": {
+    "data.items": {
+     "count": 2
+    },
+    "data.counts.dimension": 2
+   }
+  },
+  {
+   "call": "nx_create_pmi_dimension",
+   "args": {
+    "kind": "vertical",
+    "first": "$upright.data.items.0.id",
+    "position": [
+     95,
+     0,
+     10
+    ],
+    "plane": "xy"
+   },
+   "intent": "Acceptance: a vertical edge has no length in a horizontal plane",
+   "expect": {
+    "error.code": "NX_INVALID_ARGUMENT",
+    "error.field": "/plane",
+    "mutation_outcome": "not_started"
+   }
+  },
+  {
+   "call": "nx_create_pmi_dimension",
+   "args": {
+    "kind": "radius",
+    "first": "$front.data.items.0.id",
+    "position": [
+     0,
+     70,
+     20
+    ]
+   },
+   "expect": {
+    "error.code": "NX_WRONG_GEOMETRY",
+    "error.field": "/first",
+    "mutation_outcome": "not_started"
+   }
+  },
+  {
+   "call": "nx_create_pmi_dimension",
+   "args": {
+    "kind": "angle",
+    "first": "$front.data.items.0.id",
+    "second": "$back.data.items.0.id",
+    "position": [
+     0,
+     70,
+     20
+    ]
+   },
+   "intent": "Acceptance: parallel edges have no angle",
+   "expect": {
+    "error.code": "NX_INVALID_ARGUMENT",
+    "error.field": "/second",
+    "mutation_outcome": "not_started"
+   }
+  },
+  {
+   "call": "nx_create_pmi_dimension",
+   "args": {
+    "kind": "diameter",
+    "first": "$h1.data.items.0.id",
+    "second": "$h2.data.items.0.id",
+    "position": [
+     0,
+     70,
+     20
+    ]
+   },
+   "expect": {
+    "error.code": "NX_INVALID_ARGUMENT",
+    "error.field": "/second",
+    "mutation_outcome": "not_started"
+   }
+  },
+  {
+   "call": "nx_close_part",
+   "setup": true,
+   "args": {
+    "part": "$part.data.part.id",
+    "save": false
+   }
+  }
+ ]
+}

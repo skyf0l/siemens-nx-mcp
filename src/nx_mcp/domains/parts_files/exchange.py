@@ -72,11 +72,24 @@ ALL_SUFFIXES = tuple(dict.fromkeys(s for group in SUFFIXES.values() for s in gro
 # NX 2406 raises "Interrupt" (code 2) when the STEP AP242 translator license is missing
 # (syslog: "STEP AP242 License not found"); code 2 alone is any interrupt.
 AP242_INTERRUPT_CODE = 2
-LICENSE_MISSING = re.compile(r"licen[cs]e\s+(?:is\s+)?(?:not\s+found|not\s+available|unavailable)",
-                             re.IGNORECASE)  # fmt: skip
+# Without the translator license NX 2406 may still start the STEP and IGES translators, which
+# then write nothing; only the syslog says why (the texts below are NX's own).
+LICENSE_MISSING = re.compile(r"licen[cs]e\s+(?:is\s+)?(?:not\s+found|not\s+available|unavailable)"
+                             r"|not available for NX Student Edition|no licen[cs]es? available", re.IGNORECASE)  # fmt: skip
 SYSLOG_TAIL = 65536
+SYSLOG_TELLS = (
+    "step",
+    "step_ap242",
+    "iges",
+    "dxf",
+    "dwg",
+)  # formats whose refusal only the syslog names
 # An unmodified part is translated by the external step242 job, which writes nothing then.
 AP242_HINT = "STEP AP242 needs its own NX translator license; use format step (AP214)"
+# An unmodified part goes to an external STEP or IGES job: without the license it writes
+# nothing and names no reason in any log this process reads.
+NO_FILE_HINT = ("NX writes no file when its license does not include this translator: ask the "
+                "engineer; parasolid needs no translator")  # fmt: skip
 JT_RELATIVE_TOL = 0.005  # JT tessellation tolerance relative to the model size
 DXF_RELATIVE_TOL = 0.03  # DXF facet sag relative to the model size (coarse NX facets)
 DXF_LICENSE = "ug_to_dxf"  # the NX-to-DXF/DWG translator feature
@@ -183,15 +196,17 @@ def _license_proof(syslog: tuple[Path | None, int], log: Path) -> str | None:
     return None
 
 
-def _dxf_refused(tx, log: Path) -> None:
+def _dxf_refused(tx, log: Path, syslog: tuple[Path | None, int] = (None, 0)) -> None:
     """The DXF/DWG translator wrote no file: ``NX_LICENSE_UNAVAILABLE`` when its log says a
     license is missing; else ``NX_EXPORT_FAILED`` noting a ``ug_to_dxf`` the license
     server does not list (a note only: the translator decides)."""
-    proof = _license_proof((None, 0), log)
+    proof = _license_proof(syslog, log)
     if proof is not None:
+        # Not remembered for the whole format: without the translator license NX 2406 can
+        # refuse an unsaved part's whole model and still write a saved part's.
         fail("NX_LICENSE_UNAVAILABLE", f"NX refused the {DXF_LICENSE} translator: {proof}",
              hint=f"Tell the engineer the {DXF_LICENSE} license is missing; use another format",
-             details={"license": DXF_LICENSE})  # fmt: skip
+             details={"license": DXF_LICENSE, "argument_license": True})  # fmt: skip
     if licenses.served(tx, (DXF_LICENSE,)) is False:
         fail("NX_EXPORT_FAILED",
              f"The DXF/DWG translator wrote no file; NX's license server does not list "
@@ -367,7 +382,7 @@ def nx_export_model(
     root = Path(tx.workspace.root)
     temp = tx.files.stage(target)  # published through tx.files: a late failure is partial
     log = temp.with_suffix(".log")
-    syslog = _syslog(tx) if format == "step_ap242" else (None, 0)
+    syslog = _syslog(tx) if format in SYSLOG_TELLS else (None, 0)
     try:
         builder = None
         try:
@@ -377,8 +392,10 @@ def nx_export_model(
                 configure(tx, builder, format, part, selected, exported, settings, temp, opts)
                 builder.Commit()
         except NXError as error:
-            proof = _license_proof(syslog, log) if error.nx_code == AP242_INTERRUPT_CODE else None
-            if format != "step_ap242" or proof is None:
+            proof = _license_proof(syslog, log) if format in SYSLOG_TELLS else None
+            if proof is not None and format in ("dxf", "dwg"):  # NX raises "Internal error"
+                _dxf_refused(tx, log, syslog)
+            if proof is None or format != "step_ap242" or error.nx_code != AP242_INTERRUPT_CODE:
                 raise
             fail("NX_LICENSE_UNAVAILABLE", f"NX refused the STEP AP242 export: {proof}",
                  nx_code=AP242_INTERRUPT_CODE, hint=AP242_HINT)  # fmt: skip
@@ -388,12 +405,22 @@ def nx_export_model(
                     builder.Destroy()
         written = _written(temp)
         if written is None and format in ("dxf", "dwg"):
-            _dxf_refused(tx, log)
+            _dxf_refused(tx, log, syslog)
+        if written is None and format in ("step", "iges"):
+            proof = _license_proof(syslog, log)
+            if proof is not None:
+                fail("NX_LICENSE_UNAVAILABLE", f"NX refused the {format} translator: {proof}",
+                     hint="Tell the engineer this NX license does not export the format; "
+                     "parasolid needs no translator")  # fmt: skip
         if written is None:
             fail(
                 "NX_EXPORT_FAILED",
                 f"The {format} translator wrote no file",
-                hint=AP242_HINT if format == "step_ap242" else None,
+                hint=AP242_HINT
+                if format == "step_ap242"
+                else NO_FILE_HINT
+                if format in ("step", "iges")
+                else None,
                 details={"translator_log": _tail(log)},
             )
         try:
@@ -583,7 +610,9 @@ def _verify(tx, format, facts, exported, selected, target, opts, log) -> dict:
     }  # fmt: skip
     if format in ("step", "step_ap242"):
         schema = "AP242" if format == "step_ap242" else "AP214"
-        readback.expect(facts["schema"] == schema, "schema", schema=facts["schema"])
+        readback.expect(facts["schema"] == schema, "schema",
+                        f"The STEP file is {facts['schema'] or 'of no known schema'}, not {schema}",
+                        schema=facts["schema"], wanted=schema)  # fmt: skip
         solids = facts["solids"]
         # An assembly file holds each part's solids once, however often it is placed.
         wanted = len({_prototype_tag(b) for b in selected if getattr(b, "IsSolidBody", True)})

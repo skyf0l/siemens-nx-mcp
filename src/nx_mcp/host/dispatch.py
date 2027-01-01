@@ -335,7 +335,7 @@ def target_file(services, method: str, params: dict) -> str | None:
     except Exception:
         if isinstance(text, str) and text.strip():
             name = text.strip().replace("\\", "/").rsplit("/", 1)[-1]
-            return name if name.casefold().endswith(".prt") else name + ".prt"
+            return name if name.casefold().endswith(target.PART_SUFFIXES) else name + ".prt"
         return None
 
 

@@ -133,6 +133,7 @@ class Feature(Object):
 
 class Sketch(Object):
     Null = None
+    PlaneOption = NS(Inferred="Inferred", NewPlane="NewPlane")
     ViewReorient = NS(FalseValue=False, TrueValue=True)
     UpdateLevel = NS(Model="model")
     InferConstraintsOption = NS(InferNoConstraints=False)
@@ -449,7 +450,7 @@ class Part(Object):
         self.Notes = Collection()
         self.Labels = Collection()
         self.ComponentAssembly = NS(RootComponent=None)
-        self.WCS = NS(CoordinateSystem=NS(Orientation=NS(Element=matrix())))
+        self.WCS = NS(CoordinateSystem=NS(Origin=point(), Orientation=NS(Element=matrix())))
         self.ModelingViews = NS(
             WorkView=NS(
                 Name="Work",

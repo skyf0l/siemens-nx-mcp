@@ -1,0 +1,21 @@
+{
+  "covers": {"nx_create_sketch_auto_constraints": ["relations", "dimensions"]},
+  "fixture": null,
+  "part": "new",
+  "steps": [
+    {"call": "nx_create_part", "setup": true, "args": {"path": "$part", "units": "mm"}},
+    {"call": "nx_create_sketch", "setup": true, "save": "sk", "args": {"placement": {"principal": "xy"}, "curves": [{"type": "line", "start": [0, 0], "end": [50, 0.004]}, {"type": "line", "start": [80, 0], "end": [80, 30]}, {"type": "line", "start": [0, -40], "end": [50, -20]}]}},
+    {"call": "nx_create_sketch_auto_constraints", "save": "rel", "intent": "Acceptance: one nearly horizontal and one vertical line, the sloping one stays free", "args": {"sketch": "$sk.data.sketch.id", "add": "relations", "types": ["horizontal", "vertical"]}, "expect": {"mutation_outcome": "committed", "data.count": 2, "data.largest_shift": {"close": 0, "tol": 0.01}}},
+    {"call": "nx_undo_operation", "intent": "Acceptance: inferred relations are deleted", "args": {"operation": "$rel.operation_id", "mode": "compensate"}, "expect": {"data.compensated": true}},
+    {"call": "nx_create_sketch_auto_constraints", "args": {"sketch": "$sk.data.sketch.id", "add": "dimensions", "types": ["horizontal"]}, "expect": {"error.field": "/types", "mutation_outcome": "not_started"}},
+    {"call": "nx_finish_sketch", "setup": true, "args": {"sketch": "$sk.data.sketch.id"}},
+    {"call": "nx_create_sketch", "setup": true, "save": "s2", "args": {"placement": {"principal": "xy", "origin": [0, 0, 20]}, "curves": [{"type": "circle", "center": [100, 50], "radius": 5}]}},
+    {"call": "nx_create_sketch_auto_constraints", "intent": "Acceptance: a circle has three degrees of freedom: its size and two for its place", "args": {"sketch": "$s2.data.sketch.id", "add": "dimensions"}, "expect": {"data.count": 3, "data.largest_shift": {"close": 0, "tol": 1e-06}, "data.status.fully_constrained": true, "data.status.dof": 0}},
+    {"call": "nx_get_sketch", "args": {"sketch": "$s2.data.sketch.id", "include": ["geometry"]}, "expect": {"data.curves.0.center": {"close": [100, 50], "tol": 1e-06}, "data.curves.0.radius": {"close": 5, "tol": 1e-06}}},
+    {"call": "nx_finish_sketch", "setup": true, "args": {"sketch": "$s2.data.sketch.id"}},
+    {"call": "nx_create_sketch", "setup": true, "save": "s3", "args": {"placement": {"principal": "xy", "origin": [0, 0, 40]}, "curves": [{"type": "line", "start": [10, 5], "end": [50, 5.004]}, {"type": "line", "start": [50.003, 5], "end": [50, 25]}, {"type": "line", "start": [50, 25.004], "end": [10, 25]}, {"type": "line", "start": [10, 25], "end": [10.003, 5.003]}]}},
+    {"call": "nx_create_sketch_auto_constraints", "intent": "Acceptance: a loosely drawn rectangle: four joints, two horizontal, two vertical; the parallel, square and equal sides they imply are left out", "args": {"sketch": "$s3.data.sketch.id", "add": "relations"}, "expect": {"data.count": 8, "data.largest_shift": {"close": 0, "tol": 0.02}}},
+    {"call": "nx_create_sketch_auto_constraints", "intent": "Acceptance: width, height and the place of one corner", "args": {"sketch": "$s3.data.sketch.id", "add": "dimensions"}, "expect": {"data.count": 4, "data.largest_shift": {"close": 0, "tol": 1e-06}, "data.status.fully_constrained": true, "data.status.dof": 0}},
+    {"call": "nx_finish_sketch", "setup": true, "args": {"sketch": "$s3.data.sketch.id"}}
+  ]
+}

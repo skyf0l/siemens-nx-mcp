@@ -259,13 +259,17 @@ def close_options(value, options, aliases=()) -> list:
     return out
 
 
+UNIT_WORDS = frozenset(("cm", "dm", "um", "km", "ft", "yd", "mil", "kg", "lb", "rad"))
+
+
 def options_message(value, options, aliases=()) -> str:
     """``expected one of 'a', 'b'; did you mean 'a'?``"""
     listed = ", ".join(repr(o) for o in options)
     text = f"expected one of {listed}"
     if isinstance(value, str):
         near = close_options(value, options, aliases)
-        if near:
+        # "cm" is no misspelt "m": a unit guessed wrong is a model 100 times too large.
+        if near and value.strip().casefold() not in UNIT_WORDS:
             text += f"; did you mean {near[0]!r}?"
     return text
 

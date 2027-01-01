@@ -1,0 +1,359 @@
+{
+ "covers": {
+  "nx_edit_flat_pattern": [],
+  "nx_get_flat_pattern": []
+ },
+ "part": "new",
+ "steps": [
+  {
+   "call": "nx_create_part",
+   "setup": true,
+   "args": {
+    "path": "$part",
+    "units": "mm"
+   }
+  },
+  {
+   "call": "nx_activate_application",
+   "setup": true,
+   "args": {
+    "application": "sheet_metal"
+   }
+  },
+  {
+   "call": "nx_set_sheet_metal_defaults",
+   "setup": true,
+   "args": {
+    "thickness": 2,
+    "bend_radius": 3,
+    "neutral_factor": 0.33
+   }
+  },
+  {
+   "call": "nx_create_sketch",
+   "setup": true,
+   "save": "s",
+   "args": {
+    "placement": {
+     "principal": "xy"
+    }
+   }
+  },
+  {
+   "call": "nx_create_sketch_curves",
+   "setup": true,
+   "args": {
+    "sketch": "$s.data.sketch.id",
+    "curves": [
+     {
+      "type": "rectangle",
+      "corner1": [
+       0,
+       0
+      ],
+      "corner2": [
+       100,
+       80
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "call": "nx_finish_sketch",
+   "setup": true,
+   "args": {
+    "sketch": "$s.data.sketch.id"
+   }
+  },
+  {
+   "call": "nx_create_sheet_metal_feature",
+   "setup": true,
+   "save": "tab",
+   "args": {
+    "operation": "tab",
+    "parameters": {
+     "section": "$s.data.sketch.id",
+     "thickness": 2
+    }
+   }
+  },
+  {
+   "call": "nx_create_sketch",
+   "setup": true,
+   "save": "h",
+   "args": {
+    "placement": {
+     "principal": "xy"
+    }
+   }
+  },
+  {
+   "call": "nx_create_sketch_curves",
+   "setup": true,
+   "args": {
+    "sketch": "$h.data.sketch.id",
+    "curves": [
+     {
+      "type": "circle",
+      "center": [
+       50,
+       40
+      ],
+      "radius": 5
+     }
+    ]
+   }
+  },
+  {
+   "call": "nx_finish_sketch",
+   "setup": true,
+   "args": {
+    "sketch": "$h.data.sketch.id"
+   }
+  },
+  {
+   "call": "nx_create_sheet_metal_feature",
+   "setup": true,
+   "args": {
+    "operation": "normal_cutout",
+    "parameters": {
+     "section": "$h.data.sketch.id",
+     "body": "$tab.data.body.id"
+    }
+   }
+  },
+  {
+   "call": "nx_find_geometry",
+   "setup": true,
+   "save": "e1",
+   "args": {
+    "owner": "$tab.data.body.id",
+    "kind": "edge",
+    "near": [
+     50,
+     0,
+     0
+    ],
+    "limit": 1
+   }
+  },
+  {
+   "call": "nx_create_sheet_metal_feature",
+   "setup": true,
+   "args": {
+    "operation": "flange",
+    "parameters": {
+     "edges": [
+      "$e1.data.items.0.id"
+     ],
+     "length": 20
+    }
+   }
+  },
+  {
+   "call": "nx_find_geometry",
+   "setup": true,
+   "save": "up",
+   "args": {
+    "owner": "$tab.data.body.id",
+    "kind": "face",
+    "near": [
+     20,
+     60,
+     0
+    ],
+    "limit": 1,
+    "geometry_type": "plane"
+   }
+  },
+  {
+   "call": "nx_find_geometry",
+   "setup": true,
+   "save": "xe",
+   "args": {
+    "owner": "$tab.data.body.id",
+    "kind": "edge",
+    "near": [
+     50,
+     80,
+     0
+    ],
+    "limit": 1
+   }
+  },
+  {
+   "call": "nx_create_sheet_metal_feature",
+   "setup": true,
+   "save": "fp",
+   "args": {
+    "operation": "flat_pattern",
+    "parameters": {
+     "face": "$up.data.items.0.id",
+     "edge": "$xe.data.items.0.id"
+    }
+   }
+  },
+  {
+   "call": "nx_edit_flat_pattern",
+   "args": {
+    "flat_pattern": "$fp.data.feature.id",
+    "outer_corners": {
+     "type": "radius",
+     "size": 5
+    }
+   },
+   "expect": {
+    "mutation_outcome": "committed",
+    "data.outer_corners.type": "radius",
+    "data.outer_corners.size": {
+     "close": 5,
+     "tol": 1e-06
+    },
+    "data.outer_corners.from_preferences": false,
+    "data.exterior_length_before": {
+     "close": 395.49822911213863,
+     "tol": 0.001
+    },
+    "data.exterior_length": {
+     "close": 386.91415564803657,
+     "tol": 0.001
+    }
+   }
+  },
+  {
+   "call": "nx_edit_flat_pattern",
+   "args": {
+    "flat_pattern": "$fp.data.feature.id",
+    "outer_corners": {
+     "type": "radius",
+     "size": 5
+    }
+   },
+   "intent": "Acceptance: the same edit again says so",
+   "expect": {
+    "warnings.0.code": "NX_NO_EFFECT"
+   }
+  },
+  {
+   "call": "nx_edit_flat_pattern",
+   "args": {
+    "flat_pattern": "$fp.data.feature.id",
+    "outer_corners": {
+     "type": "radius",
+     "size": 60
+    }
+   },
+   "intent": "Acceptance: a radius the blank has no room for is named",
+   "expect": {
+    "mutation_outcome": "committed",
+    "warnings.0.code": "NX_NOTE"
+   }
+  },
+  {
+   "call": "nx_edit_flat_pattern",
+   "args": {
+    "flat_pattern": "$fp.data.feature.id",
+    "outer_corners": {
+     "type": "chamfer",
+     "size": 5
+    }
+   },
+   "expect": {
+    "data.outer_corners.type": "chamfer",
+    "data.exterior_length": {
+     "close": 383.78250035960053,
+     "tol": 0.001
+    }
+   }
+  },
+  {
+   "call": "nx_edit_flat_pattern",
+   "args": {
+    "flat_pattern": "$fp.data.feature.id",
+    "outer_corners": {
+     "type": "none"
+    },
+    "inner_corners": {
+     "type": "radius",
+     "size": 1
+    },
+    "holes": {
+     "type": "center_mark",
+     "diameter": 12
+    },
+    "interior_features": true
+   },
+   "expect": {
+    "data.exterior_length": {
+     "close": 395.49822911213863,
+     "tol": 0.001
+    },
+    "data.inner_corners.size": {
+     "close": 1,
+     "tol": 1e-06
+    },
+    "data.holes.type": "center_mark",
+    "data.holes.diameter": {
+     "close": 12,
+     "tol": 1e-06
+    },
+    "data.interior_features": true
+   }
+  },
+  {
+   "call": "nx_get_flat_pattern",
+   "intent": "Acceptance: NX 2406 keeps the 10 mm hole's circle beside its center mark: one cutout of pi x 10",
+   "args": {
+    "flat_pattern": "$fp.data.feature.id"
+   },
+   "expect": {
+    "data.cutouts": 1,
+    "data.pierces": 2,
+    "data.cutout_length": {
+     "close": 31.41592653589793,
+     "tol": 1e-06
+    },
+    "data.cut_length": {
+     "close": 426.91415564803657,
+     "tol": 0.001
+    }
+   }
+  },
+  {
+   "call": "nx_get_sheet_metal",
+   "args": {},
+   "expect": {
+    "data.items.0.thickness": {
+     "close": 2,
+     "tol": 1e-06
+    }
+   }
+  },
+  {
+   "call": "nx_edit_flat_pattern",
+   "args": {
+    "flat_pattern": "$fp.data.feature.id",
+    "outer_corners": {
+     "type": "radius"
+    }
+   },
+   "expect": {
+    "error.category": "invalid_argument",
+    "error.field": "/outer_corners/size",
+    "mutation_outcome": "not_started"
+   }
+  },
+  {
+   "call": "nx_edit_flat_pattern",
+   "args": {
+    "flat_pattern": "$fp.data.feature.id"
+   },
+   "expect": {
+    "error.category": "invalid_argument",
+    "error.field": "/outer_corners",
+    "mutation_outcome": "not_started"
+   }
+  }
+ ]
+}
