@@ -225,6 +225,7 @@
         "delete",
         "extend",
         "line",
+        "point",
         "trim"
       ]
     }
