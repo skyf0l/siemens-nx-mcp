@@ -136,10 +136,48 @@ def test_new_feature_inheriting_a_rolled_back_error_is_updated_once(tmp_path):
 
     s.session.UpdateManager = NS(LogForUpdate=logged.append, DoUpdate=do_update)
     s.session.ActiveSketch = None
+    deleted = []
+    s.set_mark = lambda name, visible=True: "own"
+    s.delete_mark = deleted.append
     part = NS(Features=[old, clean, inherited])
     assert s.feature_errors(part, {("feature", 1): {}}, 7) == []
-    assert logged == [inherited] and marks == [7]
+    assert logged == [inherited] and marks == ["own"] and deleted == ["own"]
     assert old.errors == ["old error"] and inherited.errors == []
+
+
+def test_a_failing_update_of_an_inherited_error_leaves_the_call_as_it_was(tmp_path):
+    # NX 2406: a lattice filter after a refused one carries the refused call's message, and
+    # its update fails too: NX then undoes to the mark the update was given. With the call's
+    # mark that was everything the call had made, and the valid call failed.
+    s = services(tmp_path)
+    text = "With the specified filters no rods need to be removed."
+    feature = NS(Tag=3, Name="FILTER_LATTICE(3)", GetFeatureErrorMessages=lambda: [text])
+    part = NS(Tag=1, FullPath=str(tmp_path / "ws" / "a.prt"), Name="a", Features=[feature])
+    s.session.Parts.append(part)
+    s.session.ActiveSketch = None
+    s.set_mark = lambda name, visible=True: "own"
+    s.delete_mark = lambda mark: None
+
+    def do_update(mark):
+        if mark != "own":
+            part.Features.clear()
+        raise RuntimeError("Update undo happened")
+
+    s.session.UpdateManager = NS(LogForUpdate=lambda f: None, DoUpdate=do_update)
+    failed = s.feature_errors(part, {}, "call")  # nobody was refused with it: a real error
+    assert [f["message"] for f in failed] == [text] and part.Features == [feature]
+    s.note_refusal(part, text)
+    assert s.feature_errors(part, {}, "call") == [] and part.Features == [feature]
+    feature.GetFeatureErrorMessages = lambda: [text, "The blend is too large"]
+    assert [f["message"] for f in s.feature_errors(part, {}, "call")] == ["The blend is too large"]
+    s.forget_parts([s.part_key(part)])
+    feature.GetFeatureErrorMessages = lambda: [text]
+    assert s.feature_errors(part, {}, "call")  # another part under a reused key starts clean
+    # NX made the update and the message is still there: the feature's own error, also when an
+    # earlier call was refused with the same text.
+    s.note_refusal(part, text)
+    s.session.UpdateManager.DoUpdate = lambda mark: 0
+    assert [f["message"] for f in s.feature_errors(part, {}, "call")] == [text]
 
 
 def test_engineer_change_ends_the_undo_history_with_a_barrier_and_bumps_the_revision(tmp_path):
@@ -517,6 +555,39 @@ def test_facet_bodies_and_drawing_symbols_are_snapshot_objects(tmp_path):
     }
     symbols = NS(Notes=[], Labels=[], Annotations=NS(**groups))
     assert sorted(int(a.Tag) for a in part_annotations(symbols)) == [70, 71, 72, 73]
+
+
+def test_pmi_symbols_and_sections_are_snapshot_annotations():
+    """A PMI surface finish, PMI datum target or PMI section a call makes is listed in
+    changes.created; a manager or collection NX cannot enumerate is left out."""
+    from nx_mcp.host.services import part_annotations
+
+    class Refuses:
+        def __iter__(self):
+            raise RuntimeError("not on this build")
+
+    target = NS(Tag=81)  # NX derives a PMI datum target from the drafting one
+    groups = NS(PmiSurfaceFinishSymbol=[NS(Tag=80)], DatumTargets=[target],
+                DraftingDatumTargets=[target])  # fmt: skip
+    manager = NS(PmiLightweightSections=[NS(Tag=82)])
+    part = NS(Notes=[], Labels=[], Annotations=groups, PmiManager=manager)
+    assert sorted(int(a.Tag) for a in part_annotations(part)) == [80, 81, 82]
+    part = NS(Notes=[], Labels=[], Annotations=NS(PmiSurfaceFinishSymbol=Refuses()),
+              PmiManager=NS(PmiLightweightSections=Refuses()))  # fmt: skip
+    assert part_annotations(part) == []
+
+
+def test_a_pmi_section_is_one_snapshot_object(tmp_path):
+    """NX derives a PMI section from its dynamic section: when DynamicSections lists it as
+    well, it stays one annotation; a section view stays a section."""
+    s, part, _faces, _edges = _block(tmp_path)
+    pmi, view = NS(Tag=82, Name="A"), NS(Tag=83, Name="B")
+    part.ComponentAssembly = NS(RootComponent=None)
+    part.Features, part.Curves, part.Sketches = [], [], []
+    part.DynamicSections = [pmi, view]
+    part.PmiManager = NS(PmiLightweightSections=[pmi])
+    found = {key for key in s.snapshot(part) if key[1] in (82, 83)}
+    assert found == {("annotation", 82), ("section", 83)}
 
 
 def test_sketch_curves_and_constraints_have_a_reference_kind(tmp_path):

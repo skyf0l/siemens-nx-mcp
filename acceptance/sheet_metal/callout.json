@@ -171,9 +171,14 @@
    "call": "nx_update_annotations",
    "args": {},
    "expect": {
-    "mutation_outcome": "committed",
+    "mutation_outcome": "not_applicable",
     "data.refreshed": {
      "count": 0
+    },
+    "warnings": {
+     "contains": {
+      "code": "NX_NO_EFFECT"
+     }
     }
    }
   }

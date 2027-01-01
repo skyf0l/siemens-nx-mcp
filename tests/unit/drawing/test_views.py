@@ -417,3 +417,29 @@ def test_a_rescaled_free_view_keeps_its_border_centre_both_ways():
     down = run(nx, "nx_edit_drawing_view", view=view.ref, scale=1)
     assert down.ok and down.data["center"] == pytest.approx(before)
     assert down.data["position"] == pytest.approx([120, 200])
+
+
+def test_a_base_view_ignores_the_bodies_a_flat_pattern_made():
+    from types import SimpleNamespace as NS
+
+    from nx_mcp.domains.drawing.views import formed_bodies
+
+    formed = NS(GetFeatures=lambda: [NS(FeatureType="SB_FLANGE", Name="SB_FLANGE(1)")])
+    flat = NS(GetFeatures=lambda: [NS(FeatureType="FLAT_PATTERN", Name="FLAT_PATTERN(6:1B)")])
+    assert formed_bodies(NS(Bodies=[formed, flat])) == [formed]
+
+
+def test_standard_views_count_only_formed_bodies():
+    from types import SimpleNamespace as NS
+
+    from nx_mcp.core.errors import NXError
+    from nx_mcp.domains.drawing.standard_views import _expect_one_body
+
+    def formed():
+        return NS(GetFeatures=lambda: [NS(FeatureType="SB_FLANGE", Name="SB_FLANGE(1)")])
+
+    flat = NS(GetFeatures=lambda: [NS(FeatureType="FLAT_PATTERN", Name="FLAT_PATTERN(6:1B)")])
+    root = NS(ComponentAssembly=NS(RootComponent=None))
+    _expect_one_body(NS(Bodies=[formed(), flat, flat], **vars(root)))
+    with pytest.raises(NXError, match="this one has 2"):
+        _expect_one_body(NS(Bodies=[formed(), formed(), flat], **vars(root)))

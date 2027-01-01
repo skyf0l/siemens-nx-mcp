@@ -1,0 +1,472 @@
+{
+ "covers": {
+  "nx_create_fit_surface": []
+ },
+ "fixture": null,
+ "part": "new",
+ "steps": [
+  {
+   "call": "nx_create_part",
+   "setup": true,
+   "args": {
+    "path": "$part",
+    "units": "mm"
+   }
+  },
+  {
+   "call": "nx_create_datum_point",
+   "setup": true,
+   "save": "p0",
+   "args": {
+    "position": [
+     0,
+     0,
+     0
+    ]
+   }
+  },
+  {
+   "call": "nx_create_datum_point",
+   "setup": true,
+   "save": "p1",
+   "args": {
+    "position": [
+     40,
+     0,
+     0
+    ]
+   }
+  },
+  {
+   "call": "nx_create_datum_point",
+   "setup": true,
+   "save": "p2",
+   "args": {
+    "position": [
+     0,
+     20,
+     0
+    ]
+   }
+  },
+  {
+   "call": "nx_create_datum_point",
+   "setup": true,
+   "save": "p3",
+   "args": {
+    "position": [
+     40,
+     20,
+     0
+    ]
+   }
+  },
+  {
+   "call": "nx_create_datum_point",
+   "setup": true,
+   "save": "q0",
+   "args": {
+    "position": [
+     0,
+     100,
+     5
+    ]
+   }
+  },
+  {
+   "call": "nx_create_datum_point",
+   "setup": true,
+   "save": "q1",
+   "args": {
+    "position": [
+     40,
+     100,
+     -5
+    ]
+   }
+  },
+  {
+   "call": "nx_create_datum_point",
+   "setup": true,
+   "save": "q2",
+   "args": {
+    "position": [
+     0,
+     120,
+     -5
+    ]
+   }
+  },
+  {
+   "call": "nx_create_datum_point",
+   "setup": true,
+   "save": "q3",
+   "args": {
+    "position": [
+     40,
+     120,
+     5
+    ]
+   }
+  },
+  {
+   "call": "nx_create_fit_surface",
+   "intent": "Four corners at z 0: the plane z 0",
+   "args": {
+    "shape": "plane",
+    "points": [
+     "$p0.data.point.id",
+     "$p1.data.point.id",
+     "$p2.data.point.id",
+     "$p3.data.point.id"
+    ]
+   },
+   "expect": {
+    "mutation_outcome": "committed",
+    "data.points": 4,
+    "data.max_deviation": {
+     "close": 0,
+     "tol": 0.001
+    },
+    "data.sheet": true
+   }
+  },
+  {
+   "call": "nx_create_fit_surface",
+   "intent": "Corners 5 above and 5 below in turn: every one is 5 off the best plane z 0",
+   "args": {
+    "shape": "plane",
+    "points": [
+     "$q0.data.point.id",
+     "$q1.data.point.id",
+     "$q2.data.point.id",
+     "$q3.data.point.id"
+    ],
+    "direction": [
+     0,
+     0,
+     1
+    ]
+   },
+   "expect": {
+    "mutation_outcome": "committed",
+    "data.max_deviation": {
+     "close": 5,
+     "tol": 0.01
+    },
+    "data.mean_deviation": {
+     "close": 5,
+     "tol": 0.01
+    }
+   }
+  },
+  {
+   "call": "nx_create_primitive",
+   "setup": true,
+   "save": "cyl",
+   "args": {
+    "shape": "cylinder",
+    "diameter": 40,
+    "height": 30,
+    "origin": [
+     200,
+     0,
+     0
+    ]
+   }
+  },
+  {
+   "call": "nx_find_geometry",
+   "setup": true,
+   "save": "side",
+   "args": {
+    "owner": "$cyl.data.bodies.0.id",
+    "kind": "face",
+    "geometry_type": "cylinder"
+   }
+  },
+  {
+   "call": "nx_create_point_set",
+   "setup": true,
+   "save": "set",
+   "args": {
+    "on": "$side.data.items.0.id",
+    "method": "grid",
+    "grid": [
+     8,
+     8
+    ],
+    "u_span": [
+     0,
+     90
+    ],
+    "v_span": [
+     0,
+     90
+    ]
+   }
+  },
+  {
+   "call": "nx_create_fit_surface",
+   "intent": "64 points on a cylinder of diameter 40: radius 20 again",
+   "args": {
+    "shape": "cylinder",
+    "point_set": "$set.data.feature.id"
+   },
+   "expect": {
+    "mutation_outcome": "committed",
+    "data.points": 64,
+    "data.radius": {
+     "close": 20,
+     "tol": 0.01
+    },
+    "data.max_deviation": {
+     "close": 0,
+     "tol": 0.01
+    }
+   }
+  },
+  {
+   "call": "nx_create_fit_surface",
+   "intent": "Radius fixed at 25 about z: kept, and the points of r 20 lie off it",
+   "args": {
+    "shape": "cylinder",
+    "point_set": "$set.data.feature.id",
+    "radius": 25,
+    "direction": [
+     0,
+     0,
+     1
+    ]
+   },
+   "expect": {
+    "mutation_outcome": "committed",
+    "data.radius": {
+     "close": 25,
+     "tol": 0.01
+    }
+   }
+  },
+  {
+   "call": "nx_create_primitive",
+   "setup": true,
+   "save": "ball",
+   "args": {
+    "shape": "sphere",
+    "diameter": 30,
+    "origin": [
+     300,
+     0,
+     0
+    ]
+   }
+  },
+  {
+   "call": "nx_find_geometry",
+   "setup": true,
+   "save": "skin",
+   "args": {
+    "owner": "$ball.data.bodies.0.id",
+    "kind": "face",
+    "limit": 1
+   }
+  },
+  {
+   "call": "nx_create_point_set",
+   "setup": true,
+   "save": "ballset",
+   "args": {
+    "on": "$skin.data.items.0.id",
+    "method": "grid",
+    "grid": [
+     8,
+     8
+    ],
+    "u_span": [
+     0,
+     90
+    ],
+    "v_span": [
+     10,
+     90
+    ]
+   }
+  },
+  {
+   "call": "nx_create_fit_surface",
+   "intent": "Points of a sphere of diameter 30 at x 300",
+   "args": {
+    "shape": "sphere",
+    "point_set": "$ballset.data.feature.id"
+   },
+   "expect": {
+    "mutation_outcome": "committed",
+    "data.radius": {
+     "close": 15,
+     "tol": 0.01
+    },
+    "data.center": {
+     "close": [
+      300,
+      0,
+      0
+     ],
+     "tol": 0.01
+    },
+    "data.max_deviation": {
+     "close": 0,
+     "tol": 0.01
+    }
+   }
+  },
+  {
+   "call": "nx_create_primitive",
+   "setup": true,
+   "save": "cone",
+   "args": {
+    "shape": "cone",
+    "diameter": 40,
+    "top_diameter": 20,
+    "height": 30,
+    "origin": [
+     400,
+     0,
+     0
+    ]
+   }
+  },
+  {
+   "call": "nx_find_geometry",
+   "setup": true,
+   "save": "slope",
+   "args": {
+    "owner": "$cone.data.bodies.0.id",
+    "kind": "face",
+    "geometry_type": "cone"
+   }
+  },
+  {
+   "call": "nx_create_point_set",
+   "setup": true,
+   "save": "coneset",
+   "args": {
+    "on": "$slope.data.items.0.id",
+    "method": "grid",
+    "grid": [
+     8,
+     8
+    ],
+    "u_span": [
+     0,
+     90
+    ],
+    "v_span": [
+     0,
+     90
+    ]
+   }
+  },
+  {
+   "call": "nx_create_fit_surface",
+   "intent": "Points of a frustum 40 to 20 over 30: they lie on the cone",
+   "args": {
+    "shape": "cone",
+    "point_set": "$coneset.data.feature.id"
+   },
+   "expect": {
+    "mutation_outcome": "committed",
+    "data.points": 64,
+    "data.max_deviation": {
+     "close": 0,
+     "tol": 0.01
+    }
+   }
+  },
+  {
+   "call": "nx_create_point_set",
+   "setup": true,
+   "save": "quarter",
+   "args": {
+    "on": "$side.data.items.0.id",
+    "method": "grid",
+    "grid": [
+     8,
+     8
+    ],
+    "u_span": [
+     0,
+     25
+    ],
+    "v_span": [
+     0,
+     90
+    ]
+   }
+  },
+  {
+   "call": "nx_create_fit_surface",
+   "intent": "64 points over a quarter of the cylinder by a degree 5 patch: within 0.05",
+   "args": {
+    "shape": "freeform",
+    "point_set": "$quarter.data.feature.id",
+    "degree": 5,
+    "patches": 1
+   },
+   "expect": {
+    "mutation_outcome": "committed",
+    "data.points": 64,
+    "data.max_deviation": {
+     "close": 0,
+     "tol": 0.05
+    }
+   }
+  },
+  {
+   "call": "nx_create_fit_surface",
+   "intent": "Four points cannot fix a cylinder",
+   "args": {
+    "shape": "cylinder",
+    "points": [
+     "$p0.data.point.id",
+     "$p1.data.point.id",
+     "$p2.data.point.id",
+     "$p3.data.point.id"
+    ]
+   },
+   "expect": {
+    "ok": false,
+    "error.code": "NX_INVALID_ARGUMENT",
+    "mutation_outcome": "not_started",
+    "error.field": "/points"
+   }
+  },
+  {
+   "call": "nx_create_fit_surface",
+   "intent": "A plane has no radius",
+   "args": {
+    "shape": "plane",
+    "points": [
+     "$p0.data.point.id",
+     "$p1.data.point.id",
+     "$p2.data.point.id",
+     "$p3.data.point.id"
+    ],
+    "radius": 5
+   },
+   "expect": {
+    "ok": false,
+    "error.code": "NX_INVALID_ARGUMENT",
+    "mutation_outcome": "not_started",
+    "error.field": "/radius"
+   }
+  },
+  {
+   "call": "nx_check_model",
+   "intent": "The part holds up",
+   "args": {},
+   "expect": {
+    "data.healthy": true
+   }
+  }
+ ]
+}

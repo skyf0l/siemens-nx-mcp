@@ -103,7 +103,7 @@ ExpiredReason = Literal[
 WHY = {
     "undone_past": "an undo or restore went back past it: its state is gone",
     "saved_or_closed": "NX dropped its undo marks (a save or a part close)",
-    "engineer_change": "the engineer changed the model after it",
+    "engineer_change": "the model changed after it outside agent calls (the engineer, or NX itself)",
     "part_closed": "its part was closed",
     "part_loaded": "a part load that displayed the part dropped NX's undo marks",
     "display_reset": "a display part switch outside NX MCP dropped NX's undo marks",
@@ -917,6 +917,12 @@ def _choose(
     reach, end = _reach(history, key, mode)
     if operation is None:
         if not reach:
+            if (
+                end is not None
+                and undo_marks.barrier(end) == "engineer"
+                and not any(_own(h, key) for h in history)
+            ):
+                end = None  # nothing of the agent's lies behind the change
             _not_found(file, end, any(undo_marks.barrier(h) is None for h in history))
         if steps > len(reach):
             _too_many(tx, history, key, file, steps, reach, end)

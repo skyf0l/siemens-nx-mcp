@@ -55,3 +55,50 @@ def test_core_imports_only_core_and_domains_only_core_kit_and_self():
             assert name.split(".")[0] != "NXOpen", (path, name)
             if name.startswith("nx_mcp"):
                 assert name.startswith(("nx_mcp.core", "nx_mcp.kit", own)), (path, name)
+
+
+# Names NX's Python 3.10 does not have; the tests run on a newer one and would not notice.
+AFTER_310 = {
+    "typing": {
+        "LiteralString", "Never", "NotRequired", "Required", "Self", "TypeAliasType", "TypeIs",
+        "TypeVarTuple", "Unpack", "assert_never", "assert_type", "dataclass_transform",
+        "get_overloads", "override", "reveal_type",
+    },
+    "datetime": {"UTC"},
+    "enum": {"ReprEnum", "StrEnum"},
+    "itertools": {"batched"},
+}  # fmt: skip
+
+
+def _newer_than_310(tree: ast.Module) -> list[str]:
+    """Names of ``AFTER_310`` that ``tree`` imports or reads from the module at run time."""
+    typed_only = {
+        id(inner)
+        for node in ast.walk(tree)
+        if isinstance(node, ast.If) and "TYPE_CHECKING" in ast.unparse(node.test)
+        for statement in node.body
+        for inner in ast.walk(statement)
+    }
+    found = []
+    for node in ast.walk(tree):
+        if id(node) in typed_only:
+            continue
+        if isinstance(node, ast.ImportFrom) and node.level == 0:
+            found += [a.name for a in node.names if a.name in AFTER_310.get(node.module or "", ())]
+        elif (
+            isinstance(node, ast.Attribute)
+            and isinstance(node.value, ast.Name)
+            and node.attr in AFTER_310.get(node.value.id, ())
+        ):
+            found.append(node.attr)
+    return found
+
+
+def test_the_nx_side_uses_only_names_python_310_has():
+    assert _newer_than_310(ast.parse("from typing import NotRequired")) == ["NotRequired"]
+    assert _newer_than_310(ast.parse("import enum\nclass A(enum.StrEnum): pass")) == ["StrEnum"]
+    guarded = "if TYPE_CHECKING:\n    from typing import Self"
+    assert _newer_than_310(ast.parse(guarded)) == []
+    for root in (SRC, SRC.parents[1] / "nx_app"):
+        for path in root.rglob("*.py"):
+            assert not _newer_than_310(ast.parse(path.read_text(encoding="utf-8"))), path

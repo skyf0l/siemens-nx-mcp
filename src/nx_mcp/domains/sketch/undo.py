@@ -28,6 +28,7 @@ from nx_mcp.core import switching
 from nx_mcp.core.catalogue import restorer
 from nx_mcp.core.errors import NXError, fail, native
 from nx_mcp.domains.sketch import dof as kdof
+from nx_mcp.kit import curve as kcurve
 from nx_mcp.kit import geom, readback
 from nx_mcp.kit import sketch as ksketch
 
@@ -81,6 +82,14 @@ def _native(tx, curve) -> dict | None:
     return out
 
 
+def _look(tx, curve) -> list:
+    """Points of an ellipse or spline that show any change of it (its ends alone miss a
+    closed one scaled about its own start)."""
+    if ksketch.curve_kind(tx, curve) not in ("ellipse", "spline"):
+        return ksketch.shape(tx, curve)
+    return [v for k in range(5) for v in kcurve.point_at(tx, curve, k / 4)]
+
+
 def _same_shape(a, b) -> bool:
     if len(a) != len(b):
         return False
@@ -105,7 +114,8 @@ def capture(tx, sk) -> dict:
     shapes = {}
     for tag, c in geometry.items():
         with contextlib.suppress(Exception):
-            shapes[tag] = _native(tx, c)
+            # an ellipse or spline has no values to set back, only a shape to compare
+            shapes[tag] = _native(tx, c) or {"kind": None, "shape": _look(tx, c)}
     return {
         "geometry": geometry,
         "shapes": shapes,
@@ -140,10 +150,11 @@ def _lost(tx, s, before: dict, alive: set) -> list | None:
     return out
 
 
-def note(tx, sk, before: dict, *, features=(), transient=()) -> bool:
+def note(tx, sk, before: dict, *, features=(), helpers=(), transient=()) -> bool:
     """Keep what the call changed in the sketch since :func:`capture` (``tx.note_restore``)
     so the compensating undo can set it back; ``features``: the projection features the
-    call made; ``transient``: tags of new geometry the call deletes itself after the note
+    call made; ``helpers``: the features it made for those to project, deleted after them;
+    ``transient``: tags of new geometry the call deletes itself after the note
     (a corner's help points). Returns whether it was kept (see the module docstring for
     what is not)."""
     s = ksketch._sketch_of(sk)
@@ -159,10 +170,10 @@ def note(tx, sk, before: dict, *, features=(), transient=()) -> bool:
     for tag, curve in before["geometry"].items():
         old = before["shapes"].get(tag)
         new = _native(tx, curve)
-        if old is None or new is None:
-            if (old is None) != (new is None) or not _same_shape(
-                (old or {}).get("shape", []), ksketch.shape(tx, curve)
-            ):
+        if old is None:
+            return False  # its state before the call is unknown
+        if new is None or old["kind"] is None:
+            if new is not None or not _same_shape(old["shape"], _look(tx, curve)):
                 return False  # an ellipse or spline that moved: no values to set it back
             continue
         if not _same(old, new):
@@ -183,6 +194,7 @@ def note(tx, sk, before: dict, *, features=(), transient=()) -> bool:
             if tag not in before["constraints"]
         ],
         "features": [_ref_id(tx, f, "feature") for f in features if f is not None],
+        "helpers": [_ref_id(tx, f, "feature") for f in helpers],
         "expressions": expressions,
         "moved": moved,
         "lost": lost,
@@ -348,6 +360,8 @@ def restore(tx, data: dict, *, apply: bool) -> str:
     constraints, curves = _created(tx, s, data)
     features = [_live(tx, f, "feature") for f in data.get("features") or []]
     features = [(int(f.Tag), f) for f in features]
+    helpers = [_live(tx, f, "feature") for f in data.get("helpers") or []]
+    helpers = [(int(f.Tag), f) for f in helpers]
     expressions = [(int(x.Tag), x) for x in _expressions(tx, data)]
     moved = list(data.get("moved") or [])
     lost = list(data.get("lost") or [])
@@ -402,20 +416,22 @@ def restore(tx, data: dict, *, apply: bool) -> str:
             not shifted, "unmoved", f"Setting it back moved {', '.join(shifted)}", curves=shifted
         )
     _delete_features(tx, features)
+    _delete_features(tx, helpers, curves=True)
     _delete_expressions(tx, expressions)
     return what
 
 
-def _delete_features(tx, features) -> None:
+def _delete_features(tx, features, curves=False) -> None:
     """Projection features left without curves (``(tag, feature)``): NX's Delete, the
     sketch no longer active. NX 2406 deletes a projection with its last curve (live), so
-    this is a fallback; a feature that still makes curves or has children is refused."""
+    this is a fallback; a feature that still makes curves (unless ``curves``: a helper's own)
+    or has children is refused."""
     alive = {int(f.Tag) for f in tx.part.Features}
     left = []
     for tag, feature in features:
         if tag not in alive:
             continue  # NX deleted it with its curves
-        entities = list(feature.GetEntities() or [])
+        entities = [] if curves else list(feature.GetEntities() or [])
         children = list(feature.GetChildren() or [])
         if entities or children:
             fail(

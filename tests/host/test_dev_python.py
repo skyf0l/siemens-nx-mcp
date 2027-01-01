@@ -17,6 +17,14 @@ from nx_mcp.host import dispatch, watchdog
 from tests.host.test_quiet import services
 
 
+@pytest.fixture(autouse=True)
+def _same_trace_after():
+    """A stopped snippet can take the coverage run's trace with it: give it back."""
+    before = sys.gettrace()
+    yield
+    sys.settrace(before)
+
+
 def _snippet_host(s):
     host = NS(nx=s.nx, session=s.session, services=s)
     s.dev_tools["nx_dev_python"] = lambda code, timeout=None, allow_no_part=False: (
@@ -61,6 +69,16 @@ def test_a_snippet_ending_in_time_is_never_hit_later():
     with watchdog.deadline(0.05):
         pass
     time.sleep(watchdog.BACKSTOP_DELAY + 0.3)  # the timer was cancelled
+
+
+def test_a_limit_works_again_after_the_timer_stopped_a_spin(monkeypatch):
+    """Python 3.11 hung in the next traced call when the spin's signal had been cleared."""
+    monkeypatch.setattr(watchdog, "BACKSTOP_DELAY", 0.0)
+    for _ in range(3):
+        with pytest.raises(watchdog.ProbeTimeout), watchdog.deadline(0.05):
+            exec("while True: pass")  # noqa: S102 - one line: no trace events on Python 3.10
+        with watchdog.deadline(30):
+            assert threading.Thread(target=int).start() is None
 
 
 def test_an_except_exception_cannot_swallow_the_stop():

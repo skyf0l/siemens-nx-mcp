@@ -138,7 +138,11 @@ def test_the_wcs_is_the_displayed_parts():
     """NX refuses WCS of a part that is not displayed (a read bound to a background part,
     gate 4s); UF reports in the displayed part's WCS anyway."""
     nx = fake_nx()
-    shown = NS(WCS=NS(CoordinateSystem=NS(Origin=point(7, 8, 9), Orientation=NS(Element=matrix()))))
+    units = nx.nx.BasePart.Units
+    shown = NS(
+        WCS=NS(CoordinateSystem=NS(Origin=point(7, 8, 9), Orientation=NS(Element=matrix()))),
+        PartUnits=units.Millimeters,
+    )
     nx.session.Parts.Display = shown
     nx.part.WCS = None  # what a background part gives
     origin, _r = measure.wcs(nx.tx)
@@ -146,6 +150,20 @@ def test_the_wcs_is_the_displayed_parts():
     nx.session.Parts.Display = None  # nothing displayed: the part's own
     nx.part.WCS = shown.WCS
     assert measure.wcs(nx.tx)[0] == [7, 8, 9]
+
+
+def test_the_wcs_origin_is_in_work_part_units():
+    """NX 2406, an inch block centred at x = 1 in behind an mm part with the WCS at x = 50 mm:
+    the centroid reads -24.6 mm."""
+    nx = fake_nx()
+    units = nx.nx.BasePart.Units
+    nx.part.PartUnits = units.Inches
+    nx.session.Parts.Display = NS(
+        WCS=NS(CoordinateSystem=NS(Origin=point(50, 0, 0), Orientation=NS(Element=matrix()))),
+        PartUnits=units.Millimeters,
+    )
+    origin, _r = measure.wcs(nx.tx)
+    assert -24.6 / 25.4 + origin[0] == pytest.approx(1.0)
 
 
 def test_expect_sound_skips_known_faults_and_scale_note_follows_part_units():

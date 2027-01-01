@@ -1,0 +1,118 @@
+{
+  "format": 2,
+  "scenario": "acceptance/modeling/implicit_body.json",
+  "scenario_sha256": "bcab206bb2c297900b2cb377472689123dc1d04797d9b7fccb6b355a9433b714",
+  "domain": "modeling",
+  "covers": {
+    "nx_create_implicit_body": []
+  },
+  "nx_version": "v2406",
+  "nx_build": "2406.9160",
+  "sources": {
+    "nx_create_implicit_body": "5e6ad7f65e4167dec1835c6ba32929cdf25e26bfbedef8207f66f229b48f5449"
+  },
+  "recorded": "2026-12-31T03:29:57Z",
+  "passed": true,
+  "checks": 48,
+  "failed_checks": 0,
+  "steps": [
+    {
+      "index": 1,
+      "call": "nx_create_part",
+      "setup": true,
+      "passed": true,
+      "checks": 0
+    },
+    {
+      "index": 2,
+      "call": "nx_create_implicit_body",
+      "setup": false,
+      "passed": true,
+      "checks": 5
+    },
+    {
+      "index": 3,
+      "call": "nx_create_implicit_body",
+      "setup": false,
+      "passed": true,
+      "checks": 5
+    },
+    {
+      "index": 4,
+      "call": "nx_create_implicit_body",
+      "setup": false,
+      "passed": true,
+      "checks": 5
+    },
+    {
+      "index": 5,
+      "call": "nx_create_implicit_body",
+      "setup": false,
+      "passed": true,
+      "checks": 5
+    },
+    {
+      "index": 6,
+      "call": "nx_create_implicit_body",
+      "setup": false,
+      "passed": true,
+      "checks": 5
+    },
+    {
+      "index": 7,
+      "call": "nx_create_implicit_body",
+      "setup": false,
+      "passed": true,
+      "checks": 5
+    },
+    {
+      "index": 8,
+      "call": "nx_create_primitive",
+      "setup": true,
+      "passed": true,
+      "checks": 0
+    },
+    {
+      "index": 9,
+      "call": "nx_create_implicit_body",
+      "setup": false,
+      "passed": true,
+      "checks": 5
+    },
+    {
+      "index": 10,
+      "call": "nx_measure_bounds",
+      "setup": false,
+      "passed": true,
+      "checks": 1
+    },
+    {
+      "index": 11,
+      "call": "nx_create_implicit_body",
+      "setup": false,
+      "passed": true,
+      "checks": 5
+    },
+    {
+      "index": 12,
+      "call": "nx_create_implicit_body",
+      "setup": false,
+      "passed": true,
+      "checks": 3
+    },
+    {
+      "index": 13,
+      "call": "nx_create_implicit_body",
+      "setup": false,
+      "passed": true,
+      "checks": 3
+    },
+    {
+      "index": 14,
+      "call": "nx_check_model",
+      "setup": false,
+      "passed": true,
+      "checks": 1
+    }
+  ]
+}

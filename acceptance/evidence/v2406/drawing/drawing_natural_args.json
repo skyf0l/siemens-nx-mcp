@@ -20,12 +20,12 @@
   "sources": {
     "nx_create_drawing_sheet": "d9ffd44940980bf2ef6d5cd7df2ec0c78570cff1f8746a4676ff058b4091df94",
     "nx_activate_drawing_sheet": "d9ffd44940980bf2ef6d5cd7df2ec0c78570cff1f8746a4676ff058b4091df94",
-    "nx_create_drawing_view": "427bcf89de9f2baeef97b5fd5f82f504a5ddcba003bf744f988038d12517107a",
-    "nx_edit_drawing_view": "427bcf89de9f2baeef97b5fd5f82f504a5ddcba003bf744f988038d12517107a",
-    "nx_get_drawing_view": "427bcf89de9f2baeef97b5fd5f82f504a5ddcba003bf744f988038d12517107a",
+    "nx_create_drawing_view": "b37d371b829405afdc99bba3486352ac3b23ab4024e9fd4e2c6b4aa91ae2ccb3",
+    "nx_edit_drawing_view": "b37d371b829405afdc99bba3486352ac3b23ab4024e9fd4e2c6b4aa91ae2ccb3",
+    "nx_get_drawing_view": "b37d371b829405afdc99bba3486352ac3b23ab4024e9fd4e2c6b4aa91ae2ccb3",
     "nx_export_drawing": "ad95496fb4746def5989beb008918abeb77cd664b4a74ed8ba9f729c75ea1809"
   },
-  "recorded": "2026-10-19T12:39:09Z",
+  "recorded": "2026-12-31T16:50:28Z",
   "passed": true,
   "checks": 76,
   "failed_checks": 0,

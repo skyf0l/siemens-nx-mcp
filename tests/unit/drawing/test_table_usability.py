@@ -136,6 +136,17 @@ def test_a_cell_nx_wraps_is_named_in_a_warning():
     assert wide.ok and wide.data["rows"] == [["A", "2026-10-11"]] and not wide.warnings
 
 
+def test_a_zero_nx_shows_as_a_dash_is_named_in_a_warning():
+    nx = grid_nx()
+    shown = nx.uf.Tabnot.AskEvaluatedCellText
+    nx.uf.Tabnot.AskEvaluatedCellText = lambda cell: "-" if shown(cell) == "0" else shown(cell)
+    ok = revision(nx, [["A", "0"], ["B", "7"]], [20, 20])
+    assert ok.ok and ok.data["rows"] == [["A", "-"], ["B", "7"]]
+    assert any("row 0, column 1" in w["message"] for w in ok.warnings)
+    dash = revision(nx, [["A", "-"]], [20, 20])
+    assert not any("zero" in w["message"] for w in dash.warnings)
+
+
 def test_a_table_past_the_sheet_edge_is_warned_and_row_heights_are_read_back():
     nx = grid_nx()
     ok = revision(nx, [["A", "First"]], [40, 60], position=(415, 5), row_height=8)

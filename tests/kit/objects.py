@@ -449,7 +449,7 @@ class Part(Object):
         self.Notes = Collection()
         self.Labels = Collection()
         self.ComponentAssembly = NS(RootComponent=None)
-        self.WCS = NS(CoordinateSystem=NS(Orientation=NS(Element=matrix())))
+        self.WCS = NS(CoordinateSystem=NS(Origin=point(), Orientation=NS(Element=matrix())))
         self.ModelingViews = NS(
             WorkView=NS(
                 Name="Work",
