@@ -6,6 +6,7 @@ import pytest
 
 from nx_mcp.core import evidence
 from nx_mcp.domains.parts_files import exchange, neutral
+from tests.kit import NXException
 from tests.kit import parts as fake_parts
 from tests.kit.objects import Body
 from tests.unit.parts_files.support import call
@@ -141,6 +142,28 @@ def test_dxf_is_tried_although_the_license_server_lists_no_translator(dxf, root)
     ok = call(dxf, exchange.nx_export_model, part="m", path="m.dxf")
     assert ok.ok, ok
     assert (root / "m.dxf").exists()
+
+
+def test_a_dxf_internal_error_with_a_license_line_in_the_syslog_is_a_license_refusal(dxf, root):
+    """NX 2406 raises "Internal error" from an unsaved part; only its syslog names why."""
+    modified_part(dxf)
+
+    class Raises(DxfdwgCreator):
+        says = "+++ There are no licenses available for the DXF/DWG translator.\n"
+
+        def Commit(self):
+            with open(dxf.session.LogFile.FileName, "a") as syslog:
+                syslog.write(self.says)
+            raise NXException(0, "Internal error")
+
+    dxf.session.DexManager.CreateDxfdwgCreator = lambda: Raises(dxf)
+    bad = call(dxf, exchange.nx_export_model, part="m", path="m.dxf")
+    assert bad.error["code"] == "NX_LICENSE_UNAVAILABLE", bad
+    assert "no licenses available" in bad.error["message"]
+    assert evidence.licenses() == []  # the next export asks NX again
+    Raises.says = "nothing about it\n"
+    bad = call(dxf, exchange.nx_export_model, part="m", path="m.dxf")
+    assert bad.error["code"] == "NX_EXPORT_FAILED", bad
 
 
 def test_dxf_translator_license_refusal_names_ug_to_dxf(dxf, root):

@@ -25,10 +25,10 @@
     "v2406": {
       "checks": 41,
       "nx_build": "2406.9160",
-      "recorded": "2026-10-19T10:30:49Z",
+      "recorded": "2026-12-31T17:01:50Z",
       "scenario": "acceptance/session/undo_survives_load.json",
       "scenario_sha256": "9216a069dc76468126f104be19aaa070aa390c1deff4b8da6a7aa21be8ee67a7",
-      "source_sha256": "2266026d9eef610a940b6c09819b68c30abcdde09d5c4ec9a09936394ec6bf0c",
+      "source_sha256": "d3d7056ec9b957cee767763e6a718b99e0b42ac51d4cf6236070a6ab0ebf861a",
       "variants": []
     }
   },
@@ -105,10 +105,10 @@
     "v2406": {
       "checks": 41,
       "nx_build": "2406.9160",
-      "recorded": "2026-10-19T10:30:49Z",
+      "recorded": "2026-12-31T17:01:50Z",
       "scenario": "acceptance/session/undo_survives_load.json",
       "scenario_sha256": "9216a069dc76468126f104be19aaa070aa390c1deff4b8da6a7aa21be8ee67a7",
-      "source_sha256": "2266026d9eef610a940b6c09819b68c30abcdde09d5c4ec9a09936394ec6bf0c",
+      "source_sha256": "d3d7056ec9b957cee767763e6a718b99e0b42ac51d4cf6236070a6ab0ebf861a",
       "variants": []
     }
   },
@@ -127,10 +127,10 @@
     "v2406": {
       "checks": 71,
       "nx_build": "2406.9160",
-      "recorded": "2026-10-19T10:30:17Z",
+      "recorded": "2026-12-31T17:01:34Z",
       "scenario": "acceptance/session/redo_replay.json",
       "scenario_sha256": "f4cf0171d042598a1bf29442a1be7aa9f4bb474475a1b552512d20946127e144",
-      "source_sha256": "2266026d9eef610a940b6c09819b68c30abcdde09d5c4ec9a09936394ec6bf0c",
+      "source_sha256": "d3d7056ec9b957cee767763e6a718b99e0b42ac51d4cf6236070a6ab0ebf861a",
       "variants": []
     }
   },
@@ -138,10 +138,10 @@
     "v2406": {
       "checks": 41,
       "nx_build": "2406.9160",
-      "recorded": "2026-10-19T10:30:49Z",
+      "recorded": "2026-12-31T17:01:50Z",
       "scenario": "acceptance/session/undo_survives_load.json",
       "scenario_sha256": "9216a069dc76468126f104be19aaa070aa390c1deff4b8da6a7aa21be8ee67a7",
-      "source_sha256": "2266026d9eef610a940b6c09819b68c30abcdde09d5c4ec9a09936394ec6bf0c",
+      "source_sha256": "d3d7056ec9b957cee767763e6a718b99e0b42ac51d4cf6236070a6ab0ebf861a",
       "variants": []
     }
   },
@@ -160,7 +160,7 @@
     "v2406": {
       "checks": 99,
       "nx_build": "2406.9160",
-      "recorded": "2026-10-19T10:29:19Z",
+      "recorded": "2026-12-31T17:01:27Z",
       "scenario": "acceptance/session/history.json",
       "scenario_sha256": "e4e886d21b6d6d82d280cb91ccbbf92de37983a1770913102b8f3aa87994941c",
       "source_sha256": "06ad452aeb58fb4f8369aa794dfe81c29d8da50c2f9f9f16289ffc7a150808de",
@@ -171,10 +171,10 @@
     "v2406": {
       "checks": 41,
       "nx_build": "2406.9160",
-      "recorded": "2026-10-19T10:30:49Z",
+      "recorded": "2026-12-31T17:01:50Z",
       "scenario": "acceptance/session/undo_survives_load.json",
       "scenario_sha256": "9216a069dc76468126f104be19aaa070aa390c1deff4b8da6a7aa21be8ee67a7",
-      "source_sha256": "2266026d9eef610a940b6c09819b68c30abcdde09d5c4ec9a09936394ec6bf0c",
+      "source_sha256": "d3d7056ec9b957cee767763e6a718b99e0b42ac51d4cf6236070a6ab0ebf861a",
       "variants": []
     }
   }

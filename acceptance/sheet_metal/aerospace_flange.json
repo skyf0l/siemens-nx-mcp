@@ -1,0 +1,551 @@
+{
+ "covers": {
+  "nx_create_aerospace_flange": [
+   "flange",
+   "unform",
+   "reform"
+  ]
+ },
+ "part": "new",
+ "steps": [
+  {
+   "call": "nx_create_part",
+   "setup": true,
+   "args": {
+    "path": "$part",
+    "units": "mm"
+   }
+  },
+  {
+   "call": "nx_activate_application",
+   "setup": true,
+   "args": {
+    "application": "sheet_metal"
+   }
+  },
+  {
+   "call": "nx_set_sheet_metal_defaults",
+   "setup": true,
+   "args": {
+    "thickness": 2,
+    "bend_radius": 3,
+    "neutral_factor": 0.33
+   }
+  },
+  {
+   "call": "nx_create_sketch",
+   "setup": true,
+   "save": "s",
+   "args": {
+    "placement": {
+     "principal": "xy"
+    }
+   }
+  },
+  {
+   "call": "nx_create_sketch_curves",
+   "setup": true,
+   "args": {
+    "sketch": "$s.data.sketch.id",
+    "curves": [
+     {
+      "type": "rectangle",
+      "corner1": [
+       0,
+       0
+      ],
+      "corner2": [
+       100,
+       80
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "call": "nx_finish_sketch",
+   "setup": true,
+   "args": {
+    "sketch": "$s.data.sketch.id"
+   }
+  },
+  {
+   "call": "nx_create_sheet_metal_feature",
+   "setup": true,
+   "save": "tab",
+   "args": {
+    "operation": "tab",
+    "parameters": {
+     "section": "$s.data.sketch.id",
+     "thickness": 2
+    }
+   }
+  },
+  {
+   "call": "nx_find_geometry",
+   "setup": true,
+   "save": "web",
+   "args": {
+    "owner": "$tab.data.body.id",
+    "kind": "face",
+    "near": [
+     50,
+     40,
+     0
+    ],
+    "limit": 1,
+    "geometry_type": "plane"
+   }
+  },
+  {
+   "call": "nx_find_geometry",
+   "setup": true,
+   "save": "e1",
+   "args": {
+    "owner": "$tab.data.body.id",
+    "kind": "edge",
+    "near": [
+     50,
+     0,
+     0
+    ],
+    "limit": 1
+   }
+  },
+  {
+   "call": "nx_create_aerospace_flange",
+   "args": {
+    "operation": "flange",
+    "base": "$web.data.items.0.id",
+    "edges": [
+     "$e1.data.items.0.id"
+    ]
+   },
+   "expect": {
+    "error.category": "invalid_argument",
+    "error.field": "/length",
+    "mutation_outcome": "not_started"
+   }
+  },
+  {
+   "call": "nx_create_aerospace_flange",
+   "intent": "Acceptance: 20 mm from the web's inner side, plus the 2 mm web, is 22 mm high",
+   "save": "f",
+   "args": {
+    "operation": "flange",
+    "base": "$web.data.items.0.id",
+    "edges": [
+     "$e1.data.items.0.id"
+    ],
+    "length": 20,
+    "radius": 3
+   },
+   "expect": {
+    "mutation_outcome": "committed",
+    "data.height_before": {
+     "close": 2,
+     "tol": 1e-06
+    },
+    "data.height": {
+     "close": 22,
+     "tol": 1e-06
+    },
+    "data.flat": false,
+    "data.thickness": {
+     "close": 2,
+     "tol": 1e-06
+    },
+    "data.volume": {
+     "close": 19656.63706143592,
+     "tol": 1e-06
+    },
+    "warnings": {
+     "count": 0
+    }
+   }
+  },
+  {
+   "call": "nx_get_sheet_metal",
+   "setup": true,
+   "save": "i1",
+   "args": {}
+  },
+  {
+   "call": "nx_find_geometry",
+   "setup": true,
+   "save": "web2",
+   "args": {
+    "owner": "$tab.data.body.id",
+    "kind": "face",
+    "near": [
+     50,
+     40,
+     0
+    ],
+    "limit": 1,
+    "geometry_type": "plane"
+   }
+  },
+  {
+   "call": "nx_create_aerospace_flange",
+   "args": {
+    "operation": "unform",
+    "base": "$web2.data.items.0.id",
+    "faces": [
+     "$i1.data.items.0.bends.0.face.id"
+    ]
+   },
+   "expect": {
+    "mutation_outcome": "committed",
+    "data.flat": true,
+    "data.height": {
+     "close": 2,
+     "tol": 0.001
+    }
+   }
+  },
+  {
+   "call": "nx_get_sheet_metal",
+   "setup": true,
+   "save": "i2",
+   "args": {}
+  },
+  {
+   "call": "nx_find_geometry",
+   "setup": true,
+   "save": "web3",
+   "args": {
+    "owner": "$tab.data.body.id",
+    "kind": "face",
+    "near": [
+     50,
+     40,
+     0
+    ],
+    "limit": 1,
+    "geometry_type": "plane"
+   }
+  },
+  {
+   "call": "nx_create_aerospace_flange",
+   "args": {
+    "operation": "reform",
+    "base": "$web3.data.items.0.id",
+    "faces": [
+     "$i2.data.items.0.bends.0.face.id"
+    ]
+   },
+   "expect": {
+    "mutation_outcome": "committed",
+    "data.flat": false,
+    "data.height_before": {
+     "close": 2,
+     "tol": 0.001
+    },
+    "data.height": {
+     "close": 22,
+     "tol": 1e-06
+    }
+   }
+  },
+  {
+   "call": "nx_find_geometry",
+   "setup": true,
+   "save": "web4",
+   "args": {
+    "owner": "$tab.data.body.id",
+    "kind": "face",
+    "near": [
+     50,
+     40,
+     0
+    ],
+    "limit": 1,
+    "geometry_type": "plane"
+   }
+  },
+  {
+   "call": "nx_find_geometry",
+   "setup": true,
+   "save": "e2",
+   "args": {
+    "owner": "$tab.data.body.id",
+    "kind": "edge",
+    "near": [
+     50,
+     80,
+     0
+    ],
+    "limit": 1
+   }
+  },
+  {
+   "call": "nx_create_aerospace_flange",
+   "intent": "Acceptance: a lower flange beside the 22 mm one leaves the body's height",
+   "args": {
+    "operation": "flange",
+    "base": "$web4.data.items.0.id",
+    "edges": [
+     "$e2.data.items.0.id"
+    ],
+    "length": 20,
+    "angle": 45,
+    "radius": 3
+   },
+   "expect": {
+    "mutation_outcome": "committed",
+    "data.height_before": {
+     "close": 22,
+     "tol": 1e-06
+    },
+    "data.height": {
+     "close": 22,
+     "tol": 1e-06
+    },
+    "data.flat": false,
+    "warnings": {
+     "count": 0
+    }
+   }
+  },
+  {
+   "call": "nx_create_sketch",
+   "setup": true,
+   "save": "ds",
+   "args": {
+    "placement": {
+     "principal": "xy"
+    }
+   }
+  },
+  {
+   "call": "nx_create_sketch_curves",
+   "setup": true,
+   "args": {
+    "sketch": "$ds.data.sketch.id",
+    "curves": [
+     {
+      "type": "circle",
+      "center": [
+       450,
+       0
+      ],
+      "radius": 50
+     }
+    ]
+   }
+  },
+  {
+   "call": "nx_finish_sketch",
+   "setup": true,
+   "args": {
+    "sketch": "$ds.data.sketch.id"
+   }
+  },
+  {
+   "call": "nx_create_sheet_metal_feature",
+   "setup": true,
+   "save": "d",
+   "args": {
+    "operation": "tab",
+    "parameters": {
+     "section": "$ds.data.sketch.id",
+     "thickness": 2
+    }
+   }
+  },
+  {
+   "call": "nx_find_geometry",
+   "setup": true,
+   "save": "dw",
+   "args": {
+    "owner": "$d.data.body.id",
+    "kind": "face",
+    "near": [
+     450,
+     0,
+     0
+    ],
+    "limit": 1,
+    "geometry_type": "plane"
+   }
+  },
+  {
+   "call": "nx_find_geometry",
+   "setup": true,
+   "save": "de",
+   "args": {
+    "owner": "$d.data.body.id",
+    "kind": "edge",
+    "near": [
+     500,
+     0,
+     0
+    ],
+    "limit": 1
+   }
+  },
+  {
+   "call": "nx_create_aerospace_flange",
+   "intent": "Acceptance: a disc's circular edge, 10 mm up",
+   "save": "df",
+   "args": {
+    "operation": "flange",
+    "base": "$dw.data.items.0.id",
+    "edges": [
+     "$de.data.items.0.id"
+    ],
+    "length": 10
+   },
+   "expect": {
+    "mutation_outcome": "committed",
+    "data.height": {
+     "close": 12,
+     "tol": 1e-06
+    },
+    "data.volume": {
+     "close": 20792.024,
+     "tol": 0.001
+    },
+    "data.flat": false
+   }
+  },
+  {
+   "call": "nx_create_sketch",
+   "setup": true,
+   "save": "gs",
+   "args": {
+    "placement": {
+     "principal": "xy"
+    }
+   }
+  },
+  {
+   "call": "nx_create_sketch_curves",
+   "setup": true,
+   "args": {
+    "sketch": "$gs.data.sketch.id",
+    "curves": [
+     {
+      "type": "rectangle",
+      "corner1": [
+       800,
+       0
+      ],
+      "corner2": [
+       900,
+       80
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "call": "nx_finish_sketch",
+   "setup": true,
+   "args": {
+    "sketch": "$gs.data.sketch.id"
+   }
+  },
+  {
+   "call": "nx_create_sheet_metal_feature",
+   "setup": true,
+   "save": "g",
+   "args": {
+    "operation": "tab",
+    "parameters": {
+     "section": "$gs.data.sketch.id",
+     "thickness": 2
+    }
+   }
+  },
+  {
+   "call": "nx_create_primitive",
+   "setup": true,
+   "save": "skin",
+   "args": {
+    "shape": "block",
+    "origin": [
+     790,
+     -40,
+     -60
+    ],
+    "length": 120,
+    "width": 50,
+    "height": 120
+   }
+  },
+  {
+   "call": "nx_find_geometry",
+   "setup": true,
+   "save": "gw",
+   "args": {
+    "owner": "$g.data.body.id",
+    "kind": "face",
+    "near": [
+     850,
+     40,
+     0
+    ],
+    "limit": 1,
+    "geometry_type": "plane"
+   }
+  },
+  {
+   "call": "nx_find_geometry",
+   "setup": true,
+   "save": "ge",
+   "args": {
+    "owner": "$g.data.body.id",
+    "kind": "edge",
+    "near": [
+     850,
+     0,
+     0
+    ],
+    "limit": 1
+   }
+  },
+  {
+   "call": "nx_find_geometry",
+   "setup": true,
+   "save": "sf",
+   "args": {
+    "owner": "$skin.data.bodies.0.id",
+    "kind": "face",
+    "near": [
+     850,
+     10,
+     30
+    ],
+    "limit": 1,
+    "geometry_type": "plane"
+   }
+  },
+  {
+   "call": "nx_create_aerospace_flange",
+   "intent": "Acceptance: follows a skin face that crosses the web, up to the face's edge at z = 60",
+   "args": {
+    "operation": "flange",
+    "base": "$gw.data.items.0.id",
+    "edges": [
+     "$ge.data.items.0.id"
+    ],
+    "faces": [
+     "$sf.data.items.0.id"
+    ]
+   },
+   "expect": {
+    "mutation_outcome": "committed",
+    "data.height": {
+     "close": 62,
+     "tol": 1e-06
+    },
+    "data.volume": {
+     "close": 25656.63706143592,
+     "tol": 1e-06
+    }
+   }
+  }
+ ]
+}

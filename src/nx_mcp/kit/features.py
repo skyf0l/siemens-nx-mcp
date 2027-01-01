@@ -8,7 +8,7 @@ NX 2406 lessons:
 - ``Feature.Suppressed`` is True both for user-suppressed features and for features
   after the current feature (rolled back by ``nx_set_current_feature``); UF
   ``AskSuppressFeature`` tells them apart (mask 1 = suppressed by the user,
-  16 = inactive).
+  2 = by its suppress expression, both together 3, 16 = inactive).
 """
 
 from __future__ import annotations
@@ -16,6 +16,7 @@ from __future__ import annotations
 import re
 
 USER_SUPPRESSED = 1  # AskSuppressFeature mask: suppressed by the user
+BY_EXPRESSION = 2  # AskSuppressFeature mask: its suppress expression is 0
 INACTIVE = 16  # AskSuppressFeature mask: after the current feature
 
 
@@ -32,20 +33,32 @@ def timeline(part) -> list:
     return [f for f in features if not internal(f)]
 
 
+def _suppress_code(tx):
+    """UF ``AskSuppressFeature``, or None where this NX has none."""
+    return getattr(getattr(tx.uf, "Modeling", None), "AskSuppressFeature", None)
+
+
+def by_expression(tx, feature) -> bool:
+    """Whether the feature is suppressed by its suppress expression (value 0)."""
+    ask = _suppress_code(tx)
+    return ask is not None and bool(int(ask(feature.Tag)) & BY_EXPRESSION)
+
+
 def states(tx, part) -> dict:
-    """``{tag: (feature, suppressed, active)}`` in timeline order: ``suppressed`` only by
-    the user, ``active`` False for features after the current feature."""
+    """``{tag: (feature, suppressed, active)}`` in timeline order: ``suppressed`` by the
+    user or by a suppress expression, ``active`` False for features after the current
+    feature."""
     order = timeline(part)
     current = getattr(part, "CurrentFeature", None)
     tags = [int(f.Tag) for f in order]
     cut = tags.index(int(current.Tag)) if current is not None and int(current.Tag) in tags else None
-    ask = getattr(getattr(tx.uf, "Modeling", None), "AskSuppressFeature", None)
+    ask = _suppress_code(tx)
     out = {}
     for i, f in enumerate(order):
         active = cut is None or i <= cut
         if ask is not None:
             code = int(ask(f.Tag))
-            suppressed = bool(code & USER_SUPPRESSED)
+            suppressed = bool(code & (USER_SUPPRESSED | BY_EXPRESSION))
             active = active and not code & INACTIVE
         else:
             suppressed = bool(getattr(f, "Suppressed", False)) and active

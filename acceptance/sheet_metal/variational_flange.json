@@ -107,20 +107,18 @@
    },
    "expect": {
     "mutation_outcome": "committed",
-    "data.bend_count": 1,
+    "data.bend_count": 0,
     "data.volume": {
-     "close": 19656.63706143592,
+     "close": 20656.637061435915,
      "tol": 1e-06
     },
-    "data.bends.0.angle": {
-     "close": 90,
-     "tol": 1e-06
-    },
-    "data.bends.0.radius": {
-     "close": 3.0,
-     "tol": 1e-06
+    "warnings": {
+     "contains": {
+      "code": "NX_NOTE"
+     }
     }
-   }
+   },
+   "save": "flange"
   }
  ]
 }

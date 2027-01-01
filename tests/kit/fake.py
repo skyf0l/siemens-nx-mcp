@@ -238,7 +238,7 @@ class FakeNX:
     def __init__(self, units="mm", root=None):
         self.session = Session()
         # A fake save writes the file: keep it out of the repository working tree.
-        root = Path(root) if root else Path(tempfile.mkdtemp(prefix="nx_mcp_fake_"))
+        root = Path(root) if root else Path(tempfile.mkdtemp(prefix="nx_mcp_fake_")).resolve()
         self.part = Part(self.session, root / "work.prt", units)
         self.builders: list[FakeBuilder] = []
         self.hooks = {}

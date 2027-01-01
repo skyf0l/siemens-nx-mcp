@@ -63,6 +63,16 @@ def test_a_snippet_ending_in_time_is_never_hit_later():
     time.sleep(watchdog.BACKSTOP_DELAY + 0.3)  # the timer was cancelled
 
 
+def test_a_limit_works_again_after_the_timer_stopped_a_spin(monkeypatch):
+    """Python 3.11 hung in the next traced call when the spin's signal had been cleared."""
+    monkeypatch.setattr(watchdog, "BACKSTOP_DELAY", 0.0)
+    for _ in range(3):
+        with pytest.raises(watchdog.ProbeTimeout), watchdog.deadline(0.05):
+            exec("while True: pass")  # noqa: S102 - one line: no trace events on Python 3.10
+        with watchdog.deadline(30):
+            assert threading.Thread(target=int).start() is None
+
+
 def test_an_except_exception_cannot_swallow_the_stop():
     now = [0.0]
 

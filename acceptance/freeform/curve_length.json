@@ -1,0 +1,252 @@
+{
+ "covers": {
+  "nx_create_curve_length": [
+   "increment",
+   "total"
+  ]
+ },
+ "fixture": null,
+ "part": "new",
+ "steps": [
+  {
+   "call": "nx_create_part",
+   "setup": true,
+   "args": {
+    "path": "$part",
+    "units": "mm"
+   }
+  },
+  {
+   "call": "nx_create_spline",
+   "setup": true,
+   "save": "A",
+   "args": {
+    "points": [
+     [
+      0,
+      0,
+      0
+     ],
+     [
+      40,
+      0,
+      0
+     ]
+    ],
+    "degree": 1
+   }
+  },
+  {
+   "call": "nx_create_spline",
+   "setup": true,
+   "save": "B",
+   "args": {
+    "points": [
+     [
+      0,
+      50,
+      0
+     ],
+     [
+      40,
+      50,
+      0
+     ]
+    ],
+    "degree": 1
+   }
+  },
+  {
+   "call": "nx_create_sketch",
+   "setup": true,
+   "save": "Q",
+   "args": {
+    "placement": {
+     "principal": "xy",
+     "origin": [
+      0,
+      0,
+      0
+     ]
+    },
+    "finish": true,
+    "curves": [
+     {
+      "type": "arc",
+      "center": [
+       100,
+       0
+      ],
+      "radius": 20,
+      "start_angle": 0,
+      "end_angle": 90
+     }
+    ]
+   }
+  },
+  {
+   "call": "nx_create_curve_length",
+   "intent": "40 long: 10 added at the start, 5 cut off the end: 45",
+   "args": {
+    "curve": "$A.data.curve.id",
+    "start": 10,
+    "end": -5
+   },
+   "expect": {
+    "mutation_outcome": "committed",
+    "data.count": 1,
+    "data.length": {
+     "close": 45,
+     "tol": 0.001
+    },
+    "data.source_length": {
+     "close": 40,
+     "tol": 0.001
+    },
+    "data.start_change": 10,
+    "data.end_change": -5
+   }
+  },
+  {
+   "call": "nx_create_curve_length",
+   "intent": "40 made 60 at the end: x runs 0 to 60",
+   "args": {
+    "curve": "$B.data.curve.id",
+    "method": "total",
+    "total": 60
+   },
+   "expect": {
+    "mutation_outcome": "committed",
+    "data.length": {
+     "close": 60,
+     "tol": 0.001
+    },
+    "data.start_change": 0,
+    "data.end_change": {
+     "close": 20,
+     "tol": 0.001
+    }
+   }
+  },
+  {
+   "call": "nx_create_curve_length",
+   "intent": "10 added at each end",
+   "args": {
+    "curve": "$B.data.curve.id",
+    "method": "total",
+    "total": 60,
+    "side": "both",
+    "shape": "linear"
+   },
+   "expect": {
+    "mutation_outcome": "committed",
+    "data.length": {
+     "close": 60,
+     "tol": 0.001
+    },
+    "data.start_change": {
+     "close": 10,
+     "tol": 0.001
+    },
+    "data.end_change": {
+     "close": 10,
+     "tol": 0.001
+    }
+   }
+  },
+  {
+   "call": "nx_create_curve_length",
+   "intent": "15 cut off the start",
+   "args": {
+    "curve": "$B.data.curve.id",
+    "method": "total",
+    "total": 25,
+    "side": "start"
+   },
+   "expect": {
+    "mutation_outcome": "committed",
+    "data.length": {
+     "close": 25,
+     "tol": 0.001
+    },
+    "data.start_change": {
+     "close": -15,
+     "tol": 0.001
+    }
+   }
+  },
+  {
+   "call": "nx_create_curve_length",
+   "intent": "Quarter arc r 20 (10 pi = 31.41593) and 10 more on its circle; the tool checks the new end's chord 9.896",
+   "args": {
+    "curve": "$Q.data.curves.0.id",
+    "end": 10,
+    "shape": "circular"
+   },
+   "expect": {
+    "mutation_outcome": "committed",
+    "data.length": {
+     "close": 41.41593,
+     "tol": 0.001
+    },
+    "data.source_length": {
+     "close": 31.41593,
+     "tol": 0.001
+    }
+   }
+  },
+  {
+   "call": "nx_create_curve_length",
+   "intent": "The same arc with a straight end; the tool checks the new end is 10 away",
+   "args": {
+    "curve": "$Q.data.curves.0.id",
+    "end": 10,
+    "shape": "linear"
+   },
+   "expect": {
+    "mutation_outcome": "committed",
+    "data.length": {
+     "close": 41.41593,
+     "tol": 0.001
+    }
+   }
+  },
+  {
+   "call": "nx_create_curve_length",
+   "intent": "Nothing would be left",
+   "args": {
+    "curve": "$A.data.curve.id",
+    "end": -40
+   },
+   "expect": {
+    "ok": false,
+    "error.code": "NX_INVALID_ARGUMENT",
+    "mutation_outcome": "not_started",
+    "error.field": "/end"
+   }
+  },
+  {
+   "call": "nx_create_curve_length",
+   "intent": "Already 40 long",
+   "args": {
+    "curve": "$A.data.curve.id",
+    "method": "total",
+    "total": 40
+   },
+   "expect": {
+    "ok": false,
+    "error.code": "NX_INVALID_ARGUMENT",
+    "mutation_outcome": "not_started",
+    "error.field": "/total"
+   }
+  },
+  {
+   "call": "nx_check_model",
+   "intent": "The part holds up",
+   "args": {},
+   "expect": {
+    "data.healthy": true
+   }
+  }
+ ]
+}

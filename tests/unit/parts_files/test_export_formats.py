@@ -2,6 +2,7 @@
 
 import pytest
 
+from nx_mcp.core import evidence
 from nx_mcp.domains.parts_files import exchange, neutral
 from tests.kit import NXException
 from tests.kit import parts as fake_parts
@@ -136,6 +137,7 @@ def test_step_ap242_needs_its_license(nx, root, ugii):
     assert nx.step_creators[-1].ExportAs == nx.nx.StepCreator.ExportAsOption.Ap242
     assert not (root / "a.step").exists() and part.IsModified
     nx.ap242_licensed = True
+    evidence.forget_licenses()  # a tested format's refusal is remembered for 15 minutes
     ok = export(nx, part="m", path="b.step", format="step_ap242")
     assert ok.ok and ok.data["schema"] == "AP242" and ok.data["solids"] == 2, ok
     # AP214 sets its own schema even when the session's last export was AP242.
@@ -257,6 +259,29 @@ def test_an_ap242_interrupt_without_a_license_message_is_an_export_failure(nx, r
     assert refused.error["code"] == "NX_LICENSE_UNAVAILABLE", refused
     assert "STEP AP242 License not found" in refused.error["message"]
     evidence.forget_licenses()
+
+
+@pytest.mark.parametrize("format", ["step", "iges"])
+def test_a_translator_without_its_license_that_writes_nothing_is_a_license_refusal(
+    nx, root, ugii, format, monkeypatch
+):
+    """The translator writes nothing and its own log is clean: only the syslog tells."""
+    modified_part(nx)
+    nx.export_writes = False
+    plain = export(nx, part="m", path=f"a.{format}", format=format)
+    assert plain.error["code"] == "NX_EXPORT_FAILED", plain
+    assert "license" in plain.error["hint"] and "parasolid" in plain.error["hint"]
+    written = exchange._written
+
+    def refused(temp):
+        with open(nx.session.LogFile.FileName, "a") as syslog:
+            syslog.write("This command is not available for NX Student Edition\n")
+        return written(temp)
+
+    monkeypatch.setattr(exchange, "_written", refused)
+    bad = export(nx, part="m", path=f"a.{format}", format=format)
+    assert bad.error["code"] == "NX_LICENSE_UNAVAILABLE", bad
+    assert "Student Edition" in bad.error["message"] and bad.mutation_outcome == "rolled_back"
 
 
 def test_a_failure_after_the_export_is_published_is_partial(nx, root, monkeypatch):

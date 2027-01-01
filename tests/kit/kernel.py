@@ -133,7 +133,7 @@ class KitServices(Services):
         from nx_mcp.workspace import Workspace
 
         self.fake = fake
-        self.root = Path(root or tempfile.mkdtemp(prefix="nx-kit-"))
+        self.root = Path(root or tempfile.mkdtemp(prefix="nx-kit-")).resolve()  # no 8.3 names
         self.workspace = Workspace(self.root)
         self.store = OperationStore(self.root)
         self.build = build

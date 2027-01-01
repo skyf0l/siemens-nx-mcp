@@ -1,0 +1,452 @@
+{
+ "covers": {
+  "nx_create_subdivision_primitive": [
+   "block",
+   "sphere",
+   "cylinder",
+   "torus",
+   "rectangle",
+   "circle"
+  ],
+  "nx_create_subdivision_body": [],
+  "nx_get_subdivision_cage": []
+ },
+ "fixture": null,
+ "part": "new",
+ "steps": [
+  {
+   "call": "nx_create_part",
+   "setup": true,
+   "args": {
+    "path": "$part",
+    "units": "mm"
+   }
+  },
+  {
+   "call": "nx_create_subdivision_primitive",
+   "intent": "A 100 mm cube cage: the smooth body keeps 0.3276 of its volume and 0.8395 of its size",
+   "save": "cube",
+   "args": {
+    "shape": "block",
+    "length": 100,
+    "width": 100,
+    "height": 100
+   },
+   "expect": {
+    "mutation_outcome": "committed",
+    "data.cage.vertices": 8,
+    "data.cage.faces": 6,
+    "data.cage.open_edges": 0,
+    "data.cage.bounds.min": {
+     "close": [
+      -50,
+      -50,
+      -50
+     ],
+     "tol": 0.01
+    },
+    "data.cage.bounds.max": {
+     "close": [
+      50,
+      50,
+      50
+     ],
+     "tol": 0.01
+    },
+    "data.sheet": false,
+    "data.volume": {
+     "close": 327550,
+     "tol": 3300
+    },
+    "data.bounds.min": {
+     "close": [
+      -41.98,
+      -41.98,
+      -41.98
+     ],
+     "tol": 0.3
+    },
+    "data.bounds.max": {
+     "close": [
+      41.98,
+      41.98,
+      41.98
+     ],
+     "tol": 0.3
+    }
+   }
+  },
+  {
+   "call": "nx_get_subdivision_cage",
+   "intent": "The cage as NX keeps it: a cube has 8 corners and 6 faces, no open edge",
+   "args": {
+    "feature": "$cube.data.feature.id"
+   },
+   "expect": {
+    "data.vertices": {
+     "count": 8
+    },
+    "data.faces": {
+     "count": 6
+    },
+    "data.open_edges": {
+     "count": 0
+    },
+    "data.creases": {
+     "count": 0
+    },
+    "data.cage.edges": 12
+   }
+  },
+  {
+   "call": "nx_create_subdivision_primitive",
+   "intent": "Segments 2, 1, 3: 2(2x1 + 1x3 + 3x2) = 22 faces, 24 vertices, 44 edges",
+   "args": {
+    "shape": "block",
+    "length": 100,
+    "width": 60,
+    "height": 40,
+    "segments": [
+     2,
+     1,
+     3
+    ],
+    "origin": [
+     300,
+     0,
+     0
+    ]
+   },
+   "expect": {
+    "mutation_outcome": "committed",
+    "data.cage.vertices": 24,
+    "data.cage.faces": 22,
+    "data.cage.open_edges": 0,
+    "data.cage.edges": 44,
+    "data.cage.bounds.min": {
+     "close": [
+      250,
+      -30,
+      -20
+     ],
+     "tol": 0.01
+    },
+    "data.cage.bounds.max": {
+     "close": [
+      350,
+      30,
+      20
+     ],
+     "tol": 0.01
+    }
+   }
+  },
+  {
+   "call": "nx_create_subdivision_primitive",
+   "intent": "A closed sphere cage round its middle",
+   "args": {
+    "shape": "sphere",
+    "size": 80,
+    "level": 1,
+    "origin": [
+     0,
+     300,
+     0
+    ]
+   },
+   "expect": {
+    "mutation_outcome": "committed",
+    "data.cage.open_edges": 0,
+    "data.sheet": false
+   }
+  },
+  {
+   "call": "nx_create_subdivision_primitive",
+   "intent": "A cylinder 60 mm high",
+   "args": {
+    "shape": "cylinder",
+    "size": 40,
+    "height": 60,
+    "segments": [
+     8,
+     2
+    ],
+    "origin": [
+     300,
+     300,
+     0
+    ]
+   },
+   "expect": {
+    "mutation_outcome": "committed",
+    "data.cage.bounds.min.2": {
+     "close": -30,
+     "tol": 0.01
+    },
+    "data.cage.bounds.max.2": {
+     "close": 30,
+     "tol": 0.01
+    }
+   }
+  },
+  {
+   "call": "nx_create_subdivision_primitive",
+   "intent": "8 round, 6 across: 48 vertices, 48 faces and no open edge",
+   "args": {
+    "shape": "torus",
+    "size": 100,
+    "inner_size": 50,
+    "segments": [
+     8,
+     6
+    ],
+    "origin": [
+     600,
+     0,
+     0
+    ]
+   },
+   "expect": {
+    "mutation_outcome": "committed",
+    "data.cage.vertices": 48,
+    "data.cage.faces": 48,
+    "data.cage.open_edges": 0,
+    "data.cage.edges": 96
+   }
+  },
+  {
+   "call": "nx_create_subdivision_primitive",
+   "intent": "4 x 2 segments: 15 vertices, 8 faces, 12 open edges",
+   "args": {
+    "shape": "rectangle",
+    "length": 80,
+    "width": 40,
+    "segments": [
+     4,
+     2
+    ],
+    "origin": [
+     600,
+     300,
+     0
+    ]
+   },
+   "expect": {
+    "mutation_outcome": "committed",
+    "data.cage.vertices": 15,
+    "data.cage.faces": 8,
+    "data.cage.open_edges": 12,
+    "data.sheet": true,
+    "data.cage.bounds.min": {
+     "close": [
+      560,
+      280,
+      0
+     ],
+     "tol": 0.01
+    },
+    "data.cage.bounds.max": {
+     "close": [
+      640,
+      320,
+      0
+     ],
+     "tol": 0.01
+    }
+   }
+  },
+  {
+   "call": "nx_create_subdivision_primitive",
+   "intent": "An open disc",
+   "args": {
+    "shape": "circle",
+    "size": 60,
+    "origin": [
+     600,
+     600,
+     0
+    ]
+   },
+   "expect": {
+    "mutation_outcome": "committed",
+    "data.sheet": true
+   }
+  },
+  {
+   "call": "nx_create_subdivision_body",
+   "intent": "Two squares joined at a right angle, from given points",
+   "save": "own",
+   "args": {
+    "vertices": [
+     [
+      0,
+      0,
+      0
+     ],
+     [
+      40,
+      0,
+      0
+     ],
+     [
+      40,
+      40,
+      0
+     ],
+     [
+      0,
+      40,
+      0
+     ],
+     [
+      40,
+      0,
+      30
+     ],
+     [
+      40,
+      40,
+      30
+     ]
+    ],
+    "faces": [
+     [
+      0,
+      1,
+      2,
+      3
+     ],
+     [
+      1,
+      4,
+      5,
+      2
+     ]
+    ]
+   },
+   "expect": {
+    "mutation_outcome": "committed",
+    "data.cage.vertices": 6,
+    "data.cage.faces": 2,
+    "data.cage.open_edges": 6,
+    "data.sheet": true,
+    "data.cage.bounds.min": {
+     "close": [
+      0,
+      0,
+      0
+     ],
+     "tol": 0.01
+    },
+    "data.cage.bounds.max": {
+     "close": [
+      40,
+      40,
+      30
+     ],
+     "tol": 0.01
+    }
+   }
+  },
+  {
+   "call": "nx_get_subdivision_cage",
+   "intent": "Two pages of the vertices",
+   "args": {
+    "feature": "$own.data.feature.id",
+    "offset": 4,
+    "limit": 2
+   },
+   "expect": {
+    "data.first": 4,
+    "data.vertices": {
+     "count": 2
+    },
+    "data.faces": {
+     "count": 0
+    },
+    "data.cage.vertices": 6
+   }
+  },
+  {
+   "call": "nx_create_subdivision_primitive",
+   "intent": "A torus whose hole is as wide as the torus",
+   "args": {
+    "shape": "torus",
+    "size": 50,
+    "inner_size": 50
+   },
+   "expect": {
+    "ok": false,
+    "error.code": "NX_INVALID_ARGUMENT",
+    "mutation_outcome": "not_started",
+    "error.field": "/inner_size"
+   }
+  },
+  {
+   "call": "nx_create_subdivision_body",
+   "intent": "Neighbours that run the same way along their edge",
+   "args": {
+    "vertices": [
+     [
+      0,
+      0,
+      0
+     ],
+     [
+      40,
+      0,
+      0
+     ],
+     [
+      40,
+      40,
+      0
+     ],
+     [
+      0,
+      40,
+      0
+     ],
+     [
+      40,
+      0,
+      30
+     ],
+     [
+      0,
+      0,
+      30
+     ]
+    ],
+    "faces": [
+     [
+      0,
+      1,
+      2,
+      3
+     ],
+     [
+      0,
+      1,
+      4,
+      5
+     ]
+    ]
+   },
+   "expect": {
+    "ok": false,
+    "error.code": "NX_INVALID_ARGUMENT",
+    "mutation_outcome": "not_started",
+    "error.field": "/faces/1"
+   }
+  },
+  {
+   "call": "nx_check_model",
+   "intent": "The part holds up",
+   "args": {},
+   "expect": {
+    "data.healthy": true
+   }
+  }
+ ]
+}

@@ -264,11 +264,7 @@ class ToolSpec:
 
     def variant_values(self) -> tuple[str, ...]:
         if isinstance(self.variants, str):
-            base, _ = unwrap(self.params[self.variants].hint)
-            if is_union(base):
-                base = next(a for a in typing.get_args(base) if a is not type(None))
-                base, _ = unwrap(base)
-            return tuple(typing.get_args(base))
+            return _literal_values(self.params[self.variants].hint) or ()
         if isinstance(self.variants, Mapping):
             return tuple(self.variants)
         return ()

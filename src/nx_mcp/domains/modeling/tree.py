@@ -862,6 +862,16 @@ def nx_set_feature_suppression(
                 hint="Make the last feature current with nx_set_current_feature, then retry",
                 details={"inactive": [_row(tx, f) for f in inactive]},
             )
+        ruled = [] if suppressed else [f for f in targets if kfeatures.by_expression(tx, f)]
+        if ruled:
+            fail(
+                "NX_INVALID_ARGUMENT",
+                f"{display_name(ruled[0])} is suppressed by its suppress expression (value 0)",
+                field=f"/features/{targets.index(ruled[0])}",
+                hint="Set that expression to 1 with nx_set_expression, or take it off with "
+                "nx_set_suppression_expression (mode remove)",
+                details={"features": [_row(tx, f) for f in ruled]},
+            )
     pending = [f for f in targets if before[int(f.Tag)][1] != suppressed]
     with native(default="NX_BUILD_FAILED"):
         if pending and suppressed:

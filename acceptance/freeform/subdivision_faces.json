@@ -1,0 +1,620 @@
+{
+ "covers": {
+  "nx_edit_subdivision_faces": [
+   "extrude",
+   "loop_cut",
+   "subdivide",
+   "merge",
+   "delete"
+  ]
+ },
+ "fixture": null,
+ "part": "new",
+ "steps": [
+  {
+   "call": "nx_create_part",
+   "setup": true,
+   "args": {
+    "path": "$part",
+    "units": "mm"
+   }
+  },
+  {
+   "call": "nx_create_subdivision_primitive",
+   "setup": true,
+   "save": "a",
+   "args": {
+    "shape": "block",
+    "length": 100,
+    "width": 100,
+    "height": 100,
+    "origin": [
+     0,
+     0,
+     0
+    ]
+   },
+   "expect": {
+    "mutation_outcome": "committed",
+    "data.cage.vertices": 8,
+    "data.cage.faces": 6,
+    "data.cage.open_edges": 0
+   }
+  },
+  {
+   "call": "nx_edit_subdivision_faces",
+   "intent": "One face 40 mm out in two rows: 8 + 2x4 vertices, 6 + 2x4 faces",
+   "args": {
+    "feature": "$a.data.feature.id",
+    "operation": "extrude",
+    "faces": [
+     0
+    ],
+    "distance": 40,
+    "segments": 2
+   },
+   "expect": {
+    "mutation_outcome": "committed",
+    "data.cage.vertices": 16,
+    "data.cage.faces": 14,
+    "data.cage.open_edges": 0
+   }
+  },
+  {
+   "call": "nx_set_subdivision_crease",
+   "intent": "With every edge sharp the body is its cage: 100 x 100 x 140",
+   "args": {
+    "feature": "$a.data.feature.id",
+    "crease": "sharp"
+   },
+   "expect": {
+    "mutation_outcome": "committed",
+    "data.volume": {
+     "close": 1400000.0,
+     "tol": 140.0
+    }
+   }
+  },
+  {
+   "call": "nx_create_subdivision_primitive",
+   "setup": true,
+   "save": "b",
+   "args": {
+    "shape": "block",
+    "length": 100,
+    "width": 100,
+    "height": 100,
+    "origin": [
+     300,
+     0,
+     0
+    ]
+   },
+   "expect": {
+    "mutation_outcome": "committed",
+    "data.cage.vertices": 8,
+    "data.cage.faces": 6,
+    "data.cage.open_edges": 0
+   }
+  },
+  {
+   "call": "nx_get_subdivision_cage",
+   "setup": true,
+   "save": "bc",
+   "args": {
+    "feature": "$b.data.feature.id"
+   }
+  },
+  {
+   "call": "nx_edit_subdivision_faces",
+   "intent": "A loop of 4 new vertices round the cube at 30 percent",
+   "args": {
+    "feature": "$b.data.feature.id",
+    "operation": "loop_cut",
+    "edge": [
+     "$bc.data.faces.0.0",
+     "$bc.data.faces.0.1"
+    ],
+    "fraction": 0.3
+   },
+   "expect": {
+    "mutation_outcome": "committed",
+    "data.cage.vertices": 12,
+    "data.cage.faces": 10,
+    "data.cage.open_edges": 0,
+    "data.new_vertices": {
+     "count": 4
+    },
+    "data.cage.bounds.min": {
+     "close": [
+      250,
+      -50,
+      -50
+     ],
+     "tol": 0.01
+    },
+    "data.cage.bounds.max": {
+     "close": [
+      350,
+      50,
+      50
+     ],
+     "tol": 0.01
+    }
+   }
+  },
+  {
+   "call": "nx_create_subdivision_primitive",
+   "setup": true,
+   "save": "c",
+   "args": {
+    "shape": "block",
+    "length": 100,
+    "width": 100,
+    "height": 100,
+    "origin": [
+     600,
+     0,
+     0
+    ]
+   },
+   "expect": {
+    "mutation_outcome": "committed",
+    "data.cage.vertices": 8,
+    "data.cage.faces": 6,
+    "data.cage.open_edges": 0
+   }
+  },
+  {
+   "call": "nx_edit_subdivision_faces",
+   "intent": "A smaller face inside one face, 40 percent in: 4 more vertices, 4 more faces",
+   "args": {
+    "feature": "$c.data.feature.id",
+    "operation": "subdivide",
+    "faces": [
+     0
+    ],
+    "inset": 40
+   },
+   "expect": {
+    "mutation_outcome": "committed",
+    "data.cage.vertices": 12,
+    "data.cage.faces": 10,
+    "data.cage.open_edges": 0,
+    "data.new_vertices": {
+     "count": 4
+    }
+   }
+  },
+  {
+   "call": "nx_create_subdivision_body",
+   "setup": true,
+   "save": "s",
+   "args": {
+    "vertices": [
+     [
+      0,
+      200,
+      0
+     ],
+     [
+      40,
+      200,
+      0
+     ],
+     [
+      80,
+      200,
+      0
+     ],
+     [
+      120,
+      200,
+      0
+     ],
+     [
+      0,
+      240,
+      0
+     ],
+     [
+      40,
+      240,
+      0
+     ],
+     [
+      80,
+      240,
+      0
+     ],
+     [
+      120,
+      240,
+      0
+     ],
+     [
+      0,
+      280,
+      0
+     ],
+     [
+      40,
+      280,
+      0
+     ],
+     [
+      80,
+      280,
+      0
+     ],
+     [
+      120,
+      280,
+      0
+     ],
+     [
+      0,
+      320,
+      0
+     ],
+     [
+      40,
+      320,
+      0
+     ],
+     [
+      80,
+      320,
+      0
+     ],
+     [
+      120,
+      320,
+      0
+     ]
+    ],
+    "faces": [
+     [
+      0,
+      1,
+      5,
+      4
+     ],
+     [
+      1,
+      2,
+      6,
+      5
+     ],
+     [
+      2,
+      3,
+      7,
+      6
+     ],
+     [
+      4,
+      5,
+      9,
+      8
+     ],
+     [
+      5,
+      6,
+      10,
+      9
+     ],
+     [
+      6,
+      7,
+      11,
+      10
+     ],
+     [
+      8,
+      9,
+      13,
+      12
+     ],
+     [
+      9,
+      10,
+      14,
+      13
+     ],
+     [
+      10,
+      11,
+      15,
+      14
+     ]
+    ]
+   },
+   "expect": {
+    "mutation_outcome": "committed",
+    "data.cage.vertices": 16,
+    "data.cage.faces": 9,
+    "data.cage.open_edges": 12
+   },
+   "intent": "3 x 3 squares; NX numbers the faces from the last one given"
+  },
+  {
+   "call": "nx_edit_subdivision_faces",
+   "intent": "The corner square and its neighbour: NX would cut the sheet's corner off",
+   "args": {
+    "feature": "$s.data.feature.id",
+    "operation": "merge",
+    "faces": [
+     8,
+     7
+    ]
+   },
+   "expect": {
+    "ok": false,
+    "error.code": "NX_WRONG_GEOMETRY",
+    "mutation_outcome": "not_started",
+    "error.field": "/faces"
+   }
+  },
+  {
+   "call": "nx_edit_subdivision_faces",
+   "intent": "The middle square and the one at its right become one face of six corners",
+   "args": {
+    "feature": "$s.data.feature.id",
+    "operation": "merge",
+    "faces": [
+     4,
+     3
+    ]
+   },
+   "expect": {
+    "mutation_outcome": "committed",
+    "data.cage.vertices": 16,
+    "data.cage.faces": 8,
+    "data.cage.open_edges": 12,
+    "data.new_faces": {
+     "count": 1
+    },
+    "data.cage.bounds.min": {
+     "close": [
+      0,
+      200,
+      0
+     ],
+     "tol": 0.01
+    },
+    "data.cage.bounds.max": {
+     "close": [
+      120,
+      320,
+      0
+     ],
+     "tol": 0.01
+    }
+   }
+  },
+  {
+   "call": "nx_edit_subdivision_faces",
+   "intent": "NX would merge the last faces of no cage: one must stay",
+   "args": {
+    "feature": "$s.data.feature.id",
+    "operation": "merge",
+    "faces": [
+     0,
+     1,
+     2,
+     3,
+     4,
+     5,
+     6,
+     7
+    ]
+   },
+   "expect": {
+    "ok": false,
+    "error.code": "NX_WRONG_GEOMETRY",
+    "mutation_outcome": "not_started",
+    "error.field": "/faces"
+   }
+  },
+  {
+   "call": "nx_create_subdivision_body",
+   "setup": true,
+   "save": "w",
+   "args": {
+    "vertices": [
+     [
+      300,
+      200,
+      0
+     ],
+     [
+      340,
+      200,
+      0
+     ],
+     [
+      340,
+      240,
+      0
+     ],
+     [
+      300,
+      240,
+      0
+     ],
+     [
+      300,
+      200,
+      40
+     ],
+     [
+      340,
+      200,
+      40
+     ],
+     [
+      340,
+      240,
+      40
+     ],
+     [
+      300,
+      240,
+      40
+     ]
+    ],
+    "faces": [
+     [
+      0,
+      3,
+      2,
+      1
+     ],
+     [
+      4,
+      5,
+      6,
+      7
+     ],
+     [
+      0,
+      1,
+      5,
+      4
+     ],
+     [
+      1,
+      2,
+      6,
+      5
+     ],
+     [
+      2,
+      3,
+      7,
+      6
+     ],
+     [
+      3,
+      0,
+      4,
+      7
+     ]
+    ]
+   },
+   "expect": {
+    "mutation_outcome": "committed",
+    "data.cage.vertices": 8,
+    "data.cage.faces": 6,
+    "data.cage.open_edges": 0
+   }
+  },
+  {
+   "call": "nx_edit_subdivision_faces",
+   "intent": "Two sides of a cube become one: the ends of their edge go, a wedge of 6 corners stays",
+   "args": {
+    "feature": "$w.data.feature.id",
+    "operation": "merge",
+    "faces": [
+     3,
+     2
+    ]
+   },
+   "expect": {
+    "mutation_outcome": "committed",
+    "data.cage.vertices": 6,
+    "data.cage.faces": 5,
+    "data.cage.open_edges": 0,
+    "data.sheet": false
+   }
+  },
+  {
+   "call": "nx_create_subdivision_primitive",
+   "setup": true,
+   "save": "d",
+   "args": {
+    "shape": "block",
+    "length": 100,
+    "width": 100,
+    "height": 100,
+    "origin": [
+     900,
+     0,
+     0
+    ]
+   },
+   "expect": {
+    "mutation_outcome": "committed",
+    "data.cage.vertices": 8,
+    "data.cage.faces": 6,
+    "data.cage.open_edges": 0
+   }
+  },
+  {
+   "call": "nx_edit_subdivision_faces",
+   "intent": "A cube without one face: a sheet with 4 open edges",
+   "args": {
+    "feature": "$d.data.feature.id",
+    "operation": "delete",
+    "faces": [
+     0
+    ]
+   },
+   "expect": {
+    "mutation_outcome": "committed",
+    "data.cage.vertices": 8,
+    "data.cage.faces": 5,
+    "data.cage.open_edges": 4,
+    "data.sheet": true
+   }
+  },
+  {
+   "call": "nx_edit_subdivision_faces",
+   "intent": "All the faces",
+   "args": {
+    "feature": "$d.data.feature.id",
+    "operation": "delete",
+    "faces": [
+     0,
+     1,
+     2,
+     3,
+     4
+    ]
+   },
+   "expect": {
+    "ok": false,
+    "error.code": "NX_INVALID_ARGUMENT",
+    "mutation_outcome": "not_started",
+    "error.field": "/faces"
+   }
+  },
+  {
+   "call": "nx_edit_subdivision_faces",
+   "intent": "distance does not belong to delete",
+   "args": {
+    "feature": "$d.data.feature.id",
+    "operation": "delete",
+    "faces": [
+     0
+    ],
+    "distance": 5
+   },
+   "expect": {
+    "ok": false,
+    "error.code": "NX_INVALID_ARGUMENT",
+    "mutation_outcome": "not_started",
+    "error.field": "/distance"
+   }
+  },
+  {
+   "call": "nx_check_model",
+   "intent": "The part holds up",
+   "args": {},
+   "expect": {
+    "data.healthy": true
+   }
+  }
+ ]
+}

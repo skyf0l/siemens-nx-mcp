@@ -11,8 +11,9 @@ from tests.kit.objects import matrix
 from tests.unit.drawing.fakes import arc_edge, drawing_nx, install_eval, line_edge, make_view
 
 
-def edges_nx(scale=2.0):
-    nx = drawing_nx()
+def edges_nx(scale=2.0, units="mm"):
+    nx = drawing_nx(units)
+    raw = 25.4 if units == "in" else 1.0  # NX answers GetLength in millimetres
     sheet = nx.make_sheet()
     view = nx.make_view(sheet, "TOP@1", pos=(100, 100), scale=scale)
     front = line_edge(nx, (0, 0, 20), (80, 0, 20))
@@ -25,7 +26,7 @@ def edges_nx(scale=2.0):
     # Drafting curves: the left edge is drawn in two visible pieces (partly hidden).
     drawn = [(front, 80.0), (left, 20.0), (left, 10.0), (slant, 200 ** 0.5), (upright, 20.0),
              (hole, 50.0)]  # fmt: skip
-    curves = [NS(Tag=9000 + i, GetLength=lambda n=n: n) for i, (_, n) in enumerate(drawn)]
+    curves = [NS(Tag=9000 + i, GetLength=lambda n=n: n * raw) for i, (_, n) in enumerate(drawn)]
     parents = {9000 + i: (1, [int(e.Tag)]) for i, (e, _) in enumerate(drawn)}
     view.DraftingBodies = [NS(DraftingCurves=curves)]
     nx.uf.Draw.AskDraftingCurveParents = lambda tag: parents[int(tag)]
@@ -51,6 +52,12 @@ def test_visible_edges_come_longest_first_with_sheet_geometry():
     assert ok.data["scale"] == 2.0 and ok.data["units"] == "mm"
     assert ok.page["total"] == 4 and ok.mutation_outcome == "not_applicable"
     assert ok.page["limit"] == 50  # a part's hole edges fit one page (20 made agents page)
+
+
+def test_a_partly_drawn_edge_of_an_inch_part_is_flagged():
+    nx, view, e = edges_nx(units="in")
+    items = {i["id"]: i for i in run(nx, "nx_list_view_edges", view=view.ref).data["items"]}
+    assert items[e.left.ref]["partial"] is True and "partial" not in items[e.front.ref]
 
 
 def test_view_edges_filter_by_type_and_orientation_and_take_a_view_name():

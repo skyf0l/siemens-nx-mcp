@@ -1,0 +1,254 @@
+{
+ "covers": {
+  "nx_get_flat_pattern": []
+ },
+ "part": "new",
+ "steps": [
+  {
+   "call": "nx_create_part",
+   "setup": true,
+   "args": {
+    "path": "$part",
+    "units": "mm"
+   }
+  },
+  {
+   "call": "nx_activate_application",
+   "setup": true,
+   "args": {
+    "application": "sheet_metal"
+   }
+  },
+  {
+   "call": "nx_set_sheet_metal_defaults",
+   "setup": true,
+   "args": {
+    "thickness": 2,
+    "bend_radius": 3,
+    "neutral_factor": 0.33
+   }
+  },
+  {
+   "call": "nx_create_sketch",
+   "setup": true,
+   "save": "s",
+   "args": {
+    "placement": {
+     "principal": "xy"
+    }
+   }
+  },
+  {
+   "call": "nx_create_sketch_curves",
+   "setup": true,
+   "args": {
+    "sketch": "$s.data.sketch.id",
+    "curves": [
+     {
+      "type": "rectangle",
+      "corner1": [
+       0,
+       0
+      ],
+      "corner2": [
+       100,
+       80
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "call": "nx_finish_sketch",
+   "setup": true,
+   "args": {
+    "sketch": "$s.data.sketch.id"
+   }
+  },
+  {
+   "call": "nx_create_sheet_metal_feature",
+   "setup": true,
+   "save": "tab",
+   "args": {
+    "operation": "tab",
+    "parameters": {
+     "section": "$s.data.sketch.id",
+     "thickness": 2
+    }
+   }
+  },
+  {
+   "call": "nx_create_sketch",
+   "setup": true,
+   "save": "h",
+   "args": {
+    "placement": {
+     "principal": "xy"
+    }
+   }
+  },
+  {
+   "call": "nx_create_sketch_curves",
+   "setup": true,
+   "args": {
+    "sketch": "$h.data.sketch.id",
+    "curves": [
+     {
+      "type": "circle",
+      "center": [
+       50,
+       40
+      ],
+      "radius": 5
+     }
+    ]
+   }
+  },
+  {
+   "call": "nx_finish_sketch",
+   "setup": true,
+   "args": {
+    "sketch": "$h.data.sketch.id"
+   }
+  },
+  {
+   "call": "nx_create_sheet_metal_feature",
+   "setup": true,
+   "args": {
+    "operation": "normal_cutout",
+    "parameters": {
+     "section": "$h.data.sketch.id",
+     "body": "$tab.data.body.id"
+    }
+   }
+  },
+  {
+   "call": "nx_find_geometry",
+   "setup": true,
+   "save": "e1",
+   "args": {
+    "owner": "$tab.data.body.id",
+    "kind": "edge",
+    "near": [
+     50,
+     0,
+     0
+    ],
+    "limit": 1
+   }
+  },
+  {
+   "call": "nx_create_sheet_metal_feature",
+   "setup": true,
+   "args": {
+    "operation": "flange",
+    "parameters": {
+     "edges": [
+      "$e1.data.items.0.id"
+     ],
+     "length": 20
+    }
+   }
+  },
+  {
+   "call": "nx_find_geometry",
+   "setup": true,
+   "save": "up",
+   "args": {
+    "owner": "$tab.data.body.id",
+    "kind": "face",
+    "near": [
+     20,
+     60,
+     0
+    ],
+    "limit": 1,
+    "geometry_type": "plane"
+   }
+  },
+  {
+   "call": "nx_find_geometry",
+   "setup": true,
+   "save": "xe",
+   "args": {
+    "owner": "$tab.data.body.id",
+    "kind": "edge",
+    "near": [
+     50,
+     80,
+     0
+    ],
+    "limit": 1
+   }
+  },
+  {
+   "call": "nx_create_sheet_metal_feature",
+   "setup": true,
+   "save": "fp",
+   "args": {
+    "operation": "flat_pattern",
+    "parameters": {
+     "face": "$up.data.items.0.id",
+     "edge": "$xe.data.items.0.id"
+    }
+   }
+  },
+  {
+   "call": "nx_get_flat_pattern",
+   "save": "g",
+   "args": {
+    "flat_pattern": "$fp.data.feature.id"
+   },
+   "expect": {
+    "data.size": {
+     "close": [
+      100,
+      97.74911455606932
+     ],
+     "tol": 1e-06
+    },
+    "data.thickness": {
+     "close": 2,
+     "tol": 1e-06
+    },
+    "data.area": {
+     "close": 9696.371639267187,
+     "tol": 0.001
+    },
+    "data.exterior_length": {
+     "close": 395.49822911213863,
+     "tol": 0.001
+    },
+    "data.cutout_length": {
+     "close": 31.41592653589793,
+     "tol": 0.001
+    },
+    "data.cut_length": {
+     "close": 426.91415564803657,
+     "tol": 0.002
+    },
+    "data.cutouts": 1,
+    "data.pierces": 2,
+    "data.formed_body.id": "$tab.data.body.id",
+    "data.items": {
+     "count": 1
+    },
+    "data.items.0.direction": "up",
+    "data.items.0.length": {
+     "close": 100,
+     "tol": 1e-06
+    }
+   }
+  },
+  {
+   "call": "nx_get_flat_pattern",
+   "args": {
+    "flat_pattern": "$tab.data.feature.id"
+   },
+   "expect": {
+    "error.code": "NX_WRONG_KIND",
+    "error.field": "/flat_pattern"
+   }
+  }
+ ]
+}

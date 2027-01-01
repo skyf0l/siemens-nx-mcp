@@ -61,10 +61,10 @@
     "v2406": {
       "checks": 42,
       "nx_build": "2406.9160",
-      "recorded": "2026-10-19T11:45:45Z",
+      "recorded": "2026-12-31T02:29:27Z",
       "scenario": "acceptance/assembly/new_component.json",
       "scenario_sha256": "17bed92fed33e1a81d81c0752dc570a11d11796c6361eb7733dd133c56edab4d",
-      "source_sha256": "cb2c29339726a40325c11ee10b8712b747ea58fdd156d107381ed1761ddba088",
+      "source_sha256": "4ce3acac8d758728b0c7d0f16a727e2478049e3215ebad8f4370015577c532ed",
       "variants": [
         "from_file",
         "new_in_context"
@@ -86,7 +86,7 @@
     "v2406": {
       "checks": 83,
       "nx_build": "2406.9160",
-      "recorded": "2026-10-19T10:50:16Z",
+      "recorded": "2026-12-31T17:01:15Z",
       "scenario": "acceptance/assembly/deformable.json",
       "scenario_sha256": "6a40ae8df598ff60f97c083eabaafc55cdee8ac61a530f62d8b25d033307cc55",
       "source_sha256": "93ac3f3e1212f4a3a4348930e968fcd974f201e78dfd1ae9abffa5fba578f760",
@@ -108,10 +108,10 @@
     "v2406": {
       "checks": 83,
       "nx_build": "2406.9160",
-      "recorded": "2026-10-19T10:50:16Z",
+      "recorded": "2026-12-31T17:01:15Z",
       "scenario": "acceptance/assembly/deformable.json",
       "scenario_sha256": "6a40ae8df598ff60f97c083eabaafc55cdee8ac61a530f62d8b25d033307cc55",
-      "source_sha256": "2b12a187fd3b53e6d6d0232e85768842976dec5ae277dd552e2b5d9e70a901c0",
+      "source_sha256": "8267d970c590e6183490af04f2921327b249811ee4915e6521b631c4dc00fcd5",
       "variants": []
     }
   },
@@ -141,10 +141,10 @@
     "v2406": {
       "checks": 79,
       "nx_build": "2406.9160",
-      "recorded": "2026-10-19T10:52:37Z",
+      "recorded": "2027-01-01T02:58:38Z",
       "scenario": "acceptance/assembly/wave_links.json",
       "scenario_sha256": "c78fe69aadec950757d24dd53a892c1400cd3fa3c1d189ed700e4c559fbffadd",
-      "source_sha256": "bb4e5e78d2bce712ef159ab16169115d2d77edff2de76b194e9e7ea17edb5d45",
+      "source_sha256": "b9d46e3a905d2706b71d78387b7aa4a35d8e7375040546fc6931f2a876813387",
       "variants": [
         "body",
         "face",
@@ -163,14 +163,25 @@
       "variants": []
     }
   },
+  "nx_create_promotion": {
+    "v2406": {
+      "checks": 18,
+      "nx_build": "2406.9160",
+      "recorded": "2026-12-31T01:34:49Z",
+      "scenario": "acceptance/assembly/promotion.json",
+      "scenario_sha256": "477d3e25c7c6ce8e59c49fdf5584af307fd51d854e15f2d363ef5845aeec87bb",
+      "source_sha256": "9a4009c02d69222a10745600f28b4ff2441463f691b13fc814839457d4ced8e0",
+      "variants": []
+    }
+  },
   "nx_create_reference_set": {
     "v2406": {
       "checks": 163,
       "nx_build": "2406.9160",
-      "recorded": "2026-10-19T10:49:39Z",
+      "recorded": "2027-01-01T02:58:59Z",
       "scenario": "acceptance/assembly/components.json",
       "scenario_sha256": "f6b1df6789684d2b458352a166103cf1bc7a9f094dbbef2c5a8b4103153aa29b",
-      "source_sha256": "9859472abc2e59ff6da221e5ae68d0d29967b243d48ab6ffea7d80914ab8dfbf",
+      "source_sha256": "156b02aafc4589caba64766095f73d23c41a674849686398f91d50b6d4e93e0f",
       "variants": []
     }
   },
@@ -189,10 +200,10 @@
     "v2406": {
       "checks": 79,
       "nx_build": "2406.9160",
-      "recorded": "2026-10-19T10:52:37Z",
+      "recorded": "2027-01-01T02:58:38Z",
       "scenario": "acceptance/assembly/wave_links.json",
       "scenario_sha256": "c78fe69aadec950757d24dd53a892c1400cd3fa3c1d189ed700e4c559fbffadd",
-      "source_sha256": "bb4e5e78d2bce712ef159ab16169115d2d77edff2de76b194e9e7ea17edb5d45",
+      "source_sha256": "b9d46e3a905d2706b71d78387b7aa4a35d8e7375040546fc6931f2a876813387",
       "variants": [
         "body",
         "curve",
@@ -240,14 +251,29 @@
       "variants": []
     }
   },
+  "nx_edit_assembly_structure": {
+    "v2406": {
+      "checks": 48,
+      "nx_build": "2406.9160",
+      "recorded": "2027-01-01T02:58:09Z",
+      "scenario": "acceptance/assembly/assembly_structure.json",
+      "scenario_sha256": "2ef7fb6459b7d93014d33418e062dfb2e384f68061786d1a38cffa9a126ea315",
+      "source_sha256": "9ab5533e97a26e3edfc7f0250e3aac9c00b598c9f2084a377db4008f84d4ac6c",
+      "variants": [
+        "copy",
+        "move",
+        "reorder"
+      ]
+    }
+  },
   "nx_edit_component": {
     "v2406": {
       "checks": 42,
       "nx_build": "2406.9160",
-      "recorded": "2026-10-19T11:45:45Z",
+      "recorded": "2026-12-31T02:29:27Z",
       "scenario": "acceptance/assembly/new_component.json",
       "scenario_sha256": "17bed92fed33e1a81d81c0752dc570a11d11796c6361eb7733dd133c56edab4d",
-      "source_sha256": "cb2c29339726a40325c11ee10b8712b747ea58fdd156d107381ed1761ddba088",
+      "source_sha256": "4ce3acac8d758728b0c7d0f16a727e2478049e3215ebad8f4370015577c532ed",
       "variants": []
     }
   },
@@ -295,6 +321,20 @@
       "variants": []
     }
   },
+  "nx_edit_wave_link": {
+    "v2406": {
+      "checks": 52,
+      "nx_build": "2406.9160",
+      "recorded": "2027-01-01T02:58:18Z",
+      "scenario": "acceptance/assembly/wave_link_edit.json",
+      "scenario_sha256": "da37630c06181d865dc31b7f6cfe34bdde2229267f4ddad86fd14d0028f3f4c5",
+      "source_sha256": "0673f840402f53c23a79ef51ee70a0e6a2c6f246750840eb7f799307cdcdf2f9",
+      "variants": [
+        "break",
+        "relink"
+      ]
+    }
+  },
   "nx_export_explosion_animation": {
     "v2406": {
       "checks": 184,
@@ -303,6 +343,17 @@
       "scenario": "acceptance/assembly/explosions.json",
       "scenario_sha256": "3ede233a9af27222111d9d7a77d4269839499e4f6f13f85547614629fb06830c",
       "source_sha256": "397931100db15971fe24c329167b19911583682a115cb94e034bf7263e8f19b6",
+      "variants": []
+    }
+  },
+  "nx_get_component": {
+    "v2406": {
+      "checks": 63,
+      "nx_build": "2406.9160",
+      "recorded": "2026-12-31T15:46:34Z",
+      "scenario": "acceptance/assembly/component_state.json",
+      "scenario_sha256": "b77dd02cef545b4e8893f688d29b98f1f48223b279d54a727bb5362960a2ed8f",
+      "source_sha256": "9d06995bb8fd02c8a5cb500c16365e1186df190088bddbc90738839bb064fa6d",
       "variants": []
     }
   },
@@ -354,10 +405,21 @@
     "v2406": {
       "checks": 163,
       "nx_build": "2406.9160",
-      "recorded": "2026-10-19T10:49:39Z",
+      "recorded": "2027-01-01T02:58:59Z",
       "scenario": "acceptance/assembly/components.json",
       "scenario_sha256": "f6b1df6789684d2b458352a166103cf1bc7a9f094dbbef2c5a8b4103153aa29b",
-      "source_sha256": "cb2c29339726a40325c11ee10b8712b747ea58fdd156d107381ed1761ddba088",
+      "source_sha256": "4ce3acac8d758728b0c7d0f16a727e2478049e3215ebad8f4370015577c532ed",
+      "variants": []
+    }
+  },
+  "nx_list_wave_links": {
+    "v2406": {
+      "checks": 52,
+      "nx_build": "2406.9160",
+      "recorded": "2027-01-01T02:58:18Z",
+      "scenario": "acceptance/assembly/wave_link_edit.json",
+      "scenario_sha256": "da37630c06181d865dc31b7f6cfe34bdde2229267f4ddad86fd14d0028f3f4c5",
+      "source_sha256": "1ddbdc253b33a05f2fa01298379837dc2501124ce3dc2ff3cd3654f54ac3bd9f",
       "variants": []
     }
   },
@@ -387,10 +449,10 @@
     "v2406": {
       "checks": 83,
       "nx_build": "2406.9160",
-      "recorded": "2026-10-19T10:50:16Z",
+      "recorded": "2026-12-31T17:01:15Z",
       "scenario": "acceptance/assembly/deformable.json",
       "scenario_sha256": "6a40ae8df598ff60f97c083eabaafc55cdee8ac61a530f62d8b25d033307cc55",
-      "source_sha256": "2b12a187fd3b53e6d6d0232e85768842976dec5ae277dd552e2b5d9e70a901c0",
+      "source_sha256": "8267d970c590e6183490af04f2921327b249811ee4915e6521b631c4dc00fcd5",
       "variants": []
     }
   },
@@ -405,17 +467,62 @@
       "variants": []
     }
   },
+  "nx_set_component_override": {
+    "v2406": {
+      "checks": 45,
+      "nx_build": "2406.9160",
+      "recorded": "2027-01-01T02:57:53Z",
+      "scenario": "acceptance/assembly/component_override.json",
+      "scenario_sha256": "2df6f0d997addff7602c9b03440dd1d9260d581871aec5fdb3658b7c69d31536",
+      "source_sha256": "77c7b1015de53b38ed9d596bd23d6d835266f50a04c1996311249d61318ff657",
+      "variants": [
+        "arrangement",
+        "position",
+        "remove_position"
+      ]
+    }
+  },
   "nx_set_component_pose": {
     "v2406": {
       "checks": 69,
       "nx_build": "2406.9160",
-      "recorded": "2026-10-19T10:50:00Z",
+      "recorded": "2026-12-31T02:29:08Z",
       "scenario": "acceptance/assembly/constraint_values.json",
       "scenario_sha256": "c96e2dce4ccdb573413fca0d701a82cf6dd3d5976934282b039580bf504c7618",
-      "source_sha256": "cb2c29339726a40325c11ee10b8712b747ea58fdd156d107381ed1761ddba088",
+      "source_sha256": "4ce3acac8d758728b0c7d0f16a727e2478049e3215ebad8f4370015577c532ed",
       "variants": [
         "absolute",
         "relative"
+      ]
+    }
+  },
+  "nx_set_component_quantity": {
+    "v2406": {
+      "checks": 63,
+      "nx_build": "2406.9160",
+      "recorded": "2026-12-31T15:46:34Z",
+      "scenario": "acceptance/assembly/component_state.json",
+      "scenario_sha256": "b77dd02cef545b4e8893f688d29b98f1f48223b279d54a727bb5362960a2ed8f",
+      "source_sha256": "a2d2db729d2759dc7f030e2380f7b7bcf93d96e5a6520467922975ff23fc8fe5",
+      "variants": [
+        "as_required",
+        "integer",
+        "keep",
+        "real"
+      ]
+    }
+  },
+  "nx_set_component_suppression": {
+    "v2406": {
+      "checks": 63,
+      "nx_build": "2406.9160",
+      "recorded": "2026-12-31T15:46:34Z",
+      "scenario": "acceptance/assembly/component_state.json",
+      "scenario_sha256": "b77dd02cef545b4e8893f688d29b98f1f48223b279d54a727bb5362960a2ed8f",
+      "source_sha256": "c681e749c30b711ea565a63ec6562f17e532357e9923cabcf1a59c224aa07b72",
+      "variants": [
+        "expression",
+        "release"
       ]
     }
   },

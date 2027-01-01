@@ -1,5 +1,7 @@
 """nx_create_sketch, nx_finish_sketch, nx_get_sketch, nx_check_sketch on the fake kit."""
 
+import math
+
 import pytest
 
 from nx_mcp.core import catalogue, summary
@@ -117,6 +119,24 @@ def test_finish_deactivates_and_is_a_no_op_for_an_inactive_sketch():
     bad = run(nx, "nx_finish_sketch", sketch=sk.ref)
     assert bad.error["code"] == "NX_SKETCH_ACTIVE"
     assert nx.session.ActiveSketch is other
+
+
+def test_curve_lengths_of_an_inch_part_are_inches(monkeypatch):
+    """NX 2406 answers GetLength in millimetres: a 2 in line read 50.8."""
+    from tests.unit.sketch import fakes
+
+    for cls in (fakes.Line, fakes.Arc, fakes.Ellipse):
+        monkeypatch.setattr(cls, "GetLength", lambda self, own=cls.GetLength: 25.4 * own(self))
+    nx = sketch_nx("in")
+    made = run(nx, "nx_create_sketch_curves", sketch=nx.sketch().ref, curves=[
+        {"type": "line", "start": [0, 0], "end": [2, 0]},
+        {"type": "circle", "center": [5, 0], "radius": 1},
+        {"type": "ellipse", "center": [9, 0], "major_radius": 2, "minor_radius": 1},
+    ])  # fmt: skip
+    assert made.ok, made
+    line, circle, ellipse = (row["length"] for row in made.data["curves"])
+    assert line == pytest.approx(2) and circle == pytest.approx(2 * math.pi)
+    assert ellipse == pytest.approx(9.688448, rel=1e-5)
 
 
 def test_get_sketch_reads_geometry_constraints_and_status_without_leaving_it_active():
@@ -348,6 +368,41 @@ def test_check_sketch_says_when_there_is_nothing_to_relieve():
     assert ok.ok and ok.data["trials"] == [], ok
     assert "under-constrained" in ok.data["note"] and ok.data["relieving"] == []
     assert [f["curve"] for f in ok.data["free"]] == [nx.cref(sk.geometry[0])]
+
+
+def test_a_sketch_from_a_file_is_evaluated_beside_a_helper_sketch():
+    """NX 2406 answers NotEvaluated for a file's sketch until a sketch made in this
+    session exists; the helper made for the read is undone with it."""
+    nx = sketch_nx()
+    sk = nx.sketch()
+    line = nx.line(sk, (0, 0, 0), (10, 0, 0))
+    h = Constraint(CT.Horizontal, [(line, "NotSet")], sk)
+    v = Constraint(CT.Vertical, [(line, "NotSet")], sk)
+    sk.constraints += [h, v]
+    evaluate = sk.CalculateStatus
+
+    def calculate():
+        evaluate()
+        if len(list(nx.part.Sketches)) == 1:
+            sk.status = (1, 0)  # NotEvaluated
+
+    sk.CalculateStatus = calculate
+    ok = run(nx, "nx_check_sketch", sketch=sk.ref)
+    assert ok.ok, ok
+    assert ok.data["state"] == "under_constrained" and ok.data["complete"] is True
+    assert len(ok.data["relieving"]) == 2
+    assert list(nx.part.Sketches) == [sk] and nx.undo_marks == []
+    assert nx.session.ActiveSketch is None and sk.constraints == [h, v]
+
+
+def test_check_sketch_never_calls_an_unevaluated_sketch_checked():
+    nx = sketch_nx()
+    sk = nx.sketch()
+    nx.line(sk, (0, 0, 0), (10, 0, 0))
+    nx.status = (1, 0)  # NX: NotEvaluated
+    ok = run(nx, "nx_check_sketch", sketch=sk.ref)
+    assert ok.ok and ok.data["state"] == "not_evaluated", ok
+    assert ok.data["complete"] is False and "not evaluated" in ok.data["note"]
 
 
 def test_one_call_sketch_accepts_any_case_curve_types_and_diameters():

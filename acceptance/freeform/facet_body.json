@@ -1,0 +1,196 @@
+{
+ "covers": {
+  "nx_create_facet_body": [],
+  "nx_measure_facet_body": []
+ },
+ "fixture": null,
+ "part": "new",
+ "steps": [
+  {
+   "call": "nx_create_part",
+   "setup": true,
+   "args": {
+    "path": "$part",
+    "units": "mm"
+   }
+  },
+  {
+   "call": "nx_create_primitive",
+   "setup": true,
+   "save": "block",
+   "args": {
+    "shape": "block",
+    "length": 40,
+    "width": 20,
+    "height": 10
+   }
+  },
+  {
+   "call": "nx_create_facet_body",
+   "intent": "Six planar faces need two facets each",
+   "save": "m",
+   "args": {
+    "bodies": [
+     "$block.data.bodies.0.id"
+    ]
+   },
+   "expect": {
+    "mutation_outcome": "committed",
+    "data.bodies": {
+     "count": 1
+    },
+    "data.bodies.0.facets": 12,
+    "data.bodies.0.closed": true,
+    "data.bodies.0.area": {
+     "close": 2800,
+     "tol": 0.01
+    },
+    "data.bodies.0.volume": {
+     "close": 8000,
+     "tol": 0.05
+    },
+    "data.max_deviation": {
+     "close": 0.1,
+     "tol": 1e-09
+    }
+   }
+  },
+  {
+   "call": "nx_measure_facet_body",
+   "intent": "Euler: 8 - 18 + 12 = 2; the longest edge is the diagonal of 40 x 20",
+   "args": {
+    "body": "$m.data.bodies.0.body.id"
+   },
+   "expect": {
+    "data.kind": "convergent",
+    "data.facets": 12,
+    "data.vertices": 8,
+    "data.edges": 18,
+    "data.shells": 1,
+    "data.hole_edges": {
+     "count": 0
+    },
+    "data.edge_length.min": {
+     "close": 10,
+     "tol": 1e-06
+    },
+    "data.edge_length.max": {
+     "close": 44.72136,
+     "tol": 0.0001
+    },
+    "data.inside_out": false,
+    "data.flipped_edges": 0,
+    "data.bounds.max": {
+     "close": [
+      40,
+      20,
+      10
+     ],
+     "tol": 1e-06
+    }
+   }
+  },
+  {
+   "call": "nx_create_facet_body",
+   "intent": "Back to NX's older facet body",
+   "save": "old",
+   "args": {
+    "bodies": [
+     "$m.data.bodies.0.body.id"
+    ],
+    "output": "facet_body",
+    "original": "keep"
+   },
+   "expect": {
+    "mutation_outcome": "committed",
+    "data.bodies.0.body.kind": "facet_body",
+    "data.bodies.0.facets": 12,
+    "data.max_deviation": null
+   }
+  },
+  {
+   "call": "nx_measure_facet_body",
+   "intent": "The UF facet walk reads the older kind too",
+   "args": {
+    "body": "$old.data.bodies.0.body.id"
+   },
+   "expect": {
+    "data.kind": "facet_body",
+    "data.facets": 12,
+    "data.volume": {
+     "close": 8000,
+     "tol": 0.05
+    }
+   }
+  },
+  {
+   "call": "nx_create_facet_body",
+   "intent": "And to a convergent body again",
+   "args": {
+    "bodies": [
+     "$old.data.bodies.0.body.id"
+    ],
+    "original": "delete"
+   },
+   "expect": {
+    "mutation_outcome": "committed",
+    "data.bodies.0.body.kind": "body",
+    "data.bodies.0.facets": 12,
+    "data.bodies.0.volume": {
+     "close": 8000,
+     "tol": 0.05
+    }
+   }
+  },
+  {
+   "call": "nx_create_primitive",
+   "setup": true,
+   "save": "cyl",
+   "args": {
+    "shape": "cylinder",
+    "diameter": 20,
+    "height": 30,
+    "origin": [
+     100,
+     0,
+     0
+    ]
+   }
+  },
+  {
+   "call": "nx_create_facet_body",
+   "intent": "pi x 100 x 30 = 9424.78; chords 0.01 deep lose at most 0.01 x 1885 of wall = 19",
+   "args": {
+    "bodies": [
+     "$cyl.data.bodies.0.id"
+    ],
+    "max_deviation": 0.01,
+    "original": "keep"
+   },
+   "expect": {
+    "mutation_outcome": "committed",
+    "data.bodies.0.closed": true,
+    "data.bodies.0.volume": {
+     "close": 9424.78,
+     "tol": 25
+    }
+   }
+  },
+  {
+   "call": "nx_create_facet_body",
+   "intent": "Solids and meshes need separate calls",
+   "args": {
+    "bodies": [
+     "$cyl.data.bodies.0.id",
+     "$m.data.bodies.0.body.id"
+    ]
+   },
+   "expect": {
+    "ok": false,
+    "error.code": "NX_WRONG_GEOMETRY",
+    "error.field": "/bodies",
+    "mutation_outcome": "not_started"
+   }
+  }
+ ]
+}

@@ -166,6 +166,28 @@ def test_touched_failure_rolls_back_and_keeps_restored_references(svc):
     assert again["id"] == row["id"] and again["part"] == part_ref  # no renumbering
 
 
+def test_the_host_is_told_what_a_rolled_back_call_was_refused_with(svc, monkeypatch):
+    # NX 2406 shows that text on the next feature (``Services.note_refusal``).
+    noted = []
+    monkeypatch.setattr(svc, "note_refusal", lambda part, message: noted.append((part, message)))
+    bad = run(svc, "nx_create_block", size=1, fail_with="NX_BUILD_FAILED")
+    assert bad["mutation_outcome"] == "rolled_back"
+    assert noted == [(svc.part, bad["error"]["message"])]
+
+
+def test_the_result_lists_the_objects_an_update_in_the_error_check_made_anew(svc, monkeypatch):
+    # Clearing an inherited error updates the new feature: NX may make its bodies again.
+    made = []
+
+    def feature_errors(part, before, mark):
+        made.append(part.add("body", "ANEW"))
+        return []
+
+    monkeypatch.setattr(svc, "feature_errors", feature_errors)
+    good = run(svc, "nx_create_block", size=1)
+    assert made and "ANEW" in [row["name"] for row in good["changes"]["created"]]
+
+
 def _undo_replacing(svc, monkeypatch, old, new):
     """An undo after which ``old`` came back as ``new`` (another tag)."""
     undo = svc.undo_to
