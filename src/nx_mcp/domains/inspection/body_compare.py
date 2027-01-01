@@ -30,8 +30,6 @@ from nx_mcp.kit import bodies as kbodies
 from nx_mcp.kit import geom, measure, result, select
 from nx_mcp.kit import units as kunits
 
-# UF AskFaceData surface types.
-CYLINDER, CONE, SPHERE, TORUS, PLANE = 16, 17, 18, 19, 22
 AREA_REL = 1e-6  # areas within this fraction (or a tolerance-wide rim) are the same
 LIMIT = 50
 BodyOrComponent = Annotated[
@@ -125,21 +123,21 @@ def same_surface(a, b, tol) -> bool:
     if a["type"] != b["type"]:
         return False
     kind = a["type"]
-    if kind == PLANE:
+    if kind == select.FACE_PLANE:
         n = geom.unit(a["dir"])
         return (
             geom.same_direction(n, geom.unit(b["dir"]))
             and abs(geom.dot(n, geom.sub(b["point"], a["point"]))) <= tol
         )
-    if kind in (CYLINDER, CONE, TORUS):
+    if kind in (select.FACE_CYLINDER, select.FACE_CONE, select.FACE_TORUS):
         return (
             geom.parallel(geom.unit(a["dir"]), geom.unit(b["dir"]))
             and _off_line(b["point"], a["point"], a["dir"]) <= tol
-            and (kind == CONE or _within(a["radius"], b["radius"], tol))
-            and _within(a["rad_data"], b["rad_data"], tol if kind == TORUS else 1e-9)
-            and (kind != TORUS or geom.dist(a["point"], b["point"]) <= tol)
+            and (kind == select.FACE_CONE or _within(a["radius"], b["radius"], tol))
+            and _within(a["rad_data"], b["rad_data"], tol if kind == select.FACE_TORUS else 1e-9)
+            and (kind != select.FACE_TORUS or geom.dist(a["point"], b["point"]) <= tol)
         )
-    if kind == SPHERE:
+    if kind == select.FACE_SPHERE:
         return geom.dist(a["point"], b["point"]) <= tol and _within(a["radius"], b["radius"], tol)
     return (  # free-form and other faces: their reported data and box agree
         geom.dist(a["point"], b["point"]) <= tol

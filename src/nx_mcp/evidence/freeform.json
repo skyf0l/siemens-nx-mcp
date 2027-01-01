@@ -3,10 +3,10 @@
     "v2406": {
       "checks": 31,
       "nx_build": "2406.9160",
-      "recorded": "2026-10-19T10:46:21Z",
+      "recorded": "2027-01-01T18:34:43Z",
       "scenario": "acceptance/freeform/bounded.json",
       "scenario_sha256": "a4cb3a408a4c12ec12f038d4cf1146e528150e252eb0a9ed616961fe850c7e85",
-      "source_sha256": "b0f1f4059c6faeaa54e542f14e3c0047248b8c47dd2aa04f609d9fae43701fcc",
+      "source_sha256": "2dcdd2d0a738e5f3fd3a1907c408b104b49ec5e70b18d4e173514016f2c07194",
       "variants": []
     }
   },
@@ -144,10 +144,10 @@
     "v2406": {
       "checks": 29,
       "nx_build": "2406.9160",
-      "recorded": "2026-10-19T10:47:14Z",
+      "recorded": "2027-01-01T18:34:49Z",
       "scenario": "acceptance/freeform/fill_hole.json",
       "scenario_sha256": "4e0b0941dbb4271ce670110ef937d7b7c65aa08b636eb806be0d4020970b6117",
-      "source_sha256": "56bb687e3b0a5eaa93cdc2a7d7f67f68b6d9c011350d279e79e82d0383616264",
+      "source_sha256": "f561b17284db8a572a7789f26b1401d67168f57a124cc41250bdb68d175e8857",
       "variants": [
         "g0",
         "g1"
@@ -377,10 +377,10 @@
     "v2406": {
       "checks": 9,
       "nx_build": "2406.9160",
-      "recorded": "2026-10-19T10:47:49Z",
+      "recorded": "2027-01-01T18:34:52Z",
       "scenario": "acceptance/freeform/refit.json",
       "scenario_sha256": "cdf0ee19563fd8460dcd470b7085a074dc8db68dc5376d69df0399d42dba0219",
-      "source_sha256": "56bb687e3b0a5eaa93cdc2a7d7f67f68b6d9c011350d279e79e82d0383616264",
+      "source_sha256": "f561b17284db8a572a7789f26b1401d67168f57a124cc41250bdb68d175e8857",
       "variants": []
     }
   },
@@ -524,10 +524,10 @@
     "v2406": {
       "checks": 32,
       "nx_build": "2406.9160",
-      "recorded": "2026-10-19T10:48:29Z",
+      "recorded": "2027-01-01T18:34:58Z",
       "scenario": "acceptance/freeform/swept_volume.json",
       "scenario_sha256": "e1ee16e9eb527673376cbed15dedf751895754a21f3ffe4b1456269999d4f601",
-      "source_sha256": "8e964ec14841c0229b75007344d737e56e78fa738c0b99fdac4f77ad3a7cf614",
+      "source_sha256": "3beaa5a45656b4bdb4ff9c57b368f1b643b1f516e312b9d081d0dc2d36a5c5c6",
       "variants": []
     }
   },

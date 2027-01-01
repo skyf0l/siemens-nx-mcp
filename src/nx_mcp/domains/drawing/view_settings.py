@@ -27,6 +27,8 @@ from nx_mcp.core.types import Doc, Items, Range
 from nx_mcp.domains.drawing.common import ViewArg, update, view_of
 from nx_mcp.kit import drawing, licenses, readback, result
 
+# NX gives this setting as a bare int, so a read-back cannot tell a renumbering: re-check on
+# a new NX release (docs/guides/new-nx-release.md).
 THREADS = {"none": 0, "simplified": 1, "simplified_three_quarter": 4, "schematic": 2,
            "detailed": 3}  # fmt: skip
 SETTINGS = {

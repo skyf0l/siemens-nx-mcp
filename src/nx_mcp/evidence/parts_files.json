@@ -69,10 +69,10 @@
     "v2406": {
       "checks": 54,
       "nx_build": "2406.9160",
-      "recorded": "2026-10-19T10:36:38Z",
+      "recorded": "2027-01-01T18:48:53Z",
       "scenario": "acceptance/parts_files/kf_merge.json",
       "scenario_sha256": "7f488d4827ed5c402f1fffac2775bbbfd6215dba7195d0e897d46a3c029e84d6",
-      "source_sha256": "44469efb4ea4bfc645cdf4f72fbc6f149a22e3409a5a6cc1b5b2c7acd4d36dbf",
+      "source_sha256": "8b3dec2027fcc4bb247a3e24147a00c991ed69a6afd5a04be02688f7c6268e17",
       "variants": []
     }
   },
@@ -130,10 +130,10 @@
     "v2406": {
       "checks": 33,
       "nx_build": "2406.9160",
-      "recorded": "2026-10-19T10:37:11Z",
+      "recorded": "2027-01-01T18:49:58Z",
       "scenario": "acceptance/parts_files/profile_options.json",
       "scenario_sha256": "5aaf5a0a82e5b6e831654edc76cbba66102f708fa274e5b90e56189e32cacd1d",
-      "source_sha256": "7cba53949d358ea062a8f3728fe535486389bfec28dce396b9d66ce5f9badccc",
+      "source_sha256": "5d604e69080468be1892faf8b6e58ee87cba7de4042894fac537fe3b46fb0846",
       "variants": []
     }
   },
@@ -152,10 +152,10 @@
     "v2406": {
       "checks": 56,
       "nx_build": "2406.9160",
-      "recorded": "2026-10-19T10:36:40Z",
+      "recorded": "2027-01-01T18:32:28Z",
       "scenario": "acceptance/parts_files/kf_rules.json",
       "scenario_sha256": "0be2658d5390171681117d82dc2dc0acf4f66c9559939a4cfc55e5b546214dcf",
-      "source_sha256": "44469efb4ea4bfc645cdf4f72fbc6f149a22e3409a5a6cc1b5b2c7acd4d36dbf",
+      "source_sha256": "8b3dec2027fcc4bb247a3e24147a00c991ed69a6afd5a04be02688f7c6268e17",
       "variants": []
     }
   },
@@ -174,10 +174,10 @@
     "v2406": {
       "checks": 33,
       "nx_build": "2406.9160",
-      "recorded": "2026-10-19T10:37:11Z",
+      "recorded": "2027-01-01T18:49:58Z",
       "scenario": "acceptance/parts_files/profile_options.json",
       "scenario_sha256": "5aaf5a0a82e5b6e831654edc76cbba66102f708fa274e5b90e56189e32cacd1d",
-      "source_sha256": "7a538cffabc38cd6194b658ddcd266a93b49a5c952b2ce8943b63bdc422eab03",
+      "source_sha256": "3f91007779ccc4398dc7249acee3848d4b38e0af6ddc7b0e86f8da041bc4389b",
       "variants": [
         "dxf_dwg",
         "iges",
@@ -246,10 +246,10 @@
     "v2406": {
       "checks": 56,
       "nx_build": "2406.9160",
-      "recorded": "2026-10-19T10:36:40Z",
+      "recorded": "2027-01-01T18:32:28Z",
       "scenario": "acceptance/parts_files/kf_rules.json",
       "scenario_sha256": "0be2658d5390171681117d82dc2dc0acf4f66c9559939a4cfc55e5b546214dcf",
-      "source_sha256": "44469efb4ea4bfc645cdf4f72fbc6f149a22e3409a5a6cc1b5b2c7acd4d36dbf",
+      "source_sha256": "8b3dec2027fcc4bb247a3e24147a00c991ed69a6afd5a04be02688f7c6268e17",
       "variants": [
         "child",
         "dynamic"
@@ -260,10 +260,10 @@
     "v2406": {
       "checks": 56,
       "nx_build": "2406.9160",
-      "recorded": "2026-10-19T10:36:40Z",
+      "recorded": "2027-01-01T18:32:28Z",
       "scenario": "acceptance/parts_files/kf_rules.json",
       "scenario_sha256": "0be2658d5390171681117d82dc2dc0acf4f66c9559939a4cfc55e5b546214dcf",
-      "source_sha256": "44469efb4ea4bfc645cdf4f72fbc6f149a22e3409a5a6cc1b5b2c7acd4d36dbf",
+      "source_sha256": "8b3dec2027fcc4bb247a3e24147a00c991ed69a6afd5a04be02688f7c6268e17",
       "variants": []
     }
   },

@@ -1,8 +1,11 @@
 """Topology studies on the fake: timeline guard for added bodies, kept faces measured face to
 body, result locations in part units, the mass target after a solve, condition read-back."""
 
+from types import SimpleNamespace as NS
+
 import pytest
 
+from nx_mcp.domains.optimization import common
 from tests.kit import run
 from tests.kit.objects import NXException
 from tests.unit.modeling.fakes import feature
@@ -160,3 +163,18 @@ def test_a_material_name_matches_the_library_in_any_case():
     plate, _holes, _end = bracket(nx)
     ok = create(nx, plate, material="steel")
     assert ok.data["material"] == "Steel"
+
+
+def test_a_mass_is_converted_by_its_unit_and_never_guessed():
+    def mass(unit, convert=None):
+        units = NS(FindObject=lambda name: NS(Name=name))
+        if convert is not None:
+            units.Convert = convert
+        return common.mass_of(NS(part=NS(UnitCollection=units)), NS(GetMass=lambda: (2.0, unit)))
+
+    assert mass(NS(Abbreviation="kg")) == 2.0
+    assert mass(NS(Name="PoundMass", Abbreviation="lbm")) == pytest.approx(0.90718474)
+    assert mass(NS(Name="Gram", Abbreviation="g")) == pytest.approx(0.002)
+    slug = NS(Name="Slug", Abbreviation="slug")
+    assert mass(slug) is None  # NX cannot convert it: not pounds
+    assert mass(slug, lambda unit, wanted, v: v * 14.5939) == pytest.approx(29.1878)

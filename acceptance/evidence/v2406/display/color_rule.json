@@ -17,9 +17,9 @@
   "nx_version": "v2406",
   "nx_build": "2406.9160",
   "sources": {
-    "nx_set_rule_color": "1db71bea3cb3fa0597e7967f66a86435cccdf63ec35304ce45446bd87c3ce7dc"
+    "nx_set_rule_color": "3738dda9fb889f09bdb4b354d978d2561ff944aecd770d07e668e10c21e3ec7e"
   },
-  "recorded": "2026-12-31T15:45:51Z",
+  "recorded": "2027-01-01T18:33:47Z",
   "passed": true,
   "checks": 38,
   "failed_checks": 0,

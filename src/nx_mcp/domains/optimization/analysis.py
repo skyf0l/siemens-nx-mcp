@@ -104,7 +104,7 @@ def nx_analyze_topology_study(tx: Tx, *, study: FeatureRef) -> AnalysisData:
     with common.task(tx, feature, keep=False) as active:  # the solve is dropped afterwards
         current = common.active_study(active)
         design = common.all_of(current, "GetAllDesignSpaces")[0]
-        full = common.mass_of(design)
+        full = common.mass_of(tx, design)
         with native():
             common.cover_subcases(current)
             target = common.target_expression(active)

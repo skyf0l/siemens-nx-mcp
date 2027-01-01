@@ -32,7 +32,6 @@ from nx_mcp.domains.modeling import common
 from nx_mcp.domains.modeling.bodies import plane_range
 from nx_mcp.kit import builders, expr, geom, measure, readback, result, select, units
 
-FACE_PLANE = 22
 # Read-back tolerance of a drafted planar face's angle, degrees.
 ANGLE_TOL = 0.01
 MATCH_TYPES = {"none": "NotSet", "isocline": "ToIsocline", "tangent": "TangentToFace"}
@@ -59,7 +58,7 @@ def _parting(tx, plane):
 def _angle(tx, face, d) -> float | None:
     """Degrees between a planar face and the direction ``d``; None for other faces."""
     kind, _point, normal = select.face_data(tx, face)
-    if kind != FACE_PLANE:
+    if kind != select.FACE_PLANE:
         return None
     return readback.draft_angle(normal, d)
 

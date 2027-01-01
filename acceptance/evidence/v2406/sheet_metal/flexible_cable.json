@@ -9,9 +9,9 @@
   "nx_version": "v2406",
   "nx_build": "2406.9160",
   "sources": {
-    "nx_create_flexible_cable": "f283d6b1e66f21ea9b15c821189f44b7732313ab5a92a5d8cb04a31a78815ed7"
+    "nx_create_flexible_cable": "bc93addb312f878ac5b11739d745e21fb5611628500bb3c5c6bd252c6ec16651"
   },
-  "recorded": "2026-12-31T17:06:44Z",
+  "recorded": "2027-01-01T18:32:21Z",
   "passed": true,
   "checks": 29,
   "failed_checks": 0,

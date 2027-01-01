@@ -160,7 +160,7 @@ def nx_create_topology_study(
             design = b.commit()
             if design is None:
                 design = common.all_of(study, "GetAllDesignSpaces")[-1]
-        design_mass = common.mass_of(design)
+        design_mass = common.mass_of(tx, design)
         if not design_mass:
             fail("NX_INCOMPLETE_RESULT", "NX reports no design space mass", field="/design_space")
         target = float(mass_fraction) * design_mass

@@ -28,7 +28,6 @@ from nx_mcp.kit import args, files, geom, select
 from nx_mcp.kit import sketch as kit_sketch
 from nx_mcp.kit import units as kit_units
 
-FACE_PLANE = 22
 MAX_CURVES = 20_000
 MAX_SEGMENTS = 4096  # lines written for one approximated curve, at most
 LAYER_PATTERN = r"^[A-Za-z0-9_.\-]{1,64}$"
@@ -118,7 +117,7 @@ def dxf_text(entities, units: str = "mm") -> str:
 
 def _face_frame(tx, face) -> dict:
     kind, point, normal = select.face_data(tx, face)
-    if kind != FACE_PLANE:
+    if kind != select.FACE_PLANE:
         fail("NX_WRONG_GEOMETRY", "Select a planar face or a sketch", field="/source")
     n = geom.unit(normal, "/source")
     seed = [1.0, 0.0, 0.0] if abs(n[0]) < 0.9 else [0.0, 1.0, 0.0]

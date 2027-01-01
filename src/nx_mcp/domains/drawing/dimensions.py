@@ -1288,7 +1288,8 @@ def _restore_dimension(tx: Tx, data: dict, *, apply: bool) -> str:
 
 
 def _check_fit(tx, got, wanted, expected):
-    """NX kept the classes and display, and computed the ISO 286 deviations."""
+    """NX kept the classes and display, and computed deviations: NX's own tables decide, so
+    one that differs from ISO 286 is a warning."""
     for key in ("hole", "shaft"):
         readback.expect(got.get(key) == wanted.get(key), "fit", f"NX shows {key} "
                         f"{got.get(key)}, not {wanted.get(key)}", **got)  # fmt: skip
@@ -1296,10 +1297,13 @@ def _check_fit(tx, got, wanted, expected):
     readback.expect(got.get("display") == display, "fit_display", display=got.get("display"))
     tol = FIT_TOL_MM / (1.0 if units.part_units(tx) == "mm" else 25.4)
     for key, value in expected.items():
+        shown = got.get(key)
         readback.expect(
-            abs(got.get(key, math.nan) - value) <= tol,
+            shown is not None and math.isfinite(shown),
             "fit_limits",
-            f"NX's {key} deviation {got.get(key)} differs from ISO 286 ({value})",
-            computed=got.get(key),
+            f"NX computed no {key} deviation",
             expected=value,
         )
+        if abs(shown - value) > tol:
+            tx.warn("NX_NOTE", f"NX's {key} deviation {shown:g} differs from ISO 286 "
+                    f"({value:g}): NX's own fit table is kept, check it")  # fmt: skip

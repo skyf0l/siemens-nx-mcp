@@ -38,6 +38,8 @@ RESOLUTIONS = {
     "extra_fine": "ExtraFine",
 }
 # Diameter of the round rod with the section NX builds for size 1, by resolution (NX 2406).
+# Measured, and the volume check is loose: re-check on a new NX release
+# (docs/guides/new-nx-release.md).
 SECTION = {"coarse": 1.3820, "standard": 1.3306, "fine": 1.3180, "extra_fine": 1.3148}
 
 

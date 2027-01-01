@@ -69,9 +69,6 @@ from nx_mcp.domains.inspection import common
 from nx_mcp.kit import args, bodies, curve, geom, measure, parts, result, select
 from nx_mcp.kit import facts as kfacts
 
-FACE_TYPES = {22: "plane", 16: "cylinder", 17: "cone", 18: "sphere", 19: "torus"}
-FACE_CONE = 17
-FACE_TORUS = 19
 EDGE_TYPES = {"Linear": "line", "Circular": "circle", "Elliptical": "ellipse"}
 FACE_ONLY, EDGE_ONLY = {"plane", "cylinder", "cone", "sphere", "torus"}, {"circle", "line"}
 # Face types with a radius (a torus: its major and its minor radius) and the types a
@@ -360,18 +357,18 @@ def _describe(tx, obj, kind):
         with native():
             data = tx.uf.Modeling.AskFaceData(obj.Tag)
         code, direction, sign = int(data[0]), data[2], data[6]
-        facts["type"] = FACE_TYPES.get(code, "other")
+        facts["type"] = select.FACE_TYPES.get(code, "other")
         if code == select.FACE_PLANE:
             facts["normal"] = geom.unit(common.xyz3(direction))
         elif code == select.FACE_CYLINDER:
             facts.update(
                 common.axial_facts(tx, obj, data), role="bore" if float(sign) < 0 else "boss"
             )
-        elif code == FACE_CONE:
+        elif code == select.FACE_CONE:
             facts.update(common.axial_facts(tx, obj, data))
         elif code == select.FACE_SPHERE:
             facts.update(radius=float(data[4]), center=common.xyz3(data[1]))
-        elif code == FACE_TORUS:
+        elif code == select.FACE_TORUS:
             facts.update(
                 radius=float(data[4]),
                 minor_radius=float(data[5]),
@@ -392,7 +389,7 @@ def _quick_type(tx, obj, kind) -> str:
     (microseconds; ``AskFaceData`` takes about a millisecond per face on NX 2406)."""
     if kind == "face":
         with native():
-            return FACE_TYPES.get(int(tx.uf.Modeling.AskFaceType(obj.Tag)), "other")
+            return select.FACE_TYPES.get(int(tx.uf.Modeling.AskFaceType(obj.Tag)), "other")
     if kind == "edge":
         name = result.enum_name(obj.SolidEdgeType, tx.nx.Edge.EdgeType)
         return EDGE_TYPES.get(name, "other")

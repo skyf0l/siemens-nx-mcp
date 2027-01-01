@@ -149,7 +149,8 @@ start while other parts are loaded, and counts a tool NX refuses for a licence a
 skipped without recording it. Scenarios that play the engineer need NX started with
 `NX_MCP_DEV=1`; without it they are skipped. At the end it prints the files under
 `acceptance\evidence\<build>\` to send (in a pull request or attached to an issue) and a
-summary. Those files hold only pass/fail, check counts, error codes and numbers.
+summary. Those files hold only pass/fail, check counts, error codes and numbers. A few
+measured values need a look by hand: [docs/guides/new-nx-release.md](docs/guides/new-nx-release.md).
 
 ## Extra requirements
 

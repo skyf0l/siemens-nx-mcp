@@ -3,7 +3,7 @@
 Generated from the catalogue (`nx_mcp.core.catalogue`) with the acceptance evidence in `src/nx_mcp/evidence/`; do not edit this table by hand.
 Run `python scripts/generate_capability_matrix.py` to regenerate, or add `--check` to detect drift.
 
-Canonical SHA-256 (catalogue evidence): `b71082f40a5c4587754f58164fee33fd2b32ce3536a35a7ede3ff3f5f4fac742`.
+Canonical SHA-256 (catalogue evidence): `1f74f39cf85801b05a410bb6226a8e9a48e8a9e368fb403bee836872a9168ca2`.
 
 These labels report recorded evidence, not certification or independent verification of its claims. A catalogue tool is Native-tested when the acceptance runner recorded machine-checked scenario evidence for an NX build (listed per variant); only that scope and build are covered. Without it the tool is Experimental, hidden from discovery and refused in production.
 
@@ -105,7 +105,7 @@ These labels report recorded evidence, not certification or independent verifica
 | nx_create_gdt | Native-tested | drawing | model | v2406: all variants; 18 checks in acceptance/drawing/gdt_views_inch.json |
 | nx_create_gear | Native-tested | modeling | model | v2406: all variants; 17 checks in acceptance/modeling/turned_wcs.json |
 | nx_create_general_conic | Native-tested | freeform | model | v2406: all variants; 42 checks in acceptance/freeform/curve_law.json |
-| nx_create_hatch | Native-tested | drawing | model | v2406: tested; 61 checks in acceptance/drawing/sheet_sketch_hatch.json |
+| nx_create_hatch | Native-tested | drawing | model | v2406: tested; 66 checks in acceptance/drawing/sheet_sketch_hatch.json |
 | nx_create_helix | Native-tested | modeling | model | v2406: tested; 9 checks in acceptance/modeling/shape_checks.json |
 | nx_create_hole | Native-tested | modeling | model | v2406: all variants; 48 checks in acceptance/modeling/thread_natural_args.json |
 | nx_create_implicit_body | Native-tested | modeling | model | v2406: tested; 48 checks in acceptance/modeling/implicit_body.json |
@@ -161,7 +161,7 @@ These labels report recorded evidence, not certification or independent verifica
 | nx_create_sheet_metal_callout | Native-tested | sheet_metal | model | v2406: all variants; 11 checks in acceptance/sheet_metal/callout.json |
 | nx_create_sheet_metal_conversion | Native-tested | sheet_metal | model | v2406: tested; 7 checks in acceptance/sheet_metal/conversion_sharp.json |
 | nx_create_sheet_metal_feature | Native-tested | sheet_metal | model | v2406: all variants; 4 checks in acceptance/sheet_metal/variational_flange.json |
-| nx_create_sheet_sketch | Native-tested | drawing | model | v2406: all variants; 61 checks in acceptance/drawing/sheet_sketch_hatch.json |
+| nx_create_sheet_sketch | Native-tested | drawing | model | v2406: all variants; 66 checks in acceptance/drawing/sheet_sketch_hatch.json |
 | nx_create_sheet_symbol | Native-tested | drawing | model | v2406: all variants; 6 checks in acceptance/drawing/symbols_listed.json |
 | nx_create_shell | Native-tested | modeling | model | v2406: tested; 6 checks in acceptance/modeling/shell_alternate.json |
 | nx_create_simplified_assembly | Native-tested | assembly | model | v2406: tested; 27 checks in acceptance/assembly/simplify.json |
@@ -216,7 +216,7 @@ These labels report recorded evidence, not certification or independent verifica
 | nx_delete_surface_analysis | Native-tested | inspection | model | v2406: tested; 61 checks in acceptance/inspection/surface_quality.json |
 | nx_delete_topology_results | Native-tested | optimization | model | v2406: tested; 108 checks in acceptance/optimization/contour.json |
 | nx_download_file | Native-tested | parts_files | read | v2406: all variants; 36 checks in acceptance/parts_files/download_file.json |
-| nx_edit_annotation | Native-tested | drawing | model | v2406: tested; 61 checks in acceptance/drawing/sheet_sketch_hatch.json |
+| nx_edit_annotation | Native-tested | drawing | model | v2406: tested; 66 checks in acceptance/drawing/sheet_sketch_hatch.json |
 | nx_edit_arrangement | Native-tested | assembly | model | v2406: all variants; 40 checks in acceptance/assembly/assembly_cut.json |
 | nx_edit_assembly_constraint | Native-tested | assembly | model | v2406: tested; 82 checks in acceptance/assembly/constraints.json |
 | nx_edit_assembly_structure | Native-tested | assembly | model | v2406: all variants; 48 checks in acceptance/assembly/assembly_structure.json |

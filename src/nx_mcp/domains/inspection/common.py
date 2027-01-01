@@ -172,7 +172,7 @@ def unit_or_none(values):
 
 
 def axial_facts(tx, face, data) -> dict:
-    """Facts of a cylinder (code 16) or cone (17) face from UF ``AskFaceData`` ``data``.
+    """Facts of a cylinder or cone face from UF ``AskFaceData`` ``data``.
 
     Cylinders: ``radius``, ``axis``, ``axis_point``. Cones: ``axis``, ``axis_point``,
     ``half_angle`` (degrees) and ``radii``, the radii of the face's circular edges in
@@ -182,7 +182,7 @@ def axial_facts(tx, face, data) -> dict:
     """
     code = int(data[0])
     point, axis = xyz3(data[1]), geom.unit(xyz3(data[2]))
-    if code == 16:
+    if code == select.FACE_CYLINDER:
         return {"radius": float(data[4]), "axis": axis, "axis_point": point}
     rings: dict[float, float] = {}  # axial position -> radius (split arcs counted once)
     for edge in face.GetEdges():

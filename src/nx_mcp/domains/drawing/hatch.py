@@ -10,7 +10,8 @@ NX 2406 findings encoded here:
   ``ModlGeneral.AskBoundingBox``) is the boundary's box. A crosshatch's origin is the
   region's centre, an area fill's is [0, 0]: the box centre is reported instead.
 - Crosshatch patterns are the names of NX's ``xhatch.chx`` (``Iron/General Use`` default,
-  45 degrees, spacing 5 in part units); area fill takes an ``AreaFillMaterial``.
+  45 degrees, spacing 5 in part units); ``pattern_name`` names any other pattern of that
+  file (a site can add its own). Area fill takes an ``AreaFillMaterial``.
 - A patterned area fill (concrete, sand, ...) draws whole pattern elements: its box stops
   short of the boundary (a 30 mm circle of concrete: 29.3 x 29.3), so it is checked to lie
   inside the region instead of matching it.
@@ -23,7 +24,7 @@ from typing import Annotated, Literal, TypedDict
 from nx_mcp.core.catalogue import tool
 from nx_mcp.core.errors import fail
 from nx_mcp.core.tx import Tx
-from nx_mcp.core.types import Angle, Doc, Items, Range, RefTo, SheetLength, forbid_extra
+from nx_mcp.core.types import Angle, Doc, Items, Range, RefTo, SheetLength, Text, forbid_extra
 from nx_mcp.domains.drawing.common import commit, quiet_sheet_sketch, update
 from nx_mcp.kit import args, builders, drawing, licenses, readback, result, select
 from nx_mcp.kit import sketch as ksketch
@@ -176,12 +177,21 @@ def describe(tx, hatch):
     material and scale."""
     got = _read(tx, hatch)
     if got["type"] == "crosshatch":
-        pattern = next((k for k, v in PATTERNS.items() if v == got["pattern"]), got["pattern"])
-        return {"type": "crosshatch", "pattern": pattern, "angle": got["angle"],
+        return {"type": "crosshatch", "pattern": our_pattern(got["pattern"]), "angle": got["angle"],
                 "spacing": got["distance"] / _per_sheet_unit(tx, hatch)}  # fmt: skip
     material = next((k for k, v in MATERIALS.items() if v == got["material"]), got["material"])
     return {"type": "area_fill", "material": material, "angle": got["fill_angle"],
             "scale": got["scale"]}  # fmt: skip
+
+
+def native_pattern(pattern: str) -> str:
+    """NX's name of a crosshatch pattern given as ours ('steel') or already as NX's."""
+    return PATTERNS.get(pattern, pattern)
+
+
+def our_pattern(name: str) -> str:
+    """Our name of NX's crosshatch pattern ``name``, or NX's when we have none."""
+    return next((k for k, v in PATTERNS.items() if v == name), name)
 
 
 def check_edit(tx, hatch, changes):
@@ -209,7 +219,7 @@ def edit(tx, hatch, changes):
     with licenses.attempt(tx, LICENSES):
         with builders.build(tx, part.Annotations.Hatches.CreateHatchBuilder, hatch) as b:
             if "pattern" in changes:
-                b.Pattern = PATTERNS[changes["pattern"]]
+                b.Pattern = native_pattern(changes["pattern"])
             if "angle" in changes:
                 if kind == "crosshatch":
                     b.Angle = float(changes["angle"])
@@ -283,6 +293,7 @@ def nx_create_hatch(
     ],
     type: Literal["crosshatch", "area_fill"] = "crosshatch",  # noqa: A002
     pattern: Annotated[Pattern, Doc("crosshatch: NX pattern")] = "iron",
+    pattern_name: Annotated[str, Text(64), Doc("Or another xhatch.chx pattern")] | None = None,
     angle: Annotated[Angle, Doc("Line or fill angle from sheet +x; default 45 (fill 0)")]
     | None = None,
     spacing: Annotated[
@@ -292,18 +303,23 @@ def nx_create_hatch(
     material: Annotated[Material, Doc("area_fill: NX fill pattern")] = "solid",
     scale: Annotated[float, Range(gt=0, le=100), Doc("area_fill: pattern scale")] = 1.0,
 ) -> HatchData:
-    """Fill a closed region of a drawing sheet with a crosshatch or an area fill. boundary:
+    """Fill a closed region of a sheet with a crosshatch or an area fill. boundary:
     the curves of one closed loop drawn on the sheet (nx_create_sheet_sketch: a rectangle,
-    closed polyline or circle); several hatches with other angles or spacings tell
-    laminate layers apart. pattern, spacing apply to crosshatch; material, scale to
-    area_fill. Change it with nx_edit_annotation hatch. Section views hatch their cut faces."""
+    closed polyline or circle); other angles or spacings tell laminate layers apart.
+    pattern, pattern_name, spacing: crosshatch; material, scale: area_fill. Change it
+    with nx_edit_annotation hatch. Section views hatch their cut faces."""
     args.distinct("/boundary", boundary, "boundary")
     if type == "crosshatch" and (material != "solid" or scale != 1.0):
         fail("NX_INVALID_ARGUMENT", "material and scale apply to area_fill",
              field="/material" if material != "solid" else "/scale")  # fmt: skip
-    if type == "area_fill" and (pattern != "iron" or spacing is not None):
-        fail("NX_INVALID_ARGUMENT", "pattern and spacing apply to crosshatch",
-             field="/pattern" if pattern != "iron" else "/spacing")  # fmt: skip
+    if type == "area_fill":
+        given = {"pattern": pattern != "iron", "pattern_name": pattern_name is not None,
+                 "spacing": spacing is not None}  # fmt: skip
+        for name in (k for k, sent in given.items() if sent):
+            fail("NX_INVALID_ARGUMENT", "pattern and spacing apply to crosshatch", field=f"/{name}")
+    if pattern_name is not None and pattern != "iron":
+        fail("NX_INVALID_ARGUMENT", "Give pattern or pattern_name, not both", field="/pattern_name")
+    native_name = native_pattern(pattern if pattern_name is None else pattern_name)
     if spacing is not None and not float(spacing) > 0:
         fail("NX_INVALID_ARGUMENT", "spacing must be positive", field="/spacing")
     with tx.checks():
@@ -320,7 +336,7 @@ def nx_create_hatch(
             b.Boundary.CurveBoundaries.Append(section)
             if type == "crosshatch":
                 b.AnnotationType = A.HatchBuilder.AnnotationTypes.Crosshatch
-                b.Pattern = PATTERNS[pattern]
+                b.Pattern = native_name
                 b.Angle = wanted
                 if spacing is not None:
                     b.Distance = float(spacing) * sh.scale
@@ -339,12 +355,17 @@ def nx_create_hatch(
             "type": type,
         }
         if type == "crosshatch":
-            readback.expect(got["pattern"] == PATTERNS[pattern] and _close_angle(
+            if pattern_name is not None and got["pattern"] != native_name:
+                # NX draws its default for a name it does not know, without an error.
+                fail("NX_NOT_FOUND", f"NX has no crosshatch pattern {pattern_name!r}",
+                     field="/pattern_name", hint="Give a pattern name of NX's xhatch.chx file "
+                     "exactly as written there, or use pattern")  # fmt: skip
+            readback.expect(got["pattern"] == native_name and _close_angle(
                 got["angle"], wanted), "pattern", **got)  # fmt: skip
             if spacing is not None:
                 readback.expect_close(got["distance"] / sh.scale, float(spacing), "spacing",
                                       1e-6 * float(spacing))  # fmt: skip
-            out["pattern"], out["angle"] = pattern, got["angle"]
+            out["pattern"], out["angle"] = our_pattern(native_name), got["angle"]
             out["spacing"] = got["distance"] / sh.scale
         else:
             readback.expect(got["material"] == MATERIALS[material] and _close_angle(

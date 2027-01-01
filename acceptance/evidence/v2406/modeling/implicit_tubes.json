@@ -10,10 +10,10 @@
   "nx_version": "v2406",
   "nx_build": "2406.9160",
   "sources": {
-    "nx_create_tube_lattice": "5f94683d70ddeabf43385576238d4f6cae40bd411897b35885b7d5b5188dc9ca",
+    "nx_create_tube_lattice": "84023e9c390359f5e2c51dba204fb49f2e0d50a97b125757517874381dc31c33",
     "nx_measure_lattice": "a891aa5833d0d7e7c21a59b1b8f35193dc672905319995d74691921f27248f0e"
   },
-  "recorded": "2026-12-31T17:33:03Z",
+  "recorded": "2027-01-01T18:37:44Z",
   "passed": true,
   "checks": 27,
   "failed_checks": 0,

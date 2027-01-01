@@ -285,3 +285,35 @@ def test_a_patterned_area_fill_may_stop_short_of_the_boundary():
     assert (
         solid.error["code"] == "NX_VERIFICATION_FAILED" and solid.mutation_outcome == "rolled_back"
     )
+
+
+def test_a_site_pattern_is_named_as_nx_names_it():
+    nx = sheet_nx()
+    curves = _rect(nx)
+    ok = run(nx, "nx_create_hatch", boundary=curves, pattern_name="ACME Foam")
+    assert ok.ok, ok
+    assert ok.data["pattern"] == "ACME Foam" and nx.builders[-2].Pattern == "ACME Foam"
+    known = run(nx, "nx_create_hatch", boundary=curves, pattern_name="Steel")
+    assert known.data["pattern"] == "steel"
+    both = run(nx, "nx_create_hatch", boundary=curves, pattern="steel", pattern_name="ACME Foam")
+    assert both.error["field"] == "/pattern_name" and both.mutation_outcome == "not_started"
+    fill = run(nx, "nx_create_hatch", boundary=curves, type="area_fill", pattern_name="ACME Foam")
+    assert fill.error["field"] == "/pattern_name" and fill.mutation_outcome == "not_started"
+
+
+def test_a_pattern_nx_does_not_know_is_refused_by_name():
+    # NX 2406 draws its default pattern for an unknown name, without an error.
+    nx = sheet_nx()
+    curves = _rect(nx)
+    factory = nx.part.Annotations.Hatches.CreateHatchBuilder
+
+    def default_pattern(hatch):
+        b = factory(hatch)
+        if hatch is not None and getattr(hatch, "Tag", None):
+            b.Pattern = "Iron/General Use"
+        return b
+
+    nx.part.Annotations.Hatches.CreateHatchBuilder = default_pattern
+    bad = run(nx, "nx_create_hatch", boundary=curves, pattern_name="No Such")
+    assert bad.error["code"] == "NX_NOT_FOUND" and bad.error["field"] == "/pattern_name", bad
+    assert "'No Such'" in bad.error["message"] and bad.mutation_outcome == "not_started"

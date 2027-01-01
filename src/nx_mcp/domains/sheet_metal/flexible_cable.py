@@ -32,7 +32,6 @@ from nx_mcp.kit import builders, expr, geom, licenses, measure, model, readback,
 from nx_mcp.kit import units as kunits
 
 LICENSE = ("nx_flexible_pcb",)
-CONDUCTORS = {"mm": (5, 2.0, 1.0), "in": (5, 0.2, 0.1)}  # NX's count, width, spacing
 Size = Annotated[Length, Range(gt=0)]
 
 
@@ -83,13 +82,27 @@ def _segments(segments) -> int:
     return bent
 
 
-def _fits(tx, width, conductors) -> None:
-    """The conductors, with NX's own values where not given, fit the cable's width."""
-    given = conductors or {}
-    count, wide, gap = CONDUCTORS[kunits.part_units(tx)]
-    count = given.get("count", count)
-    wide = float(given.get("width", wide))
-    gap = float(given.get("spacing", gap))
+def _part_length(tx, expression) -> float | None:
+    """A builder length in part units; None when NX gives no number."""
+    number = expr.value_or_none(tx, expression)
+    if number is None:
+        return None
+    per = kunits.MM_PER
+    unit = expr.units(expression)
+    return (
+        float(number) * per.get(unit, 1.0) / per[kunits.part_units(tx)] if unit in per else number
+    )
+
+
+def _fits(tx, b, width, given) -> None:
+    """The conductors the builder holds (the given ones, NX's own values for the others)
+    fit the cable's width; NX decides when it does not tell them."""
+    count = given.get("count", getattr(b, "ConductorCount", None))
+    wide = given.get("width", _part_length(tx, b.ConductorWidth))
+    gap = given.get("spacing", _part_length(tx, b.ConductorSpacing))
+    if count is None or wide is None or gap is None:
+        return
+    count, wide, gap = int(count), float(wide), float(gap)
     needs = count * wide + (count - 1) * gap
     if needs > float(width) + geom.tol([needs]):
         fail("NX_INVALID_ARGUMENT",
@@ -153,7 +166,6 @@ def nx_create_flexible_cable(
         across = geom.unit(normal, "/normal")
         if abs(geom.dot(along, across)) > 1e-6:
             fail("NX_INVALID_ARGUMENT", "normal must be square to direction", field="/normal")
-        _fits(tx, width, conductors)
         manager = common.manager(tx)
     known = {int(b.Tag) for b in tx.part.Bodies}
     given: dict[str, Any] = dict(conductors or {})
@@ -174,6 +186,7 @@ def nx_create_flexible_cable(
         ):
             if name in given:
                 expr.drive(getattr(b, member), given[name])
+        _fits(tx, b, width, given)
         b.DeleteAllSegments()
         for i, s in enumerate(segments):
             if "length" in s:

@@ -47,7 +47,6 @@ from nx_mcp.kit import builders, curve, facts, licenses, measure, readback, sele
 MODELING = "solid_modeling"
 FREEFORM = "nx_freeform_1"
 StringRef = Annotated[str, RefTo("curve", "edge", doc="Curve or edge 'c:7'/'e:21'")]
-ANALYTIC = {16: "cylinder", 17: "cone", 18: "sphere", 19: "torus", 22: "plane"}
 SHARP = 5.0  # degrees: a rim corner sharper than this cannot take a G1 patch
 
 
@@ -210,8 +209,8 @@ def nx_create_refit_face(
     with tx.checks():
         target = select.one(tx, face, "face", field="/face")
         kind = select.face_data(tx, target)[0]
-        if kind in ANALYTIC:
-            fail("NX_WRONG_GEOMETRY", f"Refit needs a B-surface face, not a {ANALYTIC[kind]}",
+        if kind in select.FACE_TYPES:
+            fail("NX_WRONG_GEOMETRY", f"Refit needs a B-surface face, not a {select.FACE_TYPES[kind]}",
                  field="/face")  # fmt: skip
         points = [p for p, _n in facts.interior_samples(tx, target, steps=5)]
         points += [curve.point_at(tx, e, 0.5) for e in target.GetEdges()]

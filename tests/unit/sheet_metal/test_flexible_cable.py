@@ -13,7 +13,9 @@ BASE = {"start": [0, 0, 0], "direction": [1, 0, 0], "normal": [0, 0, 1], "width"
         "thickness": 0.3}  # fmt: skip
 
 
-def cable_nx(length=50.0, volume=None, units="mm", width=20.0, segments=None):
+def cable_nx(
+    length=50.0, volume=None, units="mm", width=20.0, segments=None, conductors=(5, 2.0, 1.0)
+):
     """A builder that counts its segments and makes a strip ``length`` long."""
     nx = sm_nx(units=units)
     stored = {}
@@ -27,6 +29,9 @@ def cable_nx(length=50.0, volume=None, units="mm", width=20.0, segments=None):
             object.__setattr__(b, "CrossSectionWidth", nx.expression("w", "w", width))
             object.__setattr__(b, "Thickness", nx.expression("t", "t", 0.3))
         else:
+            b.ConductorCount = conductors[0]
+            for name, v in zip(("ConductorWidth", "ConductorSpacing"), conductors[1:], strict=True):
+                object.__setattr__(b, name, nx.expression(name, str(v), v))
             stored["b"] = b
         return b
 
@@ -92,8 +97,6 @@ def test_bends_take_their_side_and_skew():
     [
         ({"normal": [1, 0, 1]}, "/normal"),
         ({"direction": [0, 0, 0]}, "/direction"),
-        ({"width": 10}, "/width"),  # NX's 5 conductors of 2 mm need 14 mm
-        ({"conductors": {"count": 8, "width": 2, "spacing": 1}}, "/conductors"),
         ({"segments": [{"length": 5, "radius": 1}]}, "/segments/0/radius"),
         ({"segments": [{"length": 5}, {"angle": 90}]}, "/segments/1/radius"),
         ({"segments": [{}]}, "/segments/0/angle"),
@@ -104,6 +107,28 @@ def test_refusals_come_before_any_builder(change, field):
     bad = run(nx, TOOL, **{**BASE, "segments": [{"length": 50}], **change})
     assert bad.error["category"] == "invalid_argument" and bad.error["field"] == field, bad
     assert bad.mutation_outcome == "not_started" and nx.builders == []
+
+
+@pytest.mark.parametrize(
+    ("change", "field", "needs"),
+    [
+        ({"width": 10}, "/width", "14"),  # the builder's own 5 conductors of 2 mm, 1 mm apart
+        ({"conductors": {"count": 8, "width": 2, "spacing": 1}}, "/conductors", "23"),
+        ({"conductors": {"count": 8}}, "/conductors", "23"),
+    ],
+)
+def test_conductors_wider_than_the_cable_are_refused_before_the_commit(change, field, needs):
+    nx = cable_nx()
+    bad = run(nx, TOOL, **{**BASE, "segments": [{"length": 50}], **change})
+    assert bad.error["category"] == "invalid_argument" and bad.error["field"] == field, bad
+    assert f"need {needs}" in bad.error["message"]
+    assert bad.mutation_outcome == "not_started" and nx.live_builders == 0
+
+
+def test_the_default_conductors_are_the_builders_not_a_copy():
+    nx = cable_nx(volume=150.0, width=10.0, conductors=(3, 2.0, 1.0))  # other defaults: 8 mm
+    ok = run(nx, TOOL, **{**BASE, "width": 10}, segments=[{"length": 50}])
+    assert ok.ok, ok
 
 
 def test_conductors_that_fit_are_set():

@@ -14,11 +14,11 @@
   "nx_version": "v2406",
   "nx_build": "2406.9160",
   "sources": {
-    "nx_get_kf_rules": "44469efb4ea4bfc645cdf4f72fbc6f149a22e3409a5a6cc1b5b2c7acd4d36dbf",
-    "nx_set_kf_rule": "44469efb4ea4bfc645cdf4f72fbc6f149a22e3409a5a6cc1b5b2c7acd4d36dbf",
-    "nx_update_kf_rules": "44469efb4ea4bfc645cdf4f72fbc6f149a22e3409a5a6cc1b5b2c7acd4d36dbf"
+    "nx_get_kf_rules": "8b3dec2027fcc4bb247a3e24147a00c991ed69a6afd5a04be02688f7c6268e17",
+    "nx_set_kf_rule": "8b3dec2027fcc4bb247a3e24147a00c991ed69a6afd5a04be02688f7c6268e17",
+    "nx_update_kf_rules": "8b3dec2027fcc4bb247a3e24147a00c991ed69a6afd5a04be02688f7c6268e17"
   },
-  "recorded": "2026-10-19T10:36:40Z",
+  "recorded": "2027-01-01T18:32:28Z",
   "passed": true,
   "checks": 56,
   "failed_checks": 0,

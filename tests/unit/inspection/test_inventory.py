@@ -151,9 +151,10 @@ def test_known_type_names_follow_the_listers():
 
     from nx_mcp.domains.inspection.inventory import TYPES, ListKind
     from nx_mcp.domains.modeling import hooks
+    from nx_mcp.kit import select
 
     assert set(TYPES) <= set(typing.get_args(ListKind))
-    assert set(TYPES["face"]) == {*hooks.FACE_TYPES.values(), "other"}
+    assert set(TYPES["face"]) == {*select.FACE_TYPES.values(), "other"}
     assert set(TYPES["edge"]) == {*hooks.EDGE_TYPES.values(), "other"}
 
 

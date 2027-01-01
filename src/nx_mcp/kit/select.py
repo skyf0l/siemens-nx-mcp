@@ -21,7 +21,17 @@ from nx_mcp.kit import geom
 FACE_CYLINDER = 16
 FACE_CONE = 17
 FACE_SPHERE = 18
+FACE_TORUS = 19
 FACE_PLANE = 22
+FACE_BLEND = 23
+# Face type names the tools report; any other code is "other".
+FACE_TYPES = {
+    FACE_PLANE: "plane",
+    FACE_CYLINDER: "cylinder",
+    FACE_CONE: "cone",
+    FACE_SPHERE: "sphere",
+    FACE_TORUS: "torus",
+}
 
 PRINCIPAL_AXES = {
     "x": [1.0, 0.0, 0.0],

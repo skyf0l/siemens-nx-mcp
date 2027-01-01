@@ -10,7 +10,7 @@ from __future__ import annotations
 import math
 
 from nx_mcp.core.errors import fail
-from nx_mcp.kit import geom
+from nx_mcp.kit import geom, select
 
 
 def _fail(check, message, **details):
@@ -86,8 +86,9 @@ def draft_angle(normal, direction) -> float:
     return math.degrees(math.asin(min(1.0, abs(geom.dot(n, d)))))
 
 
-# UF AskFaceData surface types (``kit.select`` has the same codes).
-PLANE, CYLINDER, CONE, SPHERE = 22, 16, 17, 18
+# The face types a frame (:func:`face_frame`) can show a move of.
+PLANE, CYLINDER = select.FACE_PLANE, select.FACE_CYLINDER
+CONE, SPHERE = select.FACE_CONE, select.FACE_SPHERE
 
 
 def face_frame(tx, face) -> dict | None:

@@ -318,19 +318,30 @@ def _cancel(environment) -> None:
         environment.Exit()
 
 
-def mass_of(analysis_body) -> float | None:
-    """An analysis body's mass in kilograms (NX reports it in the part's base units)."""
+def mass_of(tx, analysis_body) -> float | None:
+    """An analysis body's mass in kilograms (NX reports it in the part's base units); None
+    when NX gives none or a unit it cannot convert, never a guess."""
     try:
         value, unit = analysis_body.GetMass()
     except Exception:
         return None
-    name = str(getattr(unit, "Abbreviation", None) or getattr(unit, "Name", "") or "kg")
-    factor = {"kg": 1.0, "Kilogram": 1.0, "lbm": 0.45359237, "PoundMass": 0.45359237}.get(name)
-    if factor is None:
-        factor = 1.0 if "kilo" in name.casefold() or name == "kg" else 0.45359237
-    return float(value) * factor
+    for name in (getattr(unit, "Name", None), getattr(unit, "Abbreviation", None)):
+        factor = {"kg": 1.0, "lbm": LBM_KG, **UNIT_FACTORS["mass"]}.get(str(name or ""))
+        if factor is not None:
+            return float(value) * factor
+    return _converted(tx, value, unit, "mass")
 
 
+def _converted(tx, value, unit, dim) -> float | None:
+    """``value`` in the SI unit of ``dim``, converted by NX; None when NX cannot."""
+    try:
+        collection = tx.part.UnitCollection
+        return float(collection.Convert(unit, collection.FindObject(SI_UNITS[dim]), float(value)))
+    except Exception:
+        return None
+
+
+LBM_KG = 0.45359237  # kilograms in one pound (exact)
 # NX unit names of the study expressions -> SI-ish value per unit (N, MPa, kg, mm).
 UNIT_FACTORS = {
     "force": {"Newton": 1.0, "KiloNewton": 1e3, "MilliNewton": 1e-3, "PoundForce": 4.4482216152605},
@@ -349,7 +360,7 @@ UNIT_FACTORS = {
         "InchPerSquareSecond": 25.4,
         "FootPerSquareSecond": 304.8,
     },
-    "mass": {"Kilogram": 1.0, "Gram": 1e-3, "PoundMass": 0.45359237},
+    "mass": {"Kilogram": 1.0, "Gram": 1e-3, "PoundMass": LBM_KG},
     "length": {"MilliMeter": 1.0, "Inch": 25.4, "Meter": 1000.0, "CentiMeter": 10.0},
 }  # fmt: skip
 SI_UNITS = {"force": "Newton", "pressure": "PressureNewtonPerSquareMilliMeter",
@@ -523,8 +534,9 @@ def result_bodies(feature, study=None) -> list:
 
 
 # MPa per NX result stress unit: results come in the part's base units, kg/(mm*s^2) = kPa
-# in mm parts (live: 162061 for a 162 MPa peak) and lbm/(in*s^2) in inch parts.
-STRESS_UNITS = {"mm": 1e-3, "in": 1.7858e-5}
+# in mm parts (live: 162061 for a 162 MPa peak) and lbm/(in*s^2) in inch parts. NX gives
+# these values without a unit: re-check on a new NX release (docs/guides/new-nx-release.md).
+STRESS_UNITS = {"mm": 1e-3, "in": LBM_KG / 0.0254 * 1e-6}
 
 
 class CasePeaks(TypedDict):
@@ -630,12 +642,7 @@ def yield_strength(tx, material) -> float | None:
     name = str(getattr(unit, "Name", "") or "")
     factor = UNIT_FACTORS["pressure"].get(name)
     if factor is None:
-        try:
-            collection = tx.part.UnitCollection
-            wanted = collection.FindObject(SI_UNITS["pressure"])
-            return float(collection.Convert(unit, wanted, value)) or None
-        except Exception:
-            return None
+        return _converted(tx, value, unit, "pressure") or None
     return value * factor or None
 
 

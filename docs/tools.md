@@ -1166,15 +1166,16 @@ Create GD&T as PMI on faces, or as a drafting annotation with a leader to view g
 
 ### `nx_create_hatch`
 
-**Create hatch** · effect `model` · NX 2406: tested; 61 checks in `acceptance/drawing/sheet_sketch_hatch.json`
+**Create hatch** · effect `model` · NX 2406: tested; 66 checks in `acceptance/drawing/sheet_sketch_hatch.json`
 
-Fill a closed region of a drawing sheet with a crosshatch or an area fill. boundary: the curves of one closed loop drawn on the sheet (nx_create_sheet_sketch: a rectangle, closed polyline or circle); several hatches with other angles or spacings tell laminate layers apart. pattern, spacing apply to crosshatch; material, scale to area_fill. Change it with nx_edit_annotation hatch. Section views hatch their cut faces.
+Fill a closed region of a sheet with a crosshatch or an area fill. boundary: the curves of one closed loop drawn on the sheet (nx_create_sheet_sketch: a rectangle, closed polyline or circle); other angles or spacings tell laminate layers apart. pattern, pattern_name, spacing: crosshatch; material, scale: area_fill. Change it with nx_edit_annotation hatch. Section views hatch their cut faces.
 
 | Argument | Type | Default | Notes |
 | --- | --- | --- | --- |
 | `boundary` | array[1-200] of Ref | required | Curves on one sheet forming one closed loop (nx_create_sheet_sketch curves) |
 | `type` | `crosshatch` \| `area_fill` | `"crosshatch"` |  |
 | `pattern` | `iron` \| `steel` \| `brass` \| `rubber` \| `refractory` \| `marble` \| `lead` \| `aluminum` \| `electrical_winding` \| `thermal_insulation` | `"iron"` | crosshatch: NX pattern |
+| `pattern_name` | string | optional | Or another xhatch.chx pattern |
 | `angle` | number or string | optional | Line or fill angle from sheet +x; default 45 (fill 0) |
 | `spacing` | number or string | optional | crosshatch: pattern distance (steel: between line pairs); default 5 mm |
 | `material` | `solid` \| `concrete` \| `cork_felt` \| `earth` \| `liquids` \| `rock` \| `sand` \| `sound_insulation` \| `wood_across_grain` \| `wood_along_grain` | `"solid"` | area_fill: NX fill pattern |
@@ -1258,7 +1259,7 @@ Create a PMI section: a planar cut of the model saved as a model annotation. The
 
 ### `nx_create_sheet_sketch`
 
-**Create sheet sketch** · effect `model` · NX 2406: tested (all variants); 61 checks in `acceptance/drawing/sheet_sketch_hatch.json`
+**Create sheet sketch** · effect `model` · NX 2406: tested (all variants); 66 checks in `acceptance/drawing/sheet_sketch_hatch.json`
 
 Draw 2D curves on a drawing sheet (default the open one) as a new sketch. Points are sheet coordinates (sheet units, origin at the sheet's lower-left corner). Fields: line start, end; polyline points, closed; arc center, radius, start_angle, end_angle (degrees CCW); circle center, radius; rectangle corner1, corner2. Closed loops (rectangle, closed polyline, circle) bound regions nx_create_hatch can fill. Curves past the sheet: refused.
 
@@ -1306,7 +1307,7 @@ Create a front view, projected views following it and an isometric view, arrange
 
 ### `nx_edit_annotation`
 
-**Edit annotation** · effect `model` · NX 2406: tested; 61 checks in `acceptance/drawing/sheet_sketch_hatch.json`
+**Edit annotation** · effect `model` · NX 2406: tested; 66 checks in `acceptance/drawing/sheet_sketch_hatch.json`
 
 Move or rename an annotation, dimension or table; replace note or leader-note text; edit a hatch. hatch takes nx_create_hatch fields. position: sheet [x, y], or [x, y, z] for PMI; a move NX ignores (associative marks) is refused. Undo restores.
 

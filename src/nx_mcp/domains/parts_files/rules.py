@@ -25,9 +25,9 @@ NX 2406 findings encoded here (``BasePart.RuleManager``, probed live):
   rule" for a name the class lacks; ``GetDefaultFormula(class, name)`` gives a default.
   Every class also has the KF base parameters (``BASE_PARAMETERS``), left out of lists.
 - ``GetDynamicRuleText("root:name:")`` is "(Number) name: formula; ".
-  ``GetRuleType(chain)`` returns a ``RuleManager.RuleType`` member whose ``value`` indexes
-  ``RULE_TYPE_NAMES`` (``int()`` of the member itself raises; a point rule evaluates to a
-  list).
+  ``GetRuleType(chain)`` returns a ``RuleManager.RuleType`` member with a ``value``
+  (``int()`` of the member itself raises); a point, vector or frame rule evaluates to a
+  list, so its type is read from the member's name (``LIST_LIKE``).
 - ``DeleteChildRule(name)`` and ``DeleteDynamicRule("root:", name)`` remove a rule.
 - A KF child's syntax error is 3270008; an expression a KF rule drives changes value in
   the update without NX listing it, so values are compared around the update.
@@ -68,15 +68,13 @@ BASE_PARAMETERS = frozenset({
     "onDeleteIgnoreKF?", "onUnload?", "lockRule?", "lockRuleParameters", "lockObject?",
     "onObjectSelected", "onModify?", "deleteTopInstance?",
 })  # fmt: skip
-# RuleManager.GetRuleType -> type name (NX 2406 GetRuleTypes order).
-RULE_TYPE_NAMES = ("boolean", "frame", "integer", "list", "name", "number", "point", "string",
-                   "vector", "instance", "user", "any", "group")  # fmt: skip
 DYNAMIC_TEXT = re.compile(r"^\s*\([^)]*\)\s*[^:]+:\s*(.*?);?\s*$", re.DOTALL)
 LICENSES = ("ug_kf_execute", "ug_kf_author")
 RULE_TYPES = {
     "number": "Number", "integer": "Integer", "boolean": "Boolean", "string": "String",
     "list": "List", "point": "Point", "vector": "Vector", "frame": "Frame", "any": "Any",
 }  # fmt: skip
+LIST_LIKE = ("point", "vector", "frame")  # types NX evaluates to a list
 FORMULA_HINT = (
     "KF syntax: rule references end with ':' (length: * 2; a child's parameter: "
     "size:Value: * 2), strings in double quotes, true/false; list the rules with "
@@ -237,10 +235,16 @@ def _plain(value):
     return None, "instance" if hasattr(value, "Tag") else "other"
 
 
-def _type_index(member) -> int:
-    """The index of a ``RuleManager.RuleType`` member (NX 2406 gives an enum member with
-    ``value``; ``int()`` of the member raises)."""
-    return int(getattr(member, "value", member))
+def _list_type(tx, member) -> str:
+    """``point``, ``vector`` or ``frame`` for that ``RuleManager.RuleType`` member, else
+    ``list``: matched against the enum's own members, whatever their numbers."""
+    kinds = tx.nx.RuleManager.RuleType
+    wanted = result.enum_int(member)
+    for name in LIST_LIKE:
+        known = getattr(kinds, RULE_TYPES[name], None)
+        if known is not None and result.enum_int(known) == wanted:
+            return name
+    return "list"
 
 
 def _child_class(rm, chain: str) -> str | None:
@@ -250,7 +254,9 @@ def _child_class(rm, chain: str) -> str | None:
         return None
 
 
-def row(rm, instance: str, name: str, *, expressions=None, formula: str | None = None) -> RuleRow:
+def row(
+    tx, rm, instance: str, name: str, *, expressions=None, formula: str | None = None
+) -> RuleRow:
     """Evaluate ``instance`` + ``name`` into a result row (errors kept in the row)."""
     chain = f"{instance}{name}:"
     out: RuleRow = {
@@ -266,9 +272,7 @@ def row(rm, instance: str, name: str, *, expressions=None, formula: str | None =
     out["value"], out["type"] = _plain(raw)
     if out["type"] == "list":  # a point, vector or frame evaluates to a list too
         with contextlib.suppress(Exception):
-            kind = RULE_TYPE_NAMES[_type_index(rm.GetRuleType(chain))]
-            if kind in ("point", "vector", "frame"):
-                out["type"] = kind
+            out["type"] = _list_type(tx, rm.GetRuleType(chain))
     with contextlib.suppress(Exception):
         out["text"] = str(rm.EvaluateAnyAsString(chain))[:500]
     if out["type"] == "instance":
@@ -482,7 +486,7 @@ def nx_get_kf_rules(
         else:
             formula = next((f for n, f in formulas.items() if n.casefold() == name.casefold()),
                            None)  # fmt: skip
-        out_rows.append(row(rm, chain, name, expressions=expressions, formula=formula))
+        out_rows.append(row(tx, rm, chain, name, expressions=expressions, formula=formula))
     out: RulesData = {
         "part": tx.ref(part, "part"),
         "instance": chain,
@@ -654,7 +658,7 @@ def nx_set_kf_rule(
     _report_expressions(tx, part, values_before)
     expressions = _expression_rules(rm, part, [rule])
     formula_now = dynamic_formula(rm, rule) if kind == "dynamic" else None
-    out = row(rm, ROOT, rule, expressions=expressions, formula=formula_now)
+    out = row(tx, rm, ROOT, rule, expressions=expressions, formula=formula_now)
     if out["error"]:
         fail("NX_INVALID_FORMULA" if kind == "dynamic" else "NX_INVALID_ARGUMENT",
              f"{rule} does not evaluate: {out['error']}",
@@ -669,7 +673,7 @@ def nx_set_kf_rule(
         others = [n for n in class_parameters(rm, klass) if n.casefold() not in taken]
         for n in (wanted + others)[:LIST_MAX]:
             known = next((f for k, f in formulas.items() if k.casefold() == n.casefold()), None)
-            children.append(row(rm, chain, n, formula=known))
+            children.append(row(tx, rm, chain, n, formula=known))
         bad = [r for r in children if r["name"] in wanted and r["error"]]
         if bad:
             fail("NX_INVALID_ARGUMENT", f"Parameter {bad[0]['name']} does not evaluate: "
@@ -974,7 +978,7 @@ def nx_update_kf_rules(tx: Tx) -> UpdateData:
     with licenses.attempt(tx, LICENSES), native(default="NX_ERROR"):
         rm.RegenerateAll()
     _kf_update(tx, rm)
-    rows = [row(rm, ROOT, n) for n in names[:200]]
+    rows = [row(tx, rm, ROOT, n) for n in names[:200]]
     return {
         "part": tx.ref(part, "part"),
         "rules": len(names),

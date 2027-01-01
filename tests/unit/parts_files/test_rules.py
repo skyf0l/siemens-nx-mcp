@@ -93,7 +93,7 @@ class RuleManager:
     def GetRuleType(self, chain):
         name = chain[5:-1]
         # NX 2406: an enum member with ``value`` (``int()`` of it raises), not an int.
-        return NS(value=6 if self.dynamic.get(name, ("",))[0] == "Point" else 3)
+        return NS(value=getattr(self.dynamic.get(name, ("",))[0], "value", 99))
 
     def DeleteChildRule(self, name):
         del self.children[name]
@@ -187,6 +187,15 @@ class RuleManager:
         self.regenerated += 1
 
 
+class RuleKind(str):
+    """A ``RuleManager.RuleType`` member: its number is NX's business (not 2406's here)."""
+
+    def __new__(cls, name, value):
+        member = super().__new__(cls, name)
+        member.value = value
+        return member
+
+
 @pytest.fixture
 def kf(nx):
     nx.expression("p0", "40", 40.0)
@@ -195,7 +204,7 @@ def kf(nx):
     nx.part.RuleManager = rm
     nx.nx.RuleManager = NS(
         ParameterRule=lambda name, value: (name, value),
-        RuleType=NS(**{v: v for v in rules.RULE_TYPES.values()}),
+        RuleType=NS(**{v: RuleKind(v, 40 - i) for i, v in enumerate(rules.RULE_TYPES.values())}),
     )
     nx.licensed, nx.refused = True, False
     nx.session.LicenseManager = NS(CheckPresence=lambda name: nx.licensed)

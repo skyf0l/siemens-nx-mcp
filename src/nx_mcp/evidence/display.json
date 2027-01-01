@@ -283,10 +283,10 @@
     "v2406": {
       "checks": 38,
       "nx_build": "2406.9160",
-      "recorded": "2026-12-31T15:45:51Z",
+      "recorded": "2027-01-01T18:33:47Z",
       "scenario": "acceptance/display/color_rule.json",
       "scenario_sha256": "a14337e4b7aa3081fdcd75e47b0a747457c4e25cd8a72423f743239d3d9c1ab6",
-      "source_sha256": "1db71bea3cb3fa0597e7967f66a86435cccdf63ec35304ce45446bd87c3ce7dc",
+      "source_sha256": "3738dda9fb889f09bdb4b354d978d2561ff944aecd770d07e668e10c21e3ec7e",
       "variants": [
         "attribute",
         "body",

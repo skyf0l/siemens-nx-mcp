@@ -3,10 +3,10 @@
     "v2406": {
       "checks": 39,
       "nx_build": "2406.9160",
-      "recorded": "2026-10-19T13:26:53Z",
+      "recorded": "2027-01-01T18:55:56Z",
       "scenario": "acceptance/optimization/strength.json",
       "scenario_sha256": "237d52683803d10ea8e62fed21c9cc6cd01b65b3b887aec3d932cfc8606f1ba4",
-      "source_sha256": "38c87ccd5fe466c58b26e6f3705a02c8305ff602a0939dbc28b61a8881c17e92",
+      "source_sha256": "c65c0d1a99f4f404c83e19ff8b8e273d74ab8faff59fb01d32197daa93e36bc3",
       "variants": []
     }
   },
@@ -50,10 +50,10 @@
     "v2406": {
       "checks": 71,
       "nx_build": "2406.9160",
-      "recorded": "2026-10-19T13:21:49Z",
+      "recorded": "2027-01-01T18:42:48Z",
       "scenario": "acceptance/optimization/bracket.json",
       "scenario_sha256": "ef7af9a8b5fab5636373538b83daecf84226af4fa7d2d28d1636f2b292f6f1ae",
-      "source_sha256": "20adaff2ad86bc12317266c224a2a688c8efcc56b5bbd50f3cfca83760fb651e",
+      "source_sha256": "d2873b24c2e4481d4378f6b9703574e2379f346eff989bd6c2defc3a7e73f1ff",
       "variants": []
     }
   },
@@ -72,10 +72,10 @@
     "v2406": {
       "checks": 61,
       "nx_build": "2406.9160",
-      "recorded": "2026-10-19T13:24:01Z",
+      "recorded": "2027-01-01T18:50:27Z",
       "scenario": "acceptance/optimization/environment.json",
       "scenario_sha256": "1ee4d459583eb8a1b932ed3080d01e3b247bac98f99526e5082a8ee158030b0b",
-      "source_sha256": "35d483b8e64f8b081458ac5cfce142689f180291c4c524ea8bab61eb7265522a",
+      "source_sha256": "941fbf43f45b4434aa3b49865ff1462b1c248fd2450a69a3ce23232c2a670dc2",
       "variants": []
     }
   },

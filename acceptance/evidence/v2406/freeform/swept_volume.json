@@ -9,9 +9,9 @@
   "nx_version": "v2406",
   "nx_build": "2406.9160",
   "sources": {
-    "nx_create_swept_volume": "8e964ec14841c0229b75007344d737e56e78fa738c0b99fdac4f77ad3a7cf614"
+    "nx_create_swept_volume": "3beaa5a45656b4bdb4ff9c57b368f1b643b1f516e312b9d081d0dc2d36a5c5c6"
   },
-  "recorded": "2026-10-19T10:48:29Z",
+  "recorded": "2027-01-01T18:34:58Z",
   "passed": true,
   "checks": 32,
   "failed_checks": 0,

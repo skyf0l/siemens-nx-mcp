@@ -26,7 +26,6 @@ HUES = (
     (0.55, 0.20, 0.75), (0.00, 0.75, 0.75), (0.95, 0.85, 0.10), (0.95, 0.40, 0.70),
     (0.55, 0.35, 0.15), (0.60, 0.85, 0.30), (0.10, 0.20, 0.50), (0.60, 0.60, 0.60),
 )  # fmt: skip
-UF_CYLINDER = 16  # UF AskFaceData type
 FACE_RULES = ("face_type", "cylinder_radius")
 FACE_TYPES = {  # NXOpen.Face.FaceType
     "Planar": "planar",
@@ -195,7 +194,7 @@ def _value(tx, part, obj, rule, title):
         native_type = result.enum_name(obj.SolidFaceType, tx.nx.Face.FaceType, FACE_TYPES, "other")
         return FACE_TYPES.get(native_type, "other")
     data = tx.uf.Modeling.AskFaceData(obj.Tag)
-    return round(float(data[4]), 6) if int(data[0]) == UF_CYLINDER else None
+    return round(float(data[4]), 6) if int(data[0]) == select.FACE_CYLINDER else None
 
 
 def _attribute(tx, body, title):

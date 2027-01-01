@@ -233,7 +233,7 @@ def _measure(tx, study, bodies) -> dict:
     return {
         "design_volume": design_volume,
         "volume": volume,
-        "design_mass": common.mass_of(design_body),
+        "design_mass": common.mass_of(tx, design_body),
         "cases": cases,
         "top": top,
         "kept": _kept(tx, study, bodies),

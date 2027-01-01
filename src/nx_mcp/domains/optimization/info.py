@@ -67,7 +67,7 @@ def describe(tx, feature) -> StudyInfo:
     # body is empty until solved); a solved body is lighter than the design space.
     fraction, bodies = common.solved_fraction(tx, feature, study)
     solved = fraction is not None and 0.0 < fraction < SOLVED_BELOW
-    design_mass = None if design is None else common.mass_of(design)
+    design_mass = None if design is None else common.mass_of(tx, design)
     target = common.target_mass(feature)
     return {
         "study": tx.ref(feature, kind="feature"),

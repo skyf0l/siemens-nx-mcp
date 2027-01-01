@@ -6,7 +6,7 @@ from types import SimpleNamespace as NS
 import pytest
 
 from nx_mcp.domains.drawing import dimension_kinds as kinds
-from nx_mcp.domains.drawing import fits
+from nx_mcp.domains.drawing import dimensions, fits
 from tests.kit import run
 from tests.unit.drawing.fakes import arc_edge, drawing_nx, install_eval, line_edge, make_view
 
@@ -615,3 +615,14 @@ def test_inch_dimensions_read_and_keep_a_period():
         assert no.error["code"] == "NX_UNSUPPORTED_OPTION", no
         assert no.error["field"] == "/format/decimal_separator"
         assert no.mutation_outcome == "not_started"
+
+
+def test_a_fit_nx_computes_otherwise_is_kept_with_a_warning(monkeypatch):
+    nx, d, ref = fit_nx()
+    table = dimensions._fit_expected
+    monkeypatch.setattr(dimensions, "_fit_expected",
+                        lambda *a: {k: v + 0.001 for k, v in table(*a).items()})  # fmt: skip
+    ok = run(nx, "nx_edit_dimension", dimension=ref, tolerance={"type": "fit", "hole": "H7"})
+    assert ok.ok and ok.data["tolerance"]["upper"] == pytest.approx(0.018), ok
+    assert [w["code"] for w in ok.warnings] == ["NX_NOTE", "NX_NOTE"]
+    assert "ISO 286" in ok.warnings[0]["message"]

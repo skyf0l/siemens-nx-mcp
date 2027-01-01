@@ -21,8 +21,8 @@
   "sources": {
     "nx_measure_mass": "e147ee82af4162849ac6d8f3f6daee0a21ff5784e6248894004dca3e2f66bcd8",
     "nx_export_mass_report": "f8a5b8bf2e47bc158680bfdf01a5efb8cba33449de37d259fc282c19fd8126d4",
-    "nx_find_geometry": "cb86ea8a9fb09b48c87c63830904a11beb15ba58f6dbe0f6e5d275a76cb652ab",
-    "nx_find_holes": "cb86ea8a9fb09b48c87c63830904a11beb15ba58f6dbe0f6e5d275a76cb652ab",
+    "nx_find_geometry": "3e4b27dad8d53fcf4e08ef929cbc61dbae55a8fcc9444b29c511b29da200e96b",
+    "nx_find_holes": "3e4b27dad8d53fcf4e08ef929cbc61dbae55a8fcc9444b29c511b29da200e96b",
     "nx_measure_wall_thickness": "e147ee82af4162849ac6d8f3f6daee0a21ff5784e6248894004dca3e2f66bcd8",
     "nx_analyze_faces": "e625f5aeb6c5ee6a73879d7e01013bfae95614be625b5853b49354331d6bdd4c",
     "nx_measure_section": "078edc2d90a13dfc88977c7ee193e41c8ddd0e9e1b9688bb5febb6be97c704b3",
@@ -31,7 +31,7 @@
     "nx_check_interference": "0659c8346d80cc2a0909ae1f4ebbff74183b47db1150a549bf5f43008a560f53",
     "nx_list_objects": "f121ee5583aa21377188381ebcc4aef07432d9255fde2ecfb9a729989309c3f5"
   },
-  "recorded": "2026-12-31T17:26:12Z",
+  "recorded": "2027-01-01T18:36:34Z",
   "passed": true,
   "checks": 52,
   "failed_checks": 0,

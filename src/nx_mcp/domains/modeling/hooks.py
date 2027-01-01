@@ -9,7 +9,6 @@ from nx_mcp.core.catalogue import deleter, lister, restorer
 from nx_mcp.core.errors import fail, native
 from nx_mcp.kit import expr, geom, model, result, select
 
-FACE_TYPES = {22: "plane", 16: "cylinder", 17: "cone", 18: "sphere", 19: "torus"}
 EDGE_TYPES = {"Linear": "line", "Circular": "circle", "Elliptical": "ellipse"}
 
 
@@ -41,8 +40,8 @@ def faces(tx, owner, owner_kind):
         for face in body.GetFaces():
             with native():
                 code = int(tx.uf.Modeling.AskFaceType(face.Tag))
-            extra = {"type": FACE_TYPES.get(code, "other")}
-            if code == 22:
+            extra = {"type": select.FACE_TYPES.get(code, "other")}
+            if code == select.FACE_PLANE:
                 _, point, direction = select.face_data(tx, face)
                 extra["details"] = {"point": point, "normal": geom.unit(direction)}
             found.append((face, "face", extra))

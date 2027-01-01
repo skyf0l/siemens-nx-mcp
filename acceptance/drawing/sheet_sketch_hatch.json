@@ -541,6 +541,43 @@
    }
   },
   {
+   "call": "nx_create_hatch",
+   "args": {
+    "boundary": [
+     "$lam.data.curves.0.curve.id",
+     "$lam.data.curves.1.curve.id",
+     "$lam.data.curves.2.curve.id",
+     "$lam.data.curves.3.curve.id"
+    ],
+    "pattern_name": "No Such Pattern"
+   },
+   "intent": "A pattern NX does not know is refused, not drawn as iron",
+   "expect": {
+    "error.code": "NX_NOT_FOUND",
+    "error.field": "/pattern_name",
+    "mutation_outcome": {
+     "matches": "^(not_started|rolled_back)$"
+    }
+   }
+  },
+  {
+   "call": "nx_create_hatch",
+   "args": {
+    "boundary": [
+     "$lam.data.curves.0.curve.id",
+     "$lam.data.curves.1.curve.id",
+     "$lam.data.curves.2.curve.id",
+     "$lam.data.curves.3.curve.id"
+    ],
+    "pattern_name": "Steel"
+   },
+   "intent": "A pattern by NX's own name",
+   "expect": {
+    "mutation_outcome": "committed",
+    "data.pattern": "steel"
+   }
+  },
+  {
    "call": "nx_capture_view",
    "args": {
     "sheet": "$sh.data.sheet.id",

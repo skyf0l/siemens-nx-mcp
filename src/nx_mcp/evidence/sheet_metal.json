@@ -46,10 +46,10 @@
     "v2406": {
       "checks": 29,
       "nx_build": "2406.9160",
-      "recorded": "2026-12-31T17:06:44Z",
+      "recorded": "2027-01-01T18:32:21Z",
       "scenario": "acceptance/sheet_metal/flexible_cable.json",
       "scenario_sha256": "15b5a9a04bb7f18b1a338b9f5aec863e834950fdaae2cbe011254bdc645b8706",
-      "source_sha256": "f283d6b1e66f21ea9b15c821189f44b7732313ab5a92a5d8cb04a31a78815ed7",
+      "source_sha256": "bc93addb312f878ac5b11739d745e21fb5611628500bb3c5c6bd252c6ec16651",
       "variants": []
     }
   },
@@ -82,10 +82,10 @@
     "v2406": {
       "checks": 4,
       "nx_build": "2406.9160",
-      "recorded": "2027-01-01T00:51:14Z",
+      "recorded": "2027-01-01T18:48:20Z",
       "scenario": "acceptance/sheet_metal/variational_flange.json",
       "scenario_sha256": "5a69511bc0b44ce15807722e79c196c45e7a741cdb8ac6f4676301d77420cd28",
-      "source_sha256": "dff8fe06299f8d78c89dfa0a7bd377e9637f14679f9785730703e1295fba7756",
+      "source_sha256": "618b1374fa920079eb2f90fe321fa85a374ff7434a41971caf5a47bc64a4e66d",
       "variants": [
         "advanced_flange",
         "bead",

@@ -81,7 +81,7 @@ def _axis(tx, body):
     axis (None when it has neither)."""
     for face in body.GetFaces():
         kind, point, direction = select.face_data(tx, face)
-        if kind in (16, 17) and geom.norm(direction) > 1e-12:
+        if kind in (select.FACE_CYLINDER, select.FACE_CONE) and geom.norm(direction) > 1e-12:
             return point, geom.unit(direction)
     return None
 

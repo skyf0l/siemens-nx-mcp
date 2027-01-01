@@ -24,7 +24,6 @@ from nx_mcp.kit import bodies as kbodies
 from nx_mcp.kit import builders, curve, geom, readback, select, units
 
 StringRef = Annotated[str, RefTo("curve", "edge", doc="Curve or edge 'c:7'/'e:21'")]
-FACE_PLANE = 22
 
 
 class BoundedPlaneData(common.SheetData):
@@ -164,7 +163,7 @@ def nx_create_bounded_plane(
     out = common.result_of(tx, feature, bodies)
     kbodies.expect_sound(tx, bodies)
     faces = [f for x in bodies for f in x.GetFaces()]
-    planar = all(select.face_data(tx, f)[0] == FACE_PLANE for f in faces)
+    planar = all(select.face_data(tx, f)[0] == select.FACE_PLANE for f in faces)
     readback.expect(planar and out["sheet"], "planar", "NX built no planar sheet",
                     faces=len(faces))  # fmt: skip
     readback.expect(out["area"] > 0, "area", "The bounded plane has no area", area=out["area"])

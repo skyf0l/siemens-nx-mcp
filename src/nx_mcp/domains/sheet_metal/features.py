@@ -1082,7 +1082,6 @@ MAKES_BODY = ("from_solid", "flat_solid")  # a new body next to the input body
 FLANGES = ("flange", "advanced_flange", "variational_flange")
 NEW_BENDS = {"flange": 1, "advanced_flange": 1, "variational_flange": 1, "bend": 1, "jog": 2,
              "bridge_bend": 2}  # fmt: skip
-UF_BLEND = 23  # UF AskFaceData type: a variational flange's bend faces
 KEEPS_BENDS = ("three_bend_corner", "bend_taper", "bulge_relief", "bead", "solid_punch")
 VOLUME = {
     "advanced_flange": "more",
@@ -1173,7 +1172,7 @@ def _verify_unlisted_flange(tx, i, feature):
         radius = part_defaults.part_length(tx, "bend_radius")
     if radius is not None:
         radius = float(radius)
-        round_ = [f for f in frames if f["type"] in (readback.CYLINDER, UF_BLEND)
+        round_ = [f for f in frames if f["type"] in (readback.CYLINDER, select.FACE_BLEND)
                   and abs(f["radius"] - radius) <= 1e-6 * max(1.0, radius)]  # fmt: skip
         readback.expect(len(round_) >= len(i.edges), "bend_count",
                         f"NX added {len(round_)} bends of radius {radius:g}, not {len(i.edges)}",
