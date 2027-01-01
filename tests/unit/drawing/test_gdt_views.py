@@ -253,3 +253,37 @@ def test_a_pmi_datum_license_refusal_is_not_remembered_for_the_whole_variant(mon
     finally:
         evidence.forget_licenses()
     assert nx.live_builders == 0
+
+
+@pytest.mark.parametrize(
+    ("values", "places"),
+    [({"tolerance": 0.05 / 25.4}, 7), ({"tolerance": 0.1, "projected_height": 5.25}, 2)],
+)
+def test_the_shown_places_cover_every_value_and_stay_few(values, places):
+    """0.05 mm in an inch part is 0.0019685...: 8 places at most; the height shows too."""
+    nx = gdt_nx()
+    ok = run(nx, "nx_create_gdt", kind="view_fcf",
+             frame={"characteristic": "position", **values},
+             **view_args(nx, nx.hole, [150, 120]))  # fmt: skip
+    assert ok.ok, ok
+    made = next(b for b in nx.builders if b.kind == "DraftingFeatureControlFrameBuilder")
+    assert made.Style.SymbolStyle.AnnotationSymbolValuePrecision == places
+
+
+def test_a_frame_is_made_where_nx_has_no_such_style():
+    """NX 2406: SymbolStyleBuilder has no AnnotationSymbolValuePrecision."""
+    nx = gdt_nx()
+    annotations = nx.part.Annotations
+    create = annotations.CreateDraftingFeatureControlFrameBuilder
+
+    def older(existing):
+        b = create(existing)
+        if existing is None:
+            b.Style = NS(SymbolStyle=NS())
+        return b
+
+    annotations.CreateDraftingFeatureControlFrameBuilder = older
+    frame = {"characteristic": "flatness", "tolerance": 0.05}
+    ok = run(nx, "nx_create_gdt", kind="view_fcf", frame=frame,
+             **view_args(nx, nx.hole, [150, 120]))  # fmt: skip
+    assert ok.ok, ok

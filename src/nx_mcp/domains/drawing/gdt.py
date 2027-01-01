@@ -56,6 +56,7 @@ from nx_mcp.domains.drawing.common import (
     update,
     verify_origin,
 )
+from nx_mcp.domains.drawing.dimensions import decimals_of
 from nx_mcp.kit import args, builders, drawing, geom, readback, result, select
 
 Characteristic = Literal[
@@ -256,10 +257,12 @@ def _configure_frame(tx, b, frame, letters):
     text = format(Decimal(repr(float(frame["tolerance"]))), "f")  # 0.00005, never 5e-05
     row.ToleranceValue = text
     # NX rounds the shown value to the style's precision (ASME metric: 1 place, so 0.05 shows
-    # 0.1) while the builder keeps the value: show every place the tolerance has.
-    places = len(text.partition(".")[2].rstrip("0"))
-    if places:
-        b.Style.SymbolStyle.AnnotationSymbolValuePrecision = places
+    # 0.1) while the builder keeps the value: show every place the frame's values have. NX 2406
+    # has no such style.
+    places = max(decimals_of(frame["tolerance"]), decimals_of(frame.get("projected_height") or 0))
+    style = b.Style.SymbolStyle
+    if places and hasattr(style, "AnnotationSymbolValuePrecision"):
+        style.AnnotationSymbolValuePrecision = places
     row.MaterialModifier = getattr(
         data.ToleranceMaterialModifier, MATERIAL[frame.get("material", "none")]
     )
