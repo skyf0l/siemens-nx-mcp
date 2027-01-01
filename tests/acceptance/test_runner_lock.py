@@ -19,10 +19,18 @@ from tests.acceptance.test_runner import SCENARIO, FakeNX
 
 
 def lock_state(workspace):
-    try:
-        return json.loads((workspace / ".nx-mcp" / "dev.lock").read_text(encoding="utf-8"))
-    except OSError:
-        return None
+    """The lock file's content, None without one. On Windows a read while the heartbeat
+    replaces the file raises PermissionError for a moment: read again."""
+    deadline = time.monotonic() + 2
+    while True:
+        try:
+            return json.loads((workspace / ".nx-mcp" / "dev.lock").read_text(encoding="utf-8"))
+        except FileNotFoundError:
+            return None
+        except PermissionError:
+            if time.monotonic() > deadline:
+                raise
+            time.sleep(0.01)
 
 
 class WatchedNX(FakeNX):
@@ -108,7 +116,10 @@ async def test_a_run_stops_when_its_lock_was_taken(setup, capsys):
     def steal(method, params):
         if method == "nx_create_part":
             stolen = {"owner": "other", "acquired_at": time.time(), "refreshed_at": time.time()}
-            (workspace / ".nx-mcp" / "dev.lock").write_text(json.dumps(stolen))
+            dev_lock = runner.DevLock(workspace, "other").module
+            path = dev_lock.lock_path(str(workspace))
+            with dev_lock.guard(path):  # as a real takeover: never amid a heartbeat's refresh
+                dev_lock.write(path, stolen)
 
     setup["nx"].on_call = steal
     code = await runner.run(
@@ -119,7 +130,9 @@ async def test_a_run_stops_when_its_lock_was_taken(setup, capsys):
         beside_engineer=True,
     )
     assert code == 1
-    assert "ABORTED before acceptance/modeling/two.json" in capsys.readouterr().out
+    out = capsys.readouterr().out
+    assert "ABORTED during acceptance/modeling/one.json, no evidence written" in out
+    assert not list(setup["evidence"].rglob("*.json"))
     assert [m for m, _ in setup["nx"].calls].count("nx_create_part") == 1
     assert lock_state(workspace)["owner"] == "other"  # never released or re-acquired
 
@@ -160,15 +173,16 @@ async def test_calls_of_one_owner_are_one_caller(setup):
 
 def test_the_heartbeat_keeps_the_lock_fresh_and_notices_a_takeover(tmp_path):
     lock = runner.DevLock(tmp_path, "tester", wait=0, beat=0.02, echo=None)
+    dev_lock = lock.module
     with lock:
-        data = json.loads(lock.path.read_text())
-        data["refreshed_at"] = 0
-        lock.path.write_text(json.dumps(data))
+        with dev_lock.guard(lock.path):  # never amid a heartbeat's refresh
+            dev_lock.write(lock.path, {**dev_lock.load(lock.path), "refreshed_at": 0})
         deadline = time.monotonic() + 5
         while time.monotonic() < deadline and lock_state(tmp_path)["refreshed_at"] == 0:
             time.sleep(0.02)
         assert time.time() - lock_state(tmp_path)["refreshed_at"] < 5
-        lock.path.write_text(json.dumps({"owner": "other", "refreshed_at": time.time()}))
+        with dev_lock.guard(lock.path):
+            dev_lock.write(lock.path, {"owner": "other", "refreshed_at": time.time()})
         deadline = time.monotonic() + 5
         while time.monotonic() < deadline and lock.lost is None:
             time.sleep(0.02)

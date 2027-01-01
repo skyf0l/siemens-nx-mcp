@@ -23,15 +23,15 @@
   "nx_version": "v2406",
   "nx_build": "2406.9160",
   "sources": {
-    "nx_create_sketch_constraints": "a2cc3f7598e5bc9a984964b27b0ca5d31d2d6794f7b9bac05461ffd074af3234",
-    "nx_create_sketch_dimensions": "a2cc3f7598e5bc9a984964b27b0ca5d31d2d6794f7b9bac05461ffd074af3234",
-    "nx_create_sketch_corner": "c904cd0c54b554fb255c8177a15e44ecadc3388d8f76eaeafacd9be4540ba6f9",
-    "nx_create_sketch_copy": "c904cd0c54b554fb255c8177a15e44ecadc3388d8f76eaeafacd9be4540ba6f9",
-    "nx_create_sketch_curves": "610671a01fd9348b8e5a77d9b81aa984a0bdb58bf1bac430cff0bd5040afe532",
-    "nx_edit_sketch_curves": "610671a01fd9348b8e5a77d9b81aa984a0bdb58bf1bac430cff0bd5040afe532",
-    "nx_create_sketch_projection": "c904cd0c54b554fb255c8177a15e44ecadc3388d8f76eaeafacd9be4540ba6f9"
+    "nx_create_sketch_constraints": "d4f98ad0e12f2fcad375805ccbc5257cc2a22f92cd4b3bbdc976386bd5f86782",
+    "nx_create_sketch_dimensions": "d4f98ad0e12f2fcad375805ccbc5257cc2a22f92cd4b3bbdc976386bd5f86782",
+    "nx_create_sketch_corner": "12fbf0c60823215e2858a490ff4d702d3992533d8be9e7192acf44acc1b72cd4",
+    "nx_create_sketch_copy": "12fbf0c60823215e2858a490ff4d702d3992533d8be9e7192acf44acc1b72cd4",
+    "nx_create_sketch_curves": "64c0cf0e7f485ef391470c857cd691722585f821a333a9e26c0a68c74e3375ef",
+    "nx_edit_sketch_curves": "64c0cf0e7f485ef391470c857cd691722585f821a333a9e26c0a68c74e3375ef",
+    "nx_create_sketch_projection": "12fbf0c60823215e2858a490ff4d702d3992533d8be9e7192acf44acc1b72cd4"
   },
-  "recorded": "2026-10-19T12:16:34Z",
+  "recorded": "2027-01-01T18:10:53Z",
   "passed": true,
   "checks": 38,
   "failed_checks": 0,

@@ -1,0 +1,420 @@
+{
+ "covers": {
+  "nx_create_subdivision_sweep": [
+   "tube",
+   "revolve",
+   "loft",
+   "sweep"
+  ]
+ },
+ "fixture": null,
+ "part": "new",
+ "steps": [
+  {
+   "call": "nx_create_part",
+   "setup": true,
+   "args": {
+    "path": "$part",
+    "units": "mm"
+   }
+  },
+  {
+   "call": "nx_create_subdivision_sweep",
+   "intent": "A closed square tube along a bent path",
+   "args": {
+    "shape": "tube",
+    "path": [
+     [
+      0,
+      0,
+      0
+     ],
+     [
+      0,
+      0,
+      80
+     ],
+     [
+      60,
+      0,
+      120
+     ]
+    ],
+    "size": 20
+   },
+   "expect": {
+    "mutation_outcome": "committed",
+    "data.cage.open_edges": 0,
+    "data.sheet": false,
+    "data.cage.vertices": 12
+   }
+  },
+  {
+   "call": "nx_create_subdivision_sweep",
+   "intent": "An open tube of 6 sides has 6 open edges at both ends",
+   "args": {
+    "shape": "tube",
+    "path": [
+     [
+      200,
+      0,
+      0
+     ],
+     [
+      200,
+      0,
+      100
+     ]
+    ],
+    "size": 20,
+    "sides": 6,
+    "caps": "open"
+   },
+   "expect": {
+    "mutation_outcome": "committed",
+    "data.cage.open_edges": 12,
+    "data.sheet": true,
+    "data.cage.vertices": 12,
+    "data.cage.faces": 6
+   }
+  },
+  {
+   "call": "nx_create_subdivision_sweep",
+   "intent": "3 points in 8 steps round Z: 24 vertices, 16 faces, 30 mm out at the widest",
+   "args": {
+    "shape": "revolve",
+    "sections": [
+     [
+      [
+       20,
+       0,
+       0
+      ],
+      [
+       30,
+       0,
+       20
+      ],
+      [
+       20,
+       0,
+       50
+      ]
+     ]
+    ],
+    "axis": "z",
+    "segments": 8
+   },
+   "expect": {
+    "mutation_outcome": "committed",
+    "data.cage.vertices": 24,
+    "data.cage.faces": 16,
+    "data.cage.open_edges": 16,
+    "data.cage.bounds.min": {
+     "close": [
+      -30,
+      -30,
+      0
+     ],
+     "tol": 0.05
+    },
+    "data.cage.bounds.max": {
+     "close": [
+      30,
+      30,
+      50
+     ],
+     "tol": 0.05
+    }
+   }
+  },
+  {
+   "call": "nx_create_subdivision_sweep",
+   "intent": "A quarter turn in 2 steps: 9 vertices, 4 faces",
+   "args": {
+    "shape": "revolve",
+    "sections": [
+     [
+      [
+       20,
+       0,
+       200
+      ],
+      [
+       30,
+       0,
+       220
+      ],
+      [
+       20,
+       0,
+       250
+      ]
+     ]
+    ],
+    "axis": "z",
+    "angle": 90,
+    "segments": 2
+   },
+   "expect": {
+    "mutation_outcome": "committed",
+    "data.cage.vertices": 9,
+    "data.cage.faces": 4,
+    "data.cage.open_edges": 8
+   }
+  },
+  {
+   "call": "nx_create_subdivision_sweep",
+   "intent": "Three squares, two rows between each: 5 rings of 4",
+   "args": {
+    "shape": "loft",
+    "closed": true,
+    "segments": 2,
+    "sections": [
+     [
+      [
+       400,
+       0,
+       0
+      ],
+      [
+       440,
+       0,
+       0
+      ],
+      [
+       440,
+       40,
+       0
+      ],
+      [
+       400,
+       40,
+       0
+      ]
+     ],
+     [
+      [
+       400,
+       0,
+       30
+      ],
+      [
+       440,
+       0,
+       30
+      ],
+      [
+       440,
+       40,
+       30
+      ],
+      [
+       400,
+       40,
+       30
+      ]
+     ],
+     [
+      [
+       400,
+       0,
+       80
+      ],
+      [
+       440,
+       0,
+       80
+      ],
+      [
+       440,
+       40,
+       80
+      ],
+      [
+       400,
+       40,
+       80
+      ]
+     ]
+    ]
+   },
+   "expect": {
+    "mutation_outcome": "committed",
+    "data.cage.vertices": 20,
+    "data.cage.faces": 16,
+    "data.cage.open_edges": 8,
+    "data.cage.bounds.min": {
+     "close": [
+      400,
+      0,
+      0
+     ],
+     "tol": 0.01
+    },
+    "data.cage.bounds.max": {
+     "close": [
+      440,
+      40,
+      80
+     ],
+     "tol": 0.01
+    }
+   }
+  },
+  {
+   "call": "nx_create_subdivision_sweep",
+   "intent": "A square along a straight path of 2 spans",
+   "args": {
+    "shape": "sweep",
+    "closed": true,
+    "sections": [
+     [
+      [
+       600,
+       0,
+       0
+      ],
+      [
+       640,
+       0,
+       0
+      ],
+      [
+       640,
+       40,
+       0
+      ],
+      [
+       600,
+       40,
+       0
+      ]
+     ]
+    ],
+    "path": [
+     [
+      620,
+      20,
+      0
+     ],
+     [
+      620,
+      20,
+      40
+     ],
+     [
+      620,
+      20,
+      100
+     ]
+    ]
+   },
+   "expect": {
+    "mutation_outcome": "committed",
+    "data.cage.vertices": 12,
+    "data.cage.faces": 8,
+    "data.cage.open_edges": 8,
+    "data.cage.bounds.min": {
+     "close": [
+      600,
+      0,
+      0
+     ],
+     "tol": 0.01
+    },
+    "data.cage.bounds.max": {
+     "close": [
+      640,
+      40,
+      100
+     ],
+     "tol": 0.01
+    }
+   }
+  },
+  {
+   "call": "nx_create_subdivision_sweep",
+   "intent": "One section is no loft",
+   "args": {
+    "shape": "loft",
+    "sections": [
+     [
+      [
+       0,
+       0,
+       0
+      ],
+      [
+       40,
+       0,
+       0
+      ],
+      [
+       40,
+       40,
+       0
+      ],
+      [
+       0,
+       40,
+       0
+      ]
+     ]
+    ]
+   },
+   "expect": {
+    "ok": false,
+    "error.code": "NX_INVALID_ARGUMENT",
+    "mutation_outcome": "not_started",
+    "error.field": "/sections"
+   }
+  },
+  {
+   "call": "nx_create_subdivision_sweep",
+   "intent": "A section on the axis",
+   "args": {
+    "shape": "revolve",
+    "sections": [
+     [
+      [
+       0,
+       0,
+       0
+      ],
+      [
+       40,
+       0,
+       0
+      ],
+      [
+       40,
+       40,
+       0
+      ],
+      [
+       0,
+       40,
+       0
+      ]
+     ]
+    ],
+    "axis": "z"
+   },
+   "expect": {
+    "ok": false,
+    "error.code": "NX_WRONG_GEOMETRY",
+    "mutation_outcome": "not_started",
+    "error.field": "/sections/0/0"
+   }
+  },
+  {
+   "call": "nx_check_model",
+   "intent": "The part holds up",
+   "args": {},
+   "expect": {
+    "data.healthy": true
+   }
+  }
+ ]
+}

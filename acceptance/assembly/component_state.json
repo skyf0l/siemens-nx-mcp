@@ -1,0 +1,32 @@
+{
+ "covers": {"nx_get_component": [], "nx_set_component_quantity": ["integer", "real", "as_required", "keep"], "nx_set_component_suppression": ["expression", "release"]},
+ "part": "new",
+ "steps": [
+  {"call": "nx_create_part", "setup": true, "args": {"path": "$run/cs/cs_plate.prt", "units": "mm"}},
+  {"call": "nx_create_primitive", "setup": true, "args": {"part": "cs_plate", "length": 100, "width": 80, "height": 10}},
+  {"call": "nx_save_part", "setup": true, "args": {"part": "cs_plate"}},
+  {"call": "nx_create_part", "setup": true, "args": {"path": "$run/cs/cs_guard.prt", "units": "mm"}},
+  {"call": "nx_create_primitive", "setup": true, "args": {"part": "cs_guard", "length": 20, "width": 20, "height": 20}},
+  {"call": "nx_save_part", "setup": true, "args": {"part": "cs_guard"}},
+  {"call": "nx_create_part", "setup": true, "args": {"path": "$part", "units": "mm"}},
+  {"call": "nx_create_component", "setup": true, "save": "PLATE", "args": {"part": "$part", "path": "$run/cs/cs_plate.prt", "name": "PLATE"}},
+  {"call": "nx_create_component", "setup": true, "save": "GUARD", "args": {"part": "$part", "path": "$run/cs/cs_guard.prt", "name": "GUARD", "pose": {"translation": [10, 20, 30], "rotation": {"axis": "z", "angle": 90}}}},
+  {"call": "nx_get_component", "args": {"component": "$GUARD.data.component.id"}, "expect": {"data.component.path": "GUARD", "data.component.translation": {"close": [10, 20, 30], "tol": 1e-06}, "data.component.rotation": {"close": [[0, -1, 0], [1, 0, 0], [0, 0, 1]], "tol": 1e-06}, "data.parent": null, "data.child_count": 0, "data.load_state": "fully_loaded", "data.fixed": false, "data.degrees_of_freedom.solved": true, "data.degrees_of_freedom.translational": 3, "data.degrees_of_freedom.rotational": 3, "data.constraint_count": 0, "data.quantity.type": "none", "data.non_geometric": false, "data.suppression.state": "unsuppressed", "data.position_override.type": "none", "data.unread": {"count": 0}}},
+  {"call": "nx_create_assembly_constraint", "setup": true, "args": {"type": "fix", "component": "$PLATE.data.component.id"}},
+  {"call": "nx_get_component", "args": {"component": "$PLATE.data.component.id", "include": ["freedom", "constraints"]}, "expect": {"data.fixed": true, "data.degrees_of_freedom.translational": 0, "data.degrees_of_freedom.rotational": 0, "data.constraint_count": 1, "data.constraints.0.type": "fix"}},
+  {"call": "nx_set_component_quantity", "args": {"components": ["$GUARD.data.component.id"], "kind": "integer", "value": 2.5}, "expect": {"error.code": "NX_INVALID_ARGUMENT", "error.field": "/value", "mutation_outcome": "not_started"}},
+  {"call": "nx_set_component_quantity", "args": {"components": ["$GUARD.data.component.id", "$PLATE.data.component.id"], "kind": "integer", "value": 4}, "expect": {"mutation_outcome": "committed", "data.components": {"count": 2}, "data.components.0.quantity.type": "integer", "data.components.0.quantity.value": {"close": 4, "tol": 1e-06}, "data.components.0.previous.type": "none", "data.components.1.quantity.value": {"close": 4, "tol": 1e-06}}},
+  {"call": "nx_set_component_quantity", "args": {"components": ["$GUARD.data.component.id"], "kind": "real", "value": 0.25, "units": "kg"}, "expect": {"mutation_outcome": "committed", "data.components.0.quantity.type": "real", "data.components.0.quantity.value": {"close": 0.25, "tol": 1e-09}, "data.components.0.quantity.units": "kg", "data.components.0.previous.value": {"close": 4, "tol": 1e-06}}},
+  {"call": "nx_set_component_quantity", "args": {"components": ["$GUARD.data.component.id"], "kind": "as_required"}, "expect": {"mutation_outcome": "committed", "data.components.0.quantity.type": "as_required", "data.components.0.quantity.value": null}},
+  {"call": "nx_set_component_quantity", "args": {"components": ["$GUARD.data.component.id"], "kind": "keep", "non_geometric": true}, "expect": {"mutation_outcome": "committed", "data.components.0.non_geometric": true, "data.components.0.quantity.type": "as_required"}},
+  {"call": "nx_list_components", "save": "all", "args": {"part": "$part", "include_poses": true}, "expect": {"data.items": {"count": 2}, "data.items.0.path": "GUARD", "data.items.0.non_geometric": true, "data.items.0.translation": {"close": [10, 20, 30], "tol": 1e-06}, "data.items.1.path": "PLATE"}},
+  {"call": "nx_set_component_quantity", "args": {"components": ["$all.data.items.0.id"], "kind": "keep", "non_geometric": false}, "expect": {"mutation_outcome": "committed", "data.components.0.non_geometric": false}},
+  {"call": "nx_set_component_suppression", "args": {"components": ["$all.data.items.0.id"], "action": "expression", "expression": "has_guard"}, "expect": {"error.code": "NX_NOT_FOUND", "error.field": "/expression", "mutation_outcome": "not_started"}},
+  {"call": "nx_set_expression", "setup": true, "args": {"part": "$part", "name": "has_guard", "formula": "0", "units": "unitless"}},
+  {"call": "nx_set_component_suppression", "args": {"components": ["$all.data.items.0.id"], "action": "expression", "expression": "has_guard"}, "expect": {"mutation_outcome": "committed", "data.components.0.arrangements": {"count": 1}, "data.components.0.arrangements.0.state": "suppressed", "data.components.0.arrangements.0.expression.value": {"close": 0, "tol": 1e-06}}},
+  {"call": "nx_set_expression", "setup": true, "args": {"part": "$part", "name": "has_guard", "formula": "1"}},
+  {"call": "nx_get_component", "args": {"component": "$all.data.items.0.id", "include": ["suppression"]}, "expect": {"data.suppression.state": "unsuppressed", "data.suppression.expression.value": {"close": 1, "tol": 1e-06}, "data.component.translation": {"close": [10, 20, 30], "tol": 1e-06}}},
+  {"call": "nx_set_component_suppression", "args": {"components": ["$all.data.items.0.id"], "action": "release"}, "expect": {"mutation_outcome": "committed", "data.components.0.arrangements.0.expression": null}},
+  {"call": "nx_set_component_suppression", "args": {"components": ["$all.data.items.0.id"], "action": "release"}, "expect": {"error.code": "NX_INVALID_ARGUMENT", "error.field": "/components", "mutation_outcome": "not_started"}}
+ ]
+}

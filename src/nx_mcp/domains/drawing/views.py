@@ -63,6 +63,7 @@ from nx_mcp.domains.drawing.common import (
 from nx_mcp.domains.drawing.view_kinds import EdgePoint
 from nx_mcp.domains.drawing.view_settings import HIDDEN_LINES_DOC
 from nx_mcp.kit import (
+    bodies,
     builders,
     drawing,
     geom,
@@ -558,6 +559,12 @@ def _sheet(tx, sheet_ref):
     return sheet_of(tx, sheet_ref, "/sheet")
 
 
+def formed_bodies(part) -> list:
+    """The part's bodies without those a Flat Pattern made: a sheet-metal part keeps them beside
+    its formed body, and a model view does not draw them."""
+    return [b for b in part.Bodies if not bodies.is_flat_pattern(b)]
+
+
 def _create_base(tx, sheet_ref, orientation, body_ref, explosion_ref, position, scale):
     with tx.checks():
         target_sheet = _sheet(tx, sheet_ref)
@@ -571,8 +578,11 @@ def _create_base(tx, sheet_ref, orientation, body_ref, explosion_ref, position, 
             if explosion_ref is not None:
                 fail("NX_INVALID_ARGUMENT", "explosion needs an assembly", field="/explosion")
             if body_ref is not None:
-                select.resolve(tx, body_ref, "body", field="/body", work_part=True)
-            count = len(list(part.Bodies))
+                chosen = select.resolve(tx, body_ref, "body", field="/body", work_part=True)
+                if bodies.is_flat_pattern(chosen):
+                    fail("NX_WRONG_GEOMETRY", "This is a Flat Pattern body: omit body to draw the "
+                         "formed one, or use type flat_pattern", field="/body")  # fmt: skip
+            count = len(formed_bodies(part))
             if count != 1:
                 fail(
                     "NX_UNSUPPORTED_OPTION",
@@ -724,8 +734,9 @@ def _create_projected(tx, parent_ref, direction, orientation, spacing, position)
         if position is None:
             readback.expect_close(measured, gap, "gap", 10 * tol)
         elif abs(float(position[1 - k]) - center[1 - k]) > tol:
+            kept = drawing.position(view)[1 - k]
             tx.warn("NX_UPDATE_WARNING", f"A {direction} projected view stays aligned with its "
-                    f"parent: {'yx'[k]} = {center[1 - k]:g}, not {position[1 - k]:g}")  # fmt: skip
+                    f"parent: {'yx'[k]} = {kept:g}, not {position[1 - k]:g}")  # fmt: skip
         if exploded:
             _set_explosion(tx, view, exploded)
         _construction(tx, view)

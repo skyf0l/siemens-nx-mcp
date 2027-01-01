@@ -1,0 +1,188 @@
+{
+ "covers": {
+  "nx_create_facet_offset": [],
+  "nx_edit_facet_faces": [
+   "divide",
+   "merge"
+  ]
+ },
+ "fixture": null,
+ "part": "new",
+ "steps": [
+  {
+   "call": "nx_create_part",
+   "setup": true,
+   "args": {
+    "path": "$part",
+    "units": "mm"
+   }
+  },
+  {
+   "call": "nx_upload_file",
+   "setup": true,
+   "args": {
+    "path": "$run/facet_offset_box.stl",
+    "content": "solid mesh\nfacet normal 0 0 0\nouter loop\nvertex 0 0 0\nvertex 0 20 0\nvertex 40 20 0\nendloop\nendfacet\nfacet normal 0 0 0\nouter loop\nvertex 0 0 0\nvertex 40 20 0\nvertex 40 0 0\nendloop\nendfacet\nfacet normal 0 0 0\nouter loop\nvertex 0 0 10\nvertex 40 0 10\nvertex 40 20 10\nendloop\nendfacet\nfacet normal 0 0 0\nouter loop\nvertex 0 0 10\nvertex 40 20 10\nvertex 0 20 10\nendloop\nendfacet\nfacet normal 0 0 0\nouter loop\nvertex 0 0 0\nvertex 40 0 0\nvertex 40 0 10\nendloop\nendfacet\nfacet normal 0 0 0\nouter loop\nvertex 0 0 0\nvertex 40 0 10\nvertex 0 0 10\nendloop\nendfacet\nfacet normal 0 0 0\nouter loop\nvertex 0 20 0\nvertex 0 20 10\nvertex 40 20 10\nendloop\nendfacet\nfacet normal 0 0 0\nouter loop\nvertex 0 20 0\nvertex 40 20 10\nvertex 40 20 0\nendloop\nendfacet\nfacet normal 0 0 0\nouter loop\nvertex 0 0 0\nvertex 0 0 10\nvertex 0 20 10\nendloop\nendfacet\nfacet normal 0 0 0\nouter loop\nvertex 0 0 0\nvertex 0 20 10\nvertex 0 20 0\nendloop\nendfacet\nfacet normal 0 0 0\nouter loop\nvertex 40 0 0\nvertex 40 20 0\nvertex 40 20 10\nendloop\nendfacet\nfacet normal 0 0 0\nouter loop\nvertex 40 0 0\nvertex 40 20 10\nvertex 40 0 10\nendloop\nendfacet\nendsolid mesh\n"
+   }
+  },
+  {
+   "call": "nx_import_mesh",
+   "setup": true,
+   "save": "m",
+   "args": {
+    "path": "$run/facet_offset_box.stl",
+    "units": "mm"
+   }
+  },
+  {
+   "call": "nx_create_facet_offset",
+   "intent": "All sides out by 1: 2800 of area plus edges, 42 x 22 x 12 - 8000 = 3088 with sharp corners",
+   "args": {
+    "body": "$m.data.bodies.0.body.id",
+    "distance": 1,
+    "copy": true
+   },
+   "expect": {
+    "mutation_outcome": "committed",
+    "data.offset_area": {
+     "close": 2800,
+     "tol": 0.01
+    },
+    "data.volume_change": {
+     "close": 2950,
+     "tol": 200
+    },
+    "data.after.closed": true
+   }
+  },
+  {
+   "call": "nx_create_facet_offset",
+   "intent": "All sides in by 1: 38 x 18 x 8 = 5472 is 2528 less",
+   "args": {
+    "body": "$m.data.bodies.0.body.id",
+    "distance": -1,
+    "copy": true
+   },
+   "expect": {
+    "mutation_outcome": "committed",
+    "data.volume_change": {
+     "close": -2528,
+     "tol": 100
+    },
+    "data.after.closed": true
+   }
+  },
+  {
+   "call": "nx_edit_facet_faces",
+   "intent": "The flat top becomes its own face of 40 x 20",
+   "save": "top",
+   "args": {
+    "body": "$m.data.bodies.0.body.id",
+    "method": "divide",
+    "point": [
+     20,
+     10,
+     10
+    ]
+   },
+   "expect": {
+    "mutation_outcome": "committed",
+    "data.before.faces": 1,
+    "data.after.faces": 2,
+    "data.after.facets": 12,
+    "data.face_facets": 2,
+    "data.face_area": {
+     "close": 800,
+     "tol": 0.01
+    }
+   }
+  },
+  {
+   "call": "nx_create_facet_offset",
+   "intent": "The top alone up by 2: 800 x 2",
+   "args": {
+    "body": "$top.data.body.id",
+    "distance": 2,
+    "faces": [
+     "$top.data.face.id"
+    ],
+    "copy": true
+   },
+   "expect": {
+    "mutation_outcome": "committed",
+    "data.offset_area": {
+     "close": 800,
+     "tol": 0.01
+    },
+    "data.volume_change": {
+     "close": 1600,
+     "tol": 20
+    }
+   }
+  },
+  {
+   "call": "nx_create_facet_offset",
+   "intent": "Nothing to move",
+   "args": {
+    "body": "$m.data.bodies.0.body.id",
+    "distance": 0
+   },
+   "expect": {
+    "ok": false,
+    "error.code": "NX_INVALID_ARGUMENT",
+    "error.field": "/distance",
+    "mutation_outcome": "not_started"
+   }
+  },
+  {
+   "call": "nx_find_geometry",
+   "setup": true,
+   "save": "faces",
+   "args": {
+    "owner": "$top.data.body.id",
+    "kind": "face"
+   }
+  },
+  {
+   "call": "nx_edit_facet_faces",
+   "intent": "Both faces become one again",
+   "args": {
+    "body": "$top.data.body.id",
+    "method": "merge",
+    "faces": [
+     "$faces.data.items.0.id",
+     "$faces.data.items.1.id"
+    ]
+   },
+   "expect": {
+    "mutation_outcome": "committed",
+    "data.after.faces": 1,
+    "data.after.facets": 12,
+    "data.after.volume": {
+     "close": 8000,
+     "tol": 0.05
+    }
+   }
+  },
+  {
+   "call": "nx_edit_facet_faces",
+   "intent": "Over 90 degree edges the region is the whole box",
+   "args": {
+    "body": "$top.data.body.id",
+    "method": "divide",
+    "point": [
+     20,
+     10,
+     10
+    ],
+    "sharp_angle": 90
+   },
+   "expect": {
+    "ok": false,
+    "error.code": "NX_WRONG_GEOMETRY",
+    "error.field": "/point",
+    "mutation_outcome": "not_started"
+   }
+  }
+ ]
+}

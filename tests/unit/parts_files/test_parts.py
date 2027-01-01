@@ -1,3 +1,4 @@
+import sys
 from pathlib import Path
 from unittest.mock import Mock
 
@@ -79,7 +80,9 @@ def test_open_part_opens_or_reuses(nx, root):
     opened = call(nx, tools.nx_open_part, path="a.prt")
     assert opened.ok and opened.data["already_loaded"] is False
     assert nx.opened_files == [str(root / "a.prt")]
-    again = call(nx, tools.nx_open_part, path="A.PRT", display=False)
+    # Windows file names ignore case; elsewhere A.PRT is another file.
+    same = "A.PRT" if sys.platform == "win32" else "a.prt"
+    again = call(nx, tools.nx_open_part, path=same, display=False)
     assert again.data["already_loaded"] is True and nx.opened_files == [str(root / "a.prt")]
     assert again.data["part"]["id"] == opened.data["part"]["id"]
 
@@ -845,3 +848,12 @@ def test_create_part_says_the_file_is_not_written_yet(nx, root):
     ok = call(nx, tools.nx_create_part, path="np/later.prt", display=False)
     assert ok.ok and ok.data["saved"] is False and not (root / "np" / "later.prt").exists(), ok
     assert "missing .prt is added" in tools.nx_create_part.spec.description
+
+
+def test_a_drafting_sketch_nx_left_active_does_not_block_the_save(nx, drawing_part):
+    """NX keeps a sheet's last sheet sketch active; only a model sketch refuses."""
+    active = Mock(IsDraftingSketch=True)
+    nx.session.ActiveSketch = active
+    ok = call(nx, tools.nx_save_part, part=nx.ref_of(drawing_part, "part"))
+    assert ok.ok, ok
+    active.Deactivate.assert_called_once()

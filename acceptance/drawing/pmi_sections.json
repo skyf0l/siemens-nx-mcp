@@ -1,0 +1,203 @@
+{
+ "covers": {
+  "nx_create_pmi_section": [
+   "section",
+   "slice"
+  ]
+ },
+ "fixture": "fixtures/drawing_block_mm.prt",
+ "part": null,
+ "steps": [
+  {
+   "call": "nx_open_part",
+   "setup": true,
+   "save": "part",
+   "args": {
+    "path": "$fixture"
+   }
+  },
+  {
+   "call": "nx_list_objects",
+   "setup": true,
+   "save": "body",
+   "args": {
+    "kind": "body"
+   }
+  },
+  {
+   "call": "nx_create_pmi_section",
+   "save": "sec",
+   "args": {
+    "plane": {
+     "principal": "xz"
+    },
+    "offset": -25,
+    "name": "HOLES"
+   },
+   "intent": "Acceptance: y = 25 runs through both hole axes",
+   "expect": {
+    "mutation_outcome": "committed",
+    "data.annotation.kind": "annotation",
+    "data.mode": "section",
+    "data.origin.1": {
+     "close": 25,
+     "tol": 1e-06
+    },
+    "data.normal": {
+     "close": [
+      0,
+      -1,
+      0
+     ],
+     "tol": 1e-06
+    },
+    "data.curves": {
+     "matches": "^[1-9]"
+    },
+    "data.bodies": {
+     "count": 1
+    },
+    "data.units": "mm",
+    "data.annotation.name": "HOLES"
+   }
+  },
+  {
+   "call": "nx_create_pmi_section",
+   "args": {
+    "plane": {
+     "principal": "xz"
+    },
+    "offset": -25,
+    "name": "Top"
+   },
+   "intent": "Acceptance: a section names its model view too",
+   "expect": {
+    "error.code": "NX_NAME_CONFLICT",
+    "error.field": "/name",
+    "mutation_outcome": "not_started"
+   }
+  },
+  {
+   "call": "nx_create_pmi_section",
+   "args": {
+    "plane": {
+     "principal": "xz"
+    },
+    "offset": -25,
+    "flip": true
+   },
+   "expect": {
+    "mutation_outcome": "committed",
+    "data.annotation.kind": "annotation",
+    "data.origin.1": {
+     "close": 25,
+     "tol": 1e-06
+    },
+    "data.normal": {
+     "close": [
+      0,
+      1,
+      0
+     ],
+     "tol": 1e-06
+    },
+    "data.curves": {
+     "matches": "^[1-9]"
+    }
+   }
+  },
+  {
+   "call": "nx_create_pmi_section",
+   "args": {
+    "plane": {
+     "principal": "yz"
+    },
+    "offset": 25,
+    "mode": "slice",
+    "bodies": [
+     "$body.data.items.0.id"
+    ]
+   },
+   "intent": "Acceptance: x = 25 runs through the R8 hole",
+   "expect": {
+    "mutation_outcome": "committed",
+    "data.annotation.kind": "annotation",
+    "data.mode": "slice",
+    "data.origin.0": {
+     "close": 25,
+     "tol": 1e-06
+    },
+    "data.normal": {
+     "close": [
+      1,
+      0,
+      0
+     ],
+     "tol": 1e-06
+    },
+    "data.bodies.0.id": "$body.data.items.0.id",
+    "data.curves": {
+     "matches": "^[1-9]"
+    }
+   }
+  },
+  {
+   "call": "nx_list_pmi",
+   "args": {
+    "type": "section"
+   },
+   "expect": {
+    "data.items": {
+     "count": 3
+    },
+    "data.items.0.section.origin.1": {
+     "close": 25,
+     "tol": 1e-06
+    },
+    "data.items.0.section.mode": "section",
+    "data.counts.section": 3
+   }
+  },
+  {
+   "call": "nx_create_pmi_section",
+   "args": {
+    "plane": {
+     "principal": "xz"
+    },
+    "offset": -60
+   },
+   "intent": "Acceptance: y = 60 misses the 50 deep block",
+   "expect": {
+    "error.code": "NX_INVALID_ARGUMENT",
+    "error.field": "/plane",
+    "mutation_outcome": "not_started",
+    "error.details.box": {
+     "count": 2
+    }
+   }
+  },
+  {
+   "call": "nx_create_pmi_section",
+   "args": {
+    "plane": {
+     "principal": "xz"
+    },
+    "offset": 25
+   },
+   "intent": "Acceptance: the xz normal is -y: +25 lies in front of the block",
+   "expect": {
+    "error.code": "NX_INVALID_ARGUMENT",
+    "error.field": "/plane",
+    "mutation_outcome": "not_started"
+   }
+  },
+  {
+   "call": "nx_close_part",
+   "setup": true,
+   "args": {
+    "part": "$part.data.part.id",
+    "save": false
+   }
+  }
+ ]
+}

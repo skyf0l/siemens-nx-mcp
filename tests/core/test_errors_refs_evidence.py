@@ -32,6 +32,10 @@ def test_native_maps_license_listed_and_default_codes():
     with pytest.raises(NXError) as e, native(default="NX_BUILD_FAILED"):
         raise NativeError(3520099, message)
     assert e.value.code == "NX_LICENSE_UNAVAILABLE" and e.value.nx_code == 3520099
+    message = "Neither the Simcenter 3D Motion nor NX Motion license is available."
+    with pytest.raises(NXError) as e, native():
+        raise NativeError(3185001, message)
+    assert e.value.code == "NX_LICENSE_UNAVAILABLE"
     with pytest.raises(NXError) as e, native({670015: "NX_BUILD_FAILED"}):
         raise NativeError(670015, "radius too large")
     assert e.value.code == "NX_BUILD_FAILED" and e.value.message == "radius too large"

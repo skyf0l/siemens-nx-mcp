@@ -1,0 +1,529 @@
+{
+ "covers": {
+  "nx_create_enlarge": []
+ },
+ "fixture": null,
+ "part": "new",
+ "steps": [
+  {
+   "call": "nx_create_part",
+   "setup": true,
+   "args": {
+    "path": "$part",
+    "units": "mm"
+   }
+  },
+  {
+   "call": "nx_create_spline",
+   "setup": true,
+   "save": "a1",
+   "args": {
+    "points": [
+     [
+      0,
+      0,
+      0
+     ],
+     [
+      40,
+      0,
+      0
+     ]
+    ],
+    "degree": 1
+   }
+  },
+  {
+   "call": "nx_create_spline",
+   "setup": true,
+   "save": "a2",
+   "args": {
+    "points": [
+     [
+      0,
+      20,
+      0
+     ],
+     [
+      40,
+      20,
+      0
+     ]
+    ],
+    "degree": 1
+   }
+  },
+  {
+   "call": "nx_create_ruled",
+   "setup": true,
+   "save": "a",
+   "args": {
+    "first": "$a1.data.curve.id",
+    "second": "$a2.data.curve.id"
+   }
+  },
+  {
+   "call": "nx_find_geometry",
+   "setup": true,
+   "save": "fa",
+   "args": {
+    "owner": "$a.data.bodies.0.id",
+    "kind": "face",
+    "limit": 1
+   }
+  },
+  {
+   "call": "nx_create_spline",
+   "setup": true,
+   "save": "b1",
+   "args": {
+    "points": [
+     [
+      0,
+      50,
+      0
+     ],
+     [
+      40,
+      50,
+      0
+     ]
+    ],
+    "degree": 1
+   }
+  },
+  {
+   "call": "nx_create_spline",
+   "setup": true,
+   "save": "b2",
+   "args": {
+    "points": [
+     [
+      0,
+      70,
+      0
+     ],
+     [
+      40,
+      70,
+      0
+     ]
+    ],
+    "degree": 1
+   }
+  },
+  {
+   "call": "nx_create_ruled",
+   "setup": true,
+   "save": "b",
+   "args": {
+    "first": "$b1.data.curve.id",
+    "second": "$b2.data.curve.id"
+   }
+  },
+  {
+   "call": "nx_find_geometry",
+   "setup": true,
+   "save": "fb",
+   "args": {
+    "owner": "$b.data.bodies.0.id",
+    "kind": "face",
+    "limit": 1
+   }
+  },
+  {
+   "call": "nx_create_spline",
+   "setup": true,
+   "save": "c1",
+   "args": {
+    "points": [
+     [
+      0,
+      100,
+      0
+     ],
+     [
+      40,
+      100,
+      0
+     ]
+    ],
+    "degree": 1
+   }
+  },
+  {
+   "call": "nx_create_spline",
+   "setup": true,
+   "save": "c2",
+   "args": {
+    "points": [
+     [
+      0,
+      120,
+      0
+     ],
+     [
+      40,
+      120,
+      0
+     ]
+    ],
+    "degree": 1
+   }
+  },
+  {
+   "call": "nx_create_ruled",
+   "setup": true,
+   "save": "c",
+   "args": {
+    "first": "$c1.data.curve.id",
+    "second": "$c2.data.curve.id"
+   }
+  },
+  {
+   "call": "nx_find_geometry",
+   "setup": true,
+   "save": "fc",
+   "args": {
+    "owner": "$c.data.bodies.0.id",
+    "kind": "face",
+    "limit": 1
+   }
+  },
+  {
+   "call": "nx_create_spline",
+   "setup": true,
+   "save": "d1",
+   "args": {
+    "points": [
+     [
+      0,
+      150,
+      0
+     ],
+     [
+      40,
+      150,
+      0
+     ]
+    ],
+    "degree": 1
+   }
+  },
+  {
+   "call": "nx_create_spline",
+   "setup": true,
+   "save": "d2",
+   "args": {
+    "points": [
+     [
+      0,
+      170,
+      0
+     ],
+     [
+      40,
+      170,
+      10
+     ]
+    ],
+    "degree": 1
+   }
+  },
+  {
+   "call": "nx_create_ruled",
+   "setup": true,
+   "save": "d",
+   "args": {
+    "first": "$d1.data.curve.id",
+    "second": "$d2.data.curve.id"
+   }
+  },
+  {
+   "call": "nx_find_geometry",
+   "setup": true,
+   "save": "fd",
+   "args": {
+    "owner": "$d.data.bodies.0.id",
+    "kind": "face",
+    "limit": 1
+   }
+  },
+  {
+   "call": "nx_create_enlarge",
+   "intent": "40 x 20 with 10 percent more at every side: 48 x 24",
+   "args": {
+    "face": "$fa.data.items.0.id",
+    "percent": 10
+   },
+   "expect": {
+    "mutation_outcome": "committed",
+    "data.sheet": true,
+    "data.area_before": {
+     "close": 800,
+     "tol": 0.01
+    },
+    "data.area": {
+     "close": 1152,
+     "tol": 0.1
+    },
+    "data.bounds.min": {
+     "close": [
+      -4,
+      -2,
+      0
+     ],
+     "tol": 0.01
+    },
+    "data.bounds.max": {
+     "close": [
+      44,
+      22,
+      0
+     ],
+     "tol": 0.01
+    }
+   }
+  },
+  {
+   "call": "nx_create_enlarge",
+   "intent": "Half as long again along u: 1.5 x 800 whichever side u is",
+   "args": {
+    "face": "$fb.data.items.0.id",
+    "u_end": 50,
+    "extension": "linear"
+   },
+   "expect": {
+    "mutation_outcome": "committed",
+    "data.area": {
+     "close": 1200,
+     "tol": 0.1
+    }
+   }
+  },
+  {
+   "call": "nx_create_enlarge",
+   "intent": "10 percent less at every side: 32 x 16",
+   "args": {
+    "face": "$fc.data.items.0.id",
+    "percent": -10
+   },
+   "expect": {
+    "mutation_outcome": "committed",
+    "data.area": {
+     "close": 512,
+     "tol": 0.1
+    }
+   }
+  },
+  {
+   "call": "nx_create_enlarge",
+   "intent": "The twisted sheet z = 10uv itself grows to u, v from -0.1 to 1.1",
+   "args": {
+    "face": "$fd.data.items.0.id",
+    "percent": 10,
+    "copy": false
+   },
+   "expect": {
+    "mutation_outcome": "committed",
+    "data.area_before": {
+     "close": 840.1348,
+     "tol": 0.01
+    },
+    "data.area": {
+     "close": 1215.737,
+     "tol": 0.05
+    },
+    "data.bounds.min": {
+     "close": [
+      -4,
+      148,
+      -1.1
+     ],
+     "tol": 0.01
+    },
+    "data.bounds.max": {
+     "close": [
+      44,
+      172,
+      12.1
+     ],
+     "tol": 0.01
+    }
+   }
+  },
+  {
+   "call": "nx_create_enlarge",
+   "intent": "NX resizes only a B-surface itself, not a plane",
+   "args": {
+    "face": "$fa.data.items.0.id",
+    "percent": 10,
+    "copy": false
+   },
+   "expect": {
+    "ok": false,
+    "error.code": "NX_WRONG_GEOMETRY",
+    "mutation_outcome": "not_started",
+    "error.field": "/copy"
+   }
+  },
+  {
+   "call": "nx_create_enlarge",
+   "intent": "Nothing would be left",
+   "args": {
+    "face": "$fa.data.items.0.id",
+    "percent": -50
+   },
+   "expect": {
+    "ok": false,
+    "error.code": "NX_INVALID_ARGUMENT",
+    "mutation_outcome": "not_started",
+    "error.field": "/percent"
+   }
+  },
+  {
+   "call": "nx_create_primitive",
+   "setup": true,
+   "save": "solid",
+   "args": {
+    "shape": "block",
+    "origin": [
+     200,
+     0,
+     0
+    ],
+    "length": 10,
+    "width": 10,
+    "height": 10
+   }
+  },
+  {
+   "call": "nx_find_geometry",
+   "setup": true,
+   "save": "fs",
+   "args": {
+    "owner": "$solid.data.bodies.0.id",
+    "kind": "face",
+    "limit": 1
+   }
+  },
+  {
+   "call": "nx_create_enlarge",
+   "intent": "A solid's face cannot be resized itself",
+   "args": {
+    "face": "$fs.data.items.0.id",
+    "percent": 10,
+    "copy": false
+   },
+   "expect": {
+    "ok": false,
+    "error.code": "NX_WRONG_GEOMETRY",
+    "mutation_outcome": "not_started",
+    "error.field": "/copy"
+   }
+  },
+  {
+   "call": "nx_create_spline",
+   "setup": true,
+   "save": "e1",
+   "args": {
+    "points": [
+     [
+      0,
+      200,
+      0
+     ],
+     [
+      40,
+      200,
+      0
+     ]
+    ],
+    "degree": 1
+   }
+  },
+  {
+   "call": "nx_create_spline",
+   "setup": true,
+   "save": "e2",
+   "args": {
+    "points": [
+     [
+      0,
+      220,
+      0
+     ],
+     [
+      40,
+      220,
+      10
+     ]
+    ],
+    "degree": 1
+   }
+  },
+  {
+   "call": "nx_create_ruled",
+   "setup": true,
+   "save": "e",
+   "args": {
+    "first": "$e1.data.curve.id",
+    "second": "$e2.data.curve.id"
+   }
+  },
+  {
+   "call": "nx_find_geometry",
+   "setup": true,
+   "save": "fe",
+   "args": {
+    "owner": "$e.data.bodies.0.id",
+    "kind": "face",
+    "limit": 1
+   }
+  },
+  {
+   "call": "nx_create_enlarge",
+   "intent": "The twisted sheet z = 10uv shrunk to u, v from 0.1 to 0.9",
+   "args": {
+    "face": "$fe.data.items.0.id",
+    "percent": -10
+   },
+   "expect": {
+    "mutation_outcome": "committed",
+    "data.expected_area": null,
+    "data.area_before": {
+     "close": 840.1348,
+     "tol": 0.01
+    },
+    "data.area": {
+     "close": 535.513,
+     "tol": 0.05
+    },
+    "data.bounds.min": {
+     "close": [
+      4,
+      202,
+      0.1
+     ],
+     "tol": 0.01
+    },
+    "data.bounds.max": {
+     "close": [
+      36,
+      218,
+      8.1
+     ],
+     "tol": 0.01
+    }
+   }
+  },
+  {
+   "call": "nx_check_model",
+   "intent": "The part holds up",
+   "args": {},
+   "expect": {
+    "data.healthy": true
+   }
+  }
+ ]
+}

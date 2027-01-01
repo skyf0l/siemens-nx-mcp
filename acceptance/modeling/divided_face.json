@@ -1,0 +1,515 @@
+{
+ "covers": {
+  "nx_create_divided_face": [
+   "objects",
+   "line",
+   "offset"
+  ]
+ },
+ "fixture": null,
+ "part": "new",
+ "steps": [
+  {
+   "call": "nx_create_part",
+   "setup": true,
+   "args": {
+    "path": "$part",
+    "units": "mm"
+   }
+  },
+  {
+   "call": "nx_create_primitive",
+   "setup": true,
+   "save": "a",
+   "args": {
+    "shape": "block",
+    "origin": [
+     0,
+     0,
+     0
+    ],
+    "length": 60,
+    "width": 40,
+    "height": 20
+   }
+  },
+  {
+   "call": "nx_find_geometry",
+   "setup": true,
+   "save": "ta",
+   "args": {
+    "owner": "$a.data.bodies.0.id",
+    "limit": 1,
+    "kind": "face",
+    "geometry_type": "plane",
+    "normal": [
+     0,
+     0,
+     1
+    ],
+    "order": "highest",
+    "axis": "z"
+   }
+  },
+  {
+   "call": "nx_create_datum_plane",
+   "setup": true,
+   "save": "pl",
+   "args": {
+    "method": "offset",
+    "reference": "yz",
+    "distance": 20
+   }
+  },
+  {
+   "call": "nx_create_divided_face",
+   "args": {
+    "faces": [
+     "$ta.data.items.0.id"
+    ],
+    "tools": [
+     "$pl.data.datum_plane.id"
+    ]
+   },
+   "expect": {
+    "data.count": 2,
+    "data.faces.0.area": {
+     "close": 800,
+     "tol": 0.01
+    },
+    "data.faces.1.area": {
+     "close": 1600,
+     "tol": 0.01
+    },
+    "data.area": {
+     "close": 2400,
+     "tol": 0.01
+    }
+   }
+  },
+  {
+   "call": "nx_create_primitive",
+   "setup": true,
+   "save": "b",
+   "args": {
+    "shape": "block",
+    "origin": [
+     100,
+     0,
+     0
+    ],
+    "length": 60,
+    "width": 40,
+    "height": 20
+   }
+  },
+  {
+   "call": "nx_find_geometry",
+   "setup": true,
+   "save": "tb",
+   "args": {
+    "owner": "$b.data.bodies.0.id",
+    "limit": 1,
+    "kind": "face",
+    "geometry_type": "plane",
+    "normal": [
+     0,
+     0,
+     1
+    ],
+    "order": "highest",
+    "axis": "z"
+   }
+  },
+  {
+   "call": "nx_create_divided_face",
+   "args": {
+    "faces": [
+     "$tb.data.items.0.id"
+    ],
+    "method": "line",
+    "start": [
+     100,
+     0,
+     20
+    ],
+    "end": [
+     160,
+     40,
+     20
+    ]
+   },
+   "expect": {
+    "data.count": 2,
+    "data.faces.0.area": {
+     "close": 1200,
+     "tol": 0.01
+    },
+    "data.faces.1.area": {
+     "close": 1200,
+     "tol": 0.01
+    }
+   }
+  },
+  {
+   "call": "nx_create_primitive",
+   "setup": true,
+   "save": "c",
+   "args": {
+    "shape": "block",
+    "origin": [
+     200,
+     0,
+     0
+    ],
+    "length": 60,
+    "width": 40,
+    "height": 20
+   }
+  },
+  {
+   "call": "nx_find_geometry",
+   "setup": true,
+   "save": "tc",
+   "args": {
+    "owner": "$c.data.bodies.0.id",
+    "limit": 1,
+    "kind": "face",
+    "geometry_type": "plane",
+    "normal": [
+     0,
+     0,
+     1
+    ],
+    "order": "highest",
+    "axis": "z"
+   }
+  },
+  {
+   "call": "nx_find_geometry",
+   "setup": true,
+   "save": "e0",
+   "args": {
+    "owner": "$c.data.bodies.0.id",
+    "limit": 1,
+    "kind": "edge",
+    "near": [
+     230,
+     0,
+     20
+    ]
+   }
+  },
+  {
+   "call": "nx_find_geometry",
+   "setup": true,
+   "save": "e1",
+   "args": {
+    "owner": "$c.data.bodies.0.id",
+    "limit": 1,
+    "kind": "edge",
+    "near": [
+     260,
+     20,
+     20
+    ]
+   }
+  },
+  {
+   "call": "nx_find_geometry",
+   "setup": true,
+   "save": "e2",
+   "args": {
+    "owner": "$c.data.bodies.0.id",
+    "limit": 1,
+    "kind": "edge",
+    "near": [
+     230,
+     40,
+     20
+    ]
+   }
+  },
+  {
+   "call": "nx_find_geometry",
+   "setup": true,
+   "save": "e3",
+   "args": {
+    "owner": "$c.data.bodies.0.id",
+    "limit": 1,
+    "kind": "edge",
+    "near": [
+     200,
+     20,
+     20
+    ]
+   }
+  },
+  {
+   "call": "nx_create_divided_face",
+   "args": {
+    "faces": [
+     "$tc.data.items.0.id"
+    ],
+    "method": "offset",
+    "tools": [
+     "$e0.data.items.0.id",
+     "$e1.data.items.0.id",
+     "$e2.data.items.0.id",
+     "$e3.data.items.0.id"
+    ],
+    "distance": 5
+   },
+   "expect": {
+    "data.count": 2,
+    "data.faces.0.area": {
+     "close": 900,
+     "tol": 0.01
+    },
+    "data.faces.1.area": {
+     "close": 1500,
+     "tol": 0.01
+    }
+   }
+  },
+  {
+   "call": "nx_create_primitive",
+   "setup": true,
+   "save": "d",
+   "args": {
+    "shape": "block",
+    "origin": [
+     300,
+     0,
+     0
+    ],
+    "length": 60,
+    "width": 40,
+    "height": 20
+   }
+  },
+  {
+   "call": "nx_find_geometry",
+   "setup": true,
+   "save": "td",
+   "args": {
+    "owner": "$d.data.bodies.0.id",
+    "limit": 1,
+    "kind": "face",
+    "geometry_type": "plane",
+    "normal": [
+     0,
+     0,
+     1
+    ],
+    "order": "highest",
+    "axis": "z"
+   }
+  },
+  {
+   "call": "nx_create_basic_curve",
+   "setup": true,
+   "save": "ci",
+   "args": {
+    "shape": "circle",
+    "center": [
+     330,
+     20,
+     40
+    ],
+    "radius": 5
+   }
+  },
+  {
+   "call": "nx_create_divided_face",
+   "args": {
+    "faces": [
+     "$td.data.items.0.id"
+    ],
+    "method": "line",
+    "start": [
+     300,
+     0,
+     20
+    ],
+    "end": [
+     330,
+     20,
+     60
+    ]
+   },
+   "expect": {
+    "error.category": "invalid_argument",
+    "error.field": "/end",
+    "mutation_outcome": "not_started"
+   }
+  },
+  {
+   "call": "nx_create_divided_face",
+   "args": {
+    "faces": [
+     "$td.data.items.0.id"
+    ],
+    "method": "line",
+    "tools": [
+     "$ci.data.curve.id"
+    ],
+    "start": [
+     300,
+     0,
+     20
+    ],
+    "end": [
+     360,
+     40,
+     20
+    ]
+   },
+   "expect": {
+    "error.category": "invalid_argument",
+    "error.field": "/tools",
+    "mutation_outcome": "not_started"
+   }
+  },
+  {
+   "call": "nx_create_divided_face",
+   "args": {
+    "faces": [
+     "$td.data.items.0.id"
+    ],
+    "tools": [
+     "$ci.data.curve.id"
+    ],
+    "projection": [
+     0,
+     0,
+     -1
+    ]
+   },
+   "expect": {
+    "data.count": 2,
+    "data.faces.0.area": {
+     "close": 78.53981633974483,
+     "tol": 0.01
+    },
+    "data.faces.1.area": {
+     "close": 2321.460183660255,
+     "tol": 0.01
+    }
+   }
+  },
+  {
+   "call": "nx_create_primitive",
+   "setup": true,
+   "args": {
+    "shape": "block",
+    "origin": [
+     400,
+     0,
+     0
+    ],
+    "length": 60,
+    "width": 40,
+    "height": 20
+   },
+   "save": "g"
+  },
+  {
+   "call": "nx_find_geometry",
+   "setup": true,
+   "args": {
+    "owner": "$g.data.bodies.0.id",
+    "limit": 1,
+    "kind": "face",
+    "geometry_type": "plane",
+    "normal": [
+     0,
+     0,
+     1
+    ],
+    "order": "highest",
+    "axis": "z"
+   },
+   "save": "tg"
+  },
+  {
+   "call": "nx_create_basic_curve",
+   "setup": true,
+   "args": {
+    "shape": "line",
+    "start": [
+     410,
+     -5,
+     30
+    ],
+    "end": [
+     410,
+     45,
+     30
+    ]
+   },
+   "save": "l1"
+  },
+  {
+   "call": "nx_create_basic_curve",
+   "setup": true,
+   "args": {
+    "shape": "line",
+    "start": [
+     440,
+     -5,
+     30
+    ],
+    "end": [
+     440,
+     45,
+     30
+    ]
+   },
+   "save": "l2"
+  },
+  {
+   "call": "nx_create_divided_face",
+   "args": {
+    "faces": [
+     "$tg.data.items.0.id"
+    ],
+    "tools": [
+     "$l1.data.curve.id",
+     "$l2.data.curve.id"
+    ]
+   },
+   "expect": {
+    "data.count": 3,
+    "data.faces.0.area": {
+     "close": 400,
+     "tol": 0.01
+    },
+    "data.faces.1.area": {
+     "close": 800,
+     "tol": 0.01
+    },
+    "data.faces.2.area": {
+     "close": 1200,
+     "tol": 0.01
+    }
+   }
+  },
+  {
+   "call": "nx_list_objects",
+   "args": {
+    "kind": "body"
+   },
+   "expect": {
+    "page.total": 5
+   }
+  },
+  {
+   "call": "nx_check_model",
+   "args": {},
+   "expect": {
+    "data.healthy": true
+   }
+  }
+ ]
+}

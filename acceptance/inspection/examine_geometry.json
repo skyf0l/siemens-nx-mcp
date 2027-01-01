@@ -1,0 +1,322 @@
+{
+ "covers": {
+  "nx_check_geometry": []
+ },
+ "fixture": null,
+ "part": "new",
+ "steps": [
+  {
+   "call": "nx_create_part",
+   "setup": true,
+   "args": {
+    "path": "$part",
+    "units": "mm"
+   }
+  },
+  {
+   "call": "nx_create_primitive",
+   "setup": true,
+   "save": "blk",
+   "args": {
+    "shape": "block",
+    "length": 10,
+    "width": 10,
+    "height": 10,
+    "origin": [
+     0,
+     0,
+     0
+    ]
+   }
+  },
+  {
+   "call": "nx_check_geometry",
+   "intent": "A clean 10 mm cube: no defect; its 12 sharp edges are information, and every check ran",
+   "args": {},
+   "expect": {
+    "mutation_outcome": "not_applicable",
+    "data.passed": true,
+    "data.objects_checked": 1,
+    "data.checks": {
+     "count": 11
+    },
+    "data.checks.0.failed": 0,
+    "data.checks.1.failed": 0,
+    "data.checks.2.failed": 0,
+    "data.checks.3.failed": 0,
+    "data.checks.4.failed": 0,
+    "data.checks.5.failed": 0,
+    "data.checks.6.failed": 0,
+    "data.checks.7.failed": 0,
+    "data.checks.8.failed": 0,
+    "data.checks.9.failed": 12,
+    "data.checks.10.failed": 0,
+    "data.skipped": {
+     "count": 0
+    },
+    "data.checks.9.information": true,
+    "warnings": {
+     "count": 0
+    }
+   }
+  },
+  {
+   "call": "nx_find_geometry",
+   "setup": true,
+   "save": "bf",
+   "args": {
+    "owner": "$blk.data.bodies.0.id",
+    "kind": "face",
+    "limit": 1,
+    "near": [
+     5,
+     5,
+     10
+    ]
+   }
+  },
+  {
+   "call": "nx_check_geometry",
+   "intent": "A face is subject to no body check: said, not passed",
+   "args": {
+    "objects": [
+     "$bf.data.items.0.id"
+    ],
+    "checks": [
+     "spikes_cuts",
+     "consistency"
+    ]
+   },
+   "expect": {
+    "mutation_outcome": "not_applicable",
+    "data.checks.0.failed": 0,
+    "data.checks.1.not_run": true,
+    "warnings.0.code": "NX_NOTE"
+   }
+  },
+  {
+   "call": "nx_check_geometry",
+   "intent": "Edges shorter than 15 mm are tiny: the cube's 12 edges and 6 faces of 10 mm",
+   "args": {
+    "objects": [
+     "$blk.data.bodies.0.id"
+    ],
+    "checks": [
+     "tiny_objects"
+    ],
+    "distance_tolerance": 15
+   },
+   "expect": {
+    "data.passed": false,
+    "data.checks.0.failed": {
+     "matches": "^1[2-9]$"
+    }
+   }
+  },
+  {
+   "call": "nx_check_geometry",
+   "intent": "NX holds the tolerances asked for",
+   "args": {
+    "checks": [
+     "edge_tolerances"
+    ],
+    "distance_tolerance": "0.05 mm",
+    "angle_tolerance": 1
+   },
+   "expect": {
+    "mutation_outcome": "not_applicable",
+    "data.passed": true,
+    "data.distance_tolerance": {
+     "close": 0.05,
+     "tol": 1e-09
+    },
+    "data.angle_tolerance": {
+     "close": 1,
+     "tol": 1e-09
+    },
+    "data.checks": {
+     "count": 1
+    }
+   }
+  },
+  {
+   "call": "nx_create_sketch",
+   "setup": true,
+   "save": "sh_sk",
+   "args": {
+    "placement": {
+     "principal": "xy"
+    }
+   }
+  },
+  {
+   "call": "nx_create_sketch_curves",
+   "setup": true,
+   "args": {
+    "sketch": "$sh_sk.data.sketch.id",
+    "curves": [
+     {
+      "type": "line",
+      "start": [
+       50,
+       0
+      ],
+      "end": [
+       70,
+       0
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "call": "nx_finish_sketch",
+   "setup": true,
+   "args": {
+    "sketch": "$sh_sk.data.sketch.id"
+   }
+  },
+  {
+   "call": "nx_create_extrude",
+   "setup": true,
+   "save": "sh",
+   "args": {
+    "sketch": "$sh_sk.data.sketch.id",
+    "end": 10
+   }
+  },
+  {
+   "call": "nx_check_geometry",
+   "intent": "A sheet has a boundary: information, not a failure",
+   "args": {
+    "objects": [
+     "$sh.data.bodies.0.id"
+    ],
+    "checks": [
+     "sheet_boundaries"
+    ]
+   },
+   "expect": {
+    "mutation_outcome": "not_applicable",
+    "data.passed": true,
+    "data.checks.0.information": true,
+    "data.checks.0.failed": {
+     "matches": "^[1-9]"
+    }
+   }
+  },
+  {
+   "call": "nx_create_primitive",
+   "setup": true,
+   "save": "tiny",
+   "args": {
+    "shape": "block",
+    "length": 0.05,
+    "width": 0.05,
+    "height": 0.05,
+    "origin": [
+     100,
+     0,
+     0
+    ]
+   }
+  },
+  {
+   "call": "nx_check_geometry",
+   "intent": "A 0.05 mm cube is tiny at a 0.1 mm tolerance",
+   "args": {
+    "objects": [
+     "$tiny.data.bodies.0.id"
+    ],
+    "checks": [
+     "tiny_objects"
+    ],
+    "distance_tolerance": 0.1
+   },
+   "expect": {
+    "mutation_outcome": "not_applicable",
+    "data.passed": false,
+    "data.checks.0.failed": {
+     "matches": "^[1-9]"
+    }
+   }
+  },
+  {
+   "call": "nx_create_helix",
+   "setup": true,
+   "save": "hx",
+   "args": {
+    "axis": {
+     "origin": [
+      100,
+      0,
+      0
+     ],
+     "direction": [
+      0,
+      0,
+      1
+     ]
+    },
+    "radius": 10,
+    "pitch": 5,
+    "turns": 3
+   }
+  },
+  {
+   "call": "engineer",
+   "args": {
+    "code": "p = session.Parts.Work\nhelix = [f for f in p.Features if str(f.FeatureType) == 'HELIX'][-1]\nb = p.Features.CreateTubeBuilder(NXOpen.Features.Tube.Null)\ntry:\n    b.Tolerance = 0.01\n    rule = p.ScRuleFactory.CreateRuleCurveFeature([helix])\n    b.PathSection.AddToSection([rule], helix.GetEntities()[0], NXOpen.NXObject.Null, NXOpen.NXObject.Null, NXOpen.Point3d(0.0, 0.0, 0.0), NXOpen.Section.Mode.Create, False)\n    b.OuterDiameter.RightHandSide = '8'\n    b.InnerDiameter.RightHandSide = '0'\n    tube = b.CommitFeature()\nfinally:\n    b.Destroy()\nresult = [len(list(body.GetFaces())) for body in tube.GetBodies()]"
+   },
+   "intent": "Acceptance: the engineer sweeps a tube OD 8 along the pitch-5 helix (nx_create_tube refuses it): NX commits a solid that overlaps itself",
+   "expect": {
+    "ok": true
+   },
+   "save": "tube",
+   "setup": true
+  },
+  {
+   "call": "nx_check_geometry",
+   "intent": "The tube wider than its helix pitch: 26 faces cut each other (as nx_check_model counts)",
+   "args": {
+    "checks": [
+     "face_intersections"
+    ]
+   },
+   "expect": {
+    "mutation_outcome": "not_applicable",
+    "data.passed": false,
+    "data.checks.0.failed": 26,
+    "data.checks.0.objects": {
+     "count": 20
+    },
+    "data.checks.0.objects.0.kind": "face"
+   }
+  },
+  {
+   "call": "nx_check_geometry",
+   "intent": "The same object twice",
+   "args": {
+    "objects": [
+     "$blk.data.bodies.0.id",
+     "$blk.data.bodies.0.id"
+    ]
+   },
+   "expect": {
+    "error.code": "NX_INVALID_ARGUMENT",
+    "error.field": "/objects/1"
+   }
+  },
+  {
+   "call": "nx_check_geometry",
+   "intent": "90 degrees is no tolerance",
+   "args": {
+    "angle_tolerance": 90
+   },
+   "expect": {
+    "error.code": "NX_INVALID_ARGUMENT",
+    "error.field": "/angle_tolerance"
+   }
+  }
+ ]
+}

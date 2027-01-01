@@ -1,0 +1,299 @@
+{
+ "covers": {
+  "nx_create_bounding_body": [
+   "block",
+   "smallest_block",
+   "cylinder"
+  ]
+ },
+ "fixture": null,
+ "part": "new",
+ "steps": [
+  {
+   "call": "nx_create_part",
+   "setup": true,
+   "args": {
+    "path": "$part",
+    "units": "mm"
+   }
+  },
+  {
+   "call": "nx_create_primitive",
+   "setup": true,
+   "save": "a",
+   "args": {
+    "shape": "block",
+    "origin": [
+     0,
+     0,
+     0
+    ],
+    "length": 60,
+    "width": 40,
+    "height": 20
+   }
+  },
+  {
+   "call": "nx_create_bounding_body",
+   "save": "bb",
+   "args": {
+    "bodies": [
+     "$a.data.bodies.0.id"
+    ],
+    "clearance": 2,
+    "offsets": {
+     "plus_z": 5
+    }
+   },
+   "expect": {
+    "data.volume": {
+     "close": 76032,
+     "tol": 0.1
+    },
+    "data.size": {
+     "close": [
+      64,
+      44,
+      27
+     ],
+     "tol": 0.001
+    },
+    "data.bounds.0": {
+     "close": [
+      -2,
+      -2,
+      -2
+     ],
+     "tol": 0.001
+    },
+    "data.bounds.1": {
+     "close": [
+      62,
+      42,
+      25
+     ],
+     "tol": 0.001
+    },
+    "data.bodies": {
+     "count": 1
+    }
+   }
+  },
+  {
+   "call": "nx_create_bounding_body",
+   "args": {
+    "bodies": [
+     "$a.data.bodies.0.id"
+    ],
+    "rotation": [
+     [
+      0.7071067811865476,
+      -0.7071067811865476,
+      0
+     ],
+     [
+      0.7071067811865476,
+      0.7071067811865476,
+      0
+     ],
+     [
+      0,
+      0,
+      1
+     ]
+    ]
+   },
+   "expect": {
+    "data.size": {
+     "close": [
+      70.71067811865476,
+      70.71067811865476,
+      20
+     ],
+     "tol": 0.01
+    },
+    "data.volume": {
+     "close": 100000,
+     "tol": 20
+    }
+   }
+  },
+  {
+   "call": "nx_create_bounding_body",
+   "args": {
+    "bodies": [
+     "$a.data.bodies.0.id"
+    ],
+    "shape": "cylinder",
+    "clearance": 1
+   },
+   "expect": {
+    "data.diameter": {
+     "close": 74.11102550927978,
+     "tol": 0.01
+    },
+    "data.height": {
+     "close": 22,
+     "tol": 0.01
+    },
+    "data.volume": {
+     "close": 94902.6212266682,
+     "tol": 50
+    }
+   }
+  },
+  {
+   "call": "nx_set_expression",
+   "setup": true,
+   "args": {
+    "name": "bb_len",
+    "formula": "30",
+    "units": "mm"
+   }
+  },
+  {
+   "call": "nx_create_primitive",
+   "setup": true,
+   "save": "c",
+   "args": {
+    "shape": "block",
+    "origin": [
+     200,
+     0,
+     0
+    ],
+    "length": "bb_len",
+    "width": 10,
+    "height": 10
+   }
+  },
+  {
+   "call": "nx_create_bounding_body",
+   "save": "cb",
+   "args": {
+    "bodies": [
+     "$c.data.bodies.0.id"
+    ]
+   },
+   "expect": {
+    "data.volume": {
+     "close": 3000,
+     "tol": 0.01
+    }
+   }
+  },
+  {
+   "call": "nx_set_expression",
+   "setup": true,
+   "args": {
+    "name": "bb_len",
+    "formula": "50"
+   }
+  },
+  {
+   "call": "nx_measure_bounds",
+   "args": {
+    "bodies": [
+     "$cb.data.bodies.0.id"
+    ],
+    "precision": "exact"
+   },
+   "expect": {
+    "data.min": {
+     "close": [
+      200,
+      0,
+      0
+     ],
+     "tol": 0.001
+    },
+    "data.max": {
+     "close": [
+      250,
+      10,
+      10
+     ],
+     "tol": 0.001
+    }
+   }
+  },
+  {
+   "call": "nx_create_primitive",
+   "setup": true,
+   "save": "t",
+   "args": {
+    "shape": "block",
+    "origin": [
+     0,
+     300,
+     0
+    ],
+    "length": 60,
+    "width": 40,
+    "height": 20,
+    "x_direction": [
+     1,
+     1,
+     0
+    ]
+   }
+  },
+  {
+   "call": "nx_create_bounding_body",
+   "args": {
+    "bodies": [
+     "$t.data.bodies.0.id"
+    ],
+    "shape": "smallest_block"
+   },
+   "expect": {
+    "data.volume": {
+     "close": 48000,
+     "tol": 50
+    }
+   }
+  },
+  {
+   "call": "nx_create_bounding_body",
+   "args": {
+    "bodies": [
+     "$a.data.bodies.0.id"
+    ],
+    "shape": "cylinder",
+    "offsets": {
+     "plus_z": 1
+    }
+   },
+   "expect": {
+    "error.category": "invalid_argument",
+    "error.field": "/offsets",
+    "mutation_outcome": "not_started"
+   }
+  },
+  {
+   "call": "nx_create_bounding_body",
+   "args": {
+    "bodies": [
+     "$a.data.bodies.0.id"
+    ],
+    "direction": [
+     1,
+     0,
+     0
+    ]
+   },
+   "expect": {
+    "error.category": "invalid_argument",
+    "error.field": "/direction",
+    "mutation_outcome": "not_started"
+   }
+  },
+  {
+   "call": "nx_check_model",
+   "args": {},
+   "expect": {
+    "data.healthy": true
+   }
+  }
+ ]
+}

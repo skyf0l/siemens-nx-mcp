@@ -15,7 +15,10 @@ NX 2406 findings encoded here:
   made under an invisible undo mark and undone.
 - ``GetStatus()`` can answer NotEvaluated for a sketch NX has not solved in this
   session (reported right after an NX start): :func:`status` solves it once
-  (:func:`update`) and reads again.
+  (:func:`update`) and reads again. For the sketches of a file NX goes on answering it
+  until a sketch made in this session exists, whatever is updated or edited (and again
+  once that sketch is undone): :func:`status` then reads beside a helper sketch
+  (:func:`_beside_helper`) and undoes it.
 - NX has one active sketch per session and refuses model calls in every part while it
   is active. No sketch stays active between calls: an unfinished sketch is *parked*
   (deactivated with a model update, ``core/parking.py``) and ``editing`` activates it
@@ -40,13 +43,51 @@ import re
 
 from nx_mcp.core import parking
 from nx_mcp.core.errors import NXError, fail
-from nx_mcp.kit import geom
+from nx_mcp.kit import builders, geom
 from nx_mcp.kit.result import enum_name
 
 FAILED_STATUSES = frozenset({"OverConstrained", "InconsistentlyConstrained"})
 SOLVED_DOF_STATUSES = frozenset({"UnderConstrained", "WellConstrained"})
 # A status NX answers before it solved the sketch: solved once, then read again.
 UNEVALUATED = frozenset({"NotEvaluated"})
+
+
+def face_frame(origin, normal, x=None):
+    """``(origin, x)`` of a sketch on the plane through ``origin`` with unit ``normal``:
+    the part's absolute origin dropped onto the plane, and ``x`` (default the absolute X
+    projected onto the plane, the absolute Y on a plane normal to X)."""
+    at = geom.scale(normal, geom.dot(origin, normal))
+    if x is None:
+        base = [1.0, 0.0, 0.0] if abs(normal[0]) < 0.9 else [0.0, 1.0, 0.0]
+        x = geom.unit(geom.sub(base, geom.scale(normal, geom.dot(base, normal))))
+    return at, x
+
+
+def on_plane(tx, target, origin, normal, x=None):
+    """``(sketch, origin, x)``: a new sketch on the planar face or datum plane ``target``
+    (through ``origin``, unit ``normal``) at a predictable frame (``face_frame``). NX's own
+    inferred origin is the face centre on some faces and a vertex on others, and NX 2406
+    ignores AxisReference and SketchOrigin on an Inferred plane, so the sketch sits on a
+    coincident smart plane: still associative to the target, it follows the target when
+    the model updates."""
+    at, x = face_frame(origin, normal, x)
+    part, nx = tx.part, tx.nx
+    with builders.build(tx, part.Sketches.CreateSketchInPlaceBuilder2, nx.Sketch.Null) as b:
+        plane = part.Planes.CreatePlane(
+            nx.Point3d(*origin),
+            nx.Vector3d(*normal),
+            nx.SmartObject.UpdateOption.WithinModeling,
+        )
+        plane.SetMethod(nx.PlaneTypes.MethodType.Coincident)
+        plane.SetGeometry([target])
+        plane.Evaluate()
+        b.PlaneOption = nx.Sketch.PlaneOption.NewPlane
+        b.PlaneReference = plane
+        b.AxisReference = builders.direction(tx, x, at, "/placement/x_direction")
+        b.OriginOption = nx.OriginMethod.SpecifyPoint
+        b.SketchOrigin = builders.point(tx, at)
+        sketch = b.Commit()
+    return sketch, at, x
 
 
 def frame(sketch):
@@ -259,27 +300,62 @@ def update(tx, sk):
     s.Update()
 
 
+def _whole_region(tx):
+    """Set the active sketch's work region to the entire sketch."""
+    region = tx.part.Sketches.CreateWorkRegionBuilder()
+    try:
+        region.Scope = tx.nx.SketchWorkRegionBuilder.ScopeType.EntireSketch
+        region.Commit()
+    finally:
+        region.Destroy()
+
+
+def _beside_helper(tx, s):
+    """``GetStatus()`` of the active sketch ``s`` read while an empty helper sketch
+    exists. The caller's undo mark removes the helper."""
+    from nx_mcp.kit import builders
+
+    nx, part = tx.nx, tx.part
+    keep, model = nx.Sketch.ViewReorient.FalseValue, nx.Sketch.UpdateLevel.Model
+    s.Deactivate(keep, model)
+    with builders.build(tx, part.Sketches.CreateSketchInPlaceBuilder2, nx.Sketch.Null) as b:
+        b.PlaneReference = part.Planes.CreatePlane(
+            nx.Point3d(0.0, 0.0, 0.0),
+            nx.Vector3d(0.0, 0.0, 1.0),
+            nx.SmartObject.UpdateOption.WithinModeling,
+        )
+        helper = b.Commit()
+    helper.Activate(keep)
+    _whole_region(tx)
+    helper.CalculateStatus()
+    helper.Deactivate(keep, model)
+    s.Activate(keep)
+    _whole_region(tx)
+    s.CalculateStatus()
+    return s.GetStatus()
+
+
 def status(tx, sk):
     """``{"status": name, "dof": n or None, "native_dof": n}`` for the whole sketch."""
     s = _sketch_of(sk)
     session, nx = tx.session, tx.nx
     mark = session.SetUndoMark(nx.Session.MarkVisibility.Invisible, "NX MCP sketch status")
     try:
-        region = tx.part.Sketches.CreateWorkRegionBuilder()
-        try:
-            region.Scope = nx.SketchWorkRegionBuilder.ScopeType.EntireSketch
-            region.Commit()
-        finally:
-            region.Destroy()
+        _whole_region(tx)
         s.CalculateStatus()
         value, dof = s.GetStatus()
         if enum_name(value, nx.Sketch.Status) in UNEVALUATED:
             update(tx, s)  # NX had not solved it yet (seen right after an NX start)
             s.CalculateStatus()
             value, dof = s.GetStatus()
+        if enum_name(value, nx.Sketch.Status) in UNEVALUATED:
+            with contextlib.suppress(Exception):  # it stays NotEvaluated, and says so
+                value, dof = _beside_helper(tx, s)
     finally:
         session.UndoToMark(mark, None)
         session.DeleteUndoMark(mark, None)
+        if not same(session.ActiveSketch, s):
+            s.Activate(nx.Sketch.ViewReorient.FalseValue)
     name = enum_name(value, nx.Sketch.Status)
     return {"status": name, "dof": dof if name in SOLVED_DOF_STATUSES else None, "native_dof": dof}
 
@@ -383,6 +459,12 @@ def curve_kind(tx, curve):
     return "other"
 
 
+def is_point(tx, obj):
+    """A sketch point (``curve_kind`` calls it ``other``)."""
+    point_type = getattr(tx.nx, "Point", None)
+    return isinstance(point_type, type) and isinstance(obj, point_type)
+
+
 def add(tx, sk, curve):
     """Add a curve to the sketch without inferred constraints; returns the curve."""
     _sketch_of(sk).AddGeometry(curve, tx.nx.Sketch.InferConstraintsOption.InferNoConstraints)
@@ -464,12 +546,15 @@ def check_point(tx, curve, which, field, allowed=POINTS):
 def read(tx, f, curve):
     """Read a sketch curve back in the sketch frame ``f`` (sketch-local coordinates).
 
-    Lines and arcs come from their native data, ellipses and splines from UF Eval.
+    Lines, arcs and points come from their native data, ellipses and splines from UF Eval.
     Arc and ellipse angles are counterclockwise degrees in the sketch frame (NX
     stores them relative to the curve's own matrix, which a mirror flips).
     """
     from nx_mcp.kit import curve as kcurve
+    from nx_mcp.kit import measure
 
+    if is_point(tx, curve):
+        return {"type": "point", "at": to_local(f, geom.xyz(curve.Coordinates))}
     kind = curve_kind(tx, curve)
     if kind == "line":
         s, e = geom.xyz(curve.StartPoint), geom.xyz(curve.EndPoint)
@@ -480,9 +565,13 @@ def read(tx, f, curve):
     row = {"type": kind, "start": to_local(f, s), "end": to_local(f, e)}
     if geom.dist(s, e) <= geom.tol(s, e):
         row["closed"] = True  # the curve closes on itself (circle, full ellipse); see loops()
-    length = getattr(curve, "GetLength", None)
-    if length is not None:
-        row["length"] = float(length())
+    # Not NX's raw GetLength: it answers millimetres in an inch part (measure.length).
+    if kind == "line":
+        row["length"] = geom.dist(s, e)
+    elif kind in ("arc", "circle"):
+        row["length"] = float(curve.Radius) * abs(float(curve.EndAngle) - float(curve.StartAngle))
+    elif hasattr(curve, "GetLength"):
+        row["length"] = measure.length(tx, curve)
     if kind in ("arc", "circle"):
         m = curve.Matrix.Element
         center = to_local(f, curve.CenterPoint)
@@ -697,7 +786,9 @@ def _fmt(p) -> str:
 
 def shape(tx, curve) -> list:
     """Coordinates that change when a curve moves or changes size: a line's ends; an arc's
-    or circle's center, radius and ends; the ends of any other curve."""
+    or circle's center, radius and ends; a point's position; the ends of any other curve."""
+    if is_point(tx, curve):
+        return geom.xyz(curve.Coordinates)
     kind = curve_kind(tx, curve)
     if kind == "line":
         return geom.xyz(curve.StartPoint) + geom.xyz(curve.EndPoint)
@@ -717,7 +808,11 @@ def shape(tx, curve) -> list:
 
 def shapes(tx, sk) -> dict:
     """``{tag: (curve, shape)}`` of every sketch curve, read before a change."""
-    return {int(c.Tag): (c, shape(tx, c)) for c in geometry(sk) if curve_kind(tx, c) != "other"}
+    return {
+        int(c.Tag): (c, shape(tx, c))
+        for c in geometry(sk)
+        if curve_kind(tx, c) != "other" or is_point(tx, c)
+    }
 
 
 def moved(tx, sk, before, skip=()) -> list:

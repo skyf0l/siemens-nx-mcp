@@ -1,0 +1,22 @@
+{
+ "covers": {"nx_list_model_views": [], "nx_edit_model_view": ["save", "show", "rename", "delete"]},
+ "fixture": null,
+ "part": "new",
+ "steps": [
+  {"call": "nx_create_part", "setup": true, "args": {"path": "$part", "units": "mm"}},
+  {"call": "nx_create_primitive", "setup": true, "save": "a", "args": {"shape": "block", "origin": [0, 0, 0], "length": 10, "width": 20, "height": 30}},
+  {"call": "nx_set_camera", "setup": true, "save": "cam", "args": {"view_from": [-1, -1, 1], "fit": true}},
+  {"call": "nx_edit_model_view", "save": "port", "args": {"action": "save", "name": "Port side"}, "intent": "(-1,-1,1)/sqrt(3) = 0.57735; the window keeps its own view", "expect": {"mutation_outcome": "committed", "data.view.view.kind": "modeling_view", "data.view.standard": false, "data.view.shown": false, "data.view.view_from": {"close": [-0.5773502692, -0.5773502692, 0.5773502692], "tol": 1e-06}}},
+  {"call": "nx_list_model_views", "args": {}, "expect": {"data.views": {"contains": {"standard": false, "shown": false}}}},
+  {"call": "nx_set_camera", "setup": true, "args": {"orientation": "top"}},
+  {"call": "nx_edit_model_view", "args": {"action": "show", "view": "$port.data.view.view.id"}, "expect": {"mutation_outcome": "committed", "data.view.shown": true, "data.view.scale": {"close": "$port.data.view.scale", "tol": 1e-06}, "data.view.view_from": {"close": [-0.5773502692, -0.5773502692, 0.5773502692], "tol": 1e-06}}},
+  {"call": "nx_get_camera", "args": {}, "expect": {"data.view_from": {"close": [-0.5773502692, -0.5773502692, 0.5773502692], "tol": 1e-06}}},
+  {"call": "nx_edit_model_view", "args": {"action": "delete", "view": "$port.data.view.view.id"}, "expect": {"error.code": "NX_IN_USE", "mutation_outcome": "not_started"}},
+  {"call": "nx_undo_operation", "args": {"mode": "compensate"}, "intent": "Compensating undo: the view shown before comes back", "expect": {"mutation_outcome": "committed"}},
+  {"call": "nx_get_camera", "args": {}, "expect": {"data.view": "top"}},
+  {"call": "nx_edit_model_view", "args": {"action": "save", "name": "PORT SIDE"}, "expect": {"error.code": "NX_NAME_CONFLICT", "mutation_outcome": "not_started"}},
+  {"call": "nx_edit_model_view", "args": {"action": "rename", "view": "$port.data.view.view.id", "name": "Bow"}, "expect": {"mutation_outcome": "committed", "data.view.view.name": {"matches": "(?i)^bow$"}, "data.previous": {"matches": "(?i)^port side$"}}},
+  {"call": "nx_edit_model_view", "args": {"action": "delete", "view": "$port.data.view.view.id"}, "expect": {"mutation_outcome": "committed", "data.deleted": {"matches": "(?i)^bow$"}, "data.view": null}},
+  {"call": "nx_edit_model_view", "args": {"action": "save", "name": "Isometric"}, "expect": {"error.code": "NX_NAME_CONFLICT", "mutation_outcome": "not_started"}}
+ ]
+}

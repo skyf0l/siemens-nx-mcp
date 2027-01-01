@@ -217,15 +217,7 @@ def _on_principal(tx, want):
         return b.Commit()
 
 
-def face_frame(origin, normal, x=None):
-    """``(origin, x)`` of a sketch on the plane through ``origin`` with unit ``normal``:
-    the part's absolute origin dropped onto the plane, and ``x`` (default the absolute X
-    projected onto the plane, the absolute Y on a plane normal to X)."""
-    at = geom.scale(normal, geom.dot(origin, normal))
-    if x is None:
-        base = [1.0, 0.0, 0.0] if abs(normal[0]) < 0.9 else [0.0, 1.0, 0.0]
-        x = geom.unit(geom.sub(base, geom.scale(normal, geom.dot(base, normal))))
-    return at, x
+face_frame = ksketch.face_frame
 
 
 def _on_check(tx, p):
@@ -245,29 +237,9 @@ def _on_check(tx, p):
 
 
 def _on_target(tx, checked):
-    """A sketch on a planar face or datum plane (``_on_check``), at a predictable frame
-    (``face_frame``): NX's own inferred origin is the face centre on some faces and a
-    vertex on others."""
+    """A sketch on a planar face or datum plane (``_on_check``, ``ksketch.on_plane``)."""
     obj, origin, normal, x = checked
-    at, x = face_frame(origin, normal, x)
-    part, nx = tx.part, tx.nx
-    with builders.build(tx, part.Sketches.CreateSketchInPlaceBuilder2, nx.Sketch.Null) as b:
-        # A coincident smart plane keeps the sketch associative to the target; NX 2406
-        # ignores AxisReference and SketchOrigin on an Inferred plane.
-        plane = part.Planes.CreatePlane(
-            nx.Point3d(*origin),
-            nx.Vector3d(*normal),
-            nx.SmartObject.UpdateOption.WithinModeling,
-        )
-        plane.SetMethod(nx.PlaneTypes.MethodType.Coincident)
-        plane.SetGeometry([obj])
-        plane.Evaluate()
-        b.PlaneOption = nx.Sketch.PlaneOption.NewPlane
-        b.PlaneReference = plane
-        b.AxisReference = builders.direction(tx, x, at, "/placement/x_direction")
-        b.OriginOption = nx.OriginMethod.SpecifyPoint
-        b.SketchOrigin = builders.point(tx, at)
-        sketch = b.Commit()
+    sketch, at, x = ksketch.on_plane(tx, obj, origin, normal, x)
     return sketch, at, normal, x
 
 
@@ -554,7 +526,7 @@ def _reopen_on_undo(tx, sk) -> None:
 
 
 class GeometryRow(CurveRow, total=False):
-    part: Annotated[dict, Doc("start/end/center in work-part coordinates")]
+    part: Annotated[dict, Doc("start/end/center/at in work-part coordinates")]
     constraints: Annotated[int, Doc("Constraints and dimensions on this curve")]
     projected: Annotated[bool, Doc("Projected or intersection curve (follows the model)")]
     source: Annotated[str, Doc("projected: the model edge, curve or face it comes from")]
@@ -588,12 +560,12 @@ def _geometry(tx, sk, f, found):
     rows = []
     for c in ksketch.geometry(sk):
         count = len(ksketch.attached(tx, sk, c))
-        if ksketch.curve_kind(tx, c) == "other":
+        if ksketch.curve_kind(tx, c) == "other" and not ksketch.is_point(tx, c):
             row = {"curve": tx.ref(c, "curve"), "type": "other", "constraints": count}
         else:
             row = common.curve_row(tx, f, c)
             row["part"] = {
-                k: ksketch.to_part(f, row[k]) for k in ("start", "end", "center") if k in row
+                k: ksketch.to_part(f, row[k]) for k in ("start", "end", "center", "at") if k in row
             }
             row["constraints"] = count
         if int(c.Tag) in per_curve:
@@ -815,7 +787,11 @@ def nx_get_sketch(
     if "geometry" in wanted:
         data["curves"] = _geometry(tx, sk, f, found)
         data["loops"] = ksketch.loops(
-            [r for r in data["curves"] if r["type"] != "other" and not r.get("construction")]
+            [
+                r
+                for r in data["curves"]
+                if r["type"] not in ("other", "point") and not r.get("construction")
+            ]
         )
     if "constraints" in wanted:
         data["constraints"] = _constraints(tx, sk)
@@ -850,6 +826,9 @@ class ConflictData(TypedDict, total=False):
     relieving: list[str]
     dof: Annotated[int | None, Doc("Under-constrained: remaining degrees of freedom")]
     free: Annotated[list[FreeCurve], Doc("Under-constrained: the curves that can still move")]
+
+
+UNKNOWN = "not_evaluated"  # NX's answer for a sketch it has not solved
 
 
 def _free_curves(tx, sk, count) -> tuple[list[FreeCurve], int | None, str | None]:
@@ -946,7 +925,9 @@ def nx_check_sketch(
         "trials": trials,
         "checked": len(trials),
         "total_constraints": len(constraints),
-        "complete": len(trials) == len(candidates) and not any("error" in t for t in trials),
+        "complete": UNKNOWN not in (baseline["state"], *(t.get("state") for t in trials))
+        and len(trials) == len(candidates)
+        and not any("error" in t for t in trials),
         "relieving": [t["constraint"]["id"] for t in trials if t.get("relieves_conflict")],
     }
     if free is not None:
@@ -963,6 +944,8 @@ def nx_check_sketch(
                 else ""
             )
         )
+    elif baseline["state"] == UNKNOWN:
+        out["note"] = "NX has not evaluated this sketch: its constraints are not checked. Try again"
     elif not candidates:
         out["note"] = (
             f"The sketch is {baseline['state']}, not over-constrained and without conflicts: "

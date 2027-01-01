@@ -1,0 +1,87 @@
+{
+  "format": 2,
+  "scenario": "acceptance/freeform/subdivision_crease.json",
+  "scenario_sha256": "66dc845570a6e123b17adbe3fd6496e9ecec0b083e8c924f2b927fedf5f58ec9",
+  "domain": "freeform",
+  "covers": {
+    "nx_set_subdivision_crease": [
+      "sharp",
+      "smooth",
+      "weight"
+    ]
+  },
+  "nx_version": "v2406",
+  "nx_build": "2406.9160",
+  "sources": {
+    "nx_set_subdivision_crease": "89a9ed14223960efdf112b84382335e996a8003d14e8e5436a7fe3c8565f84f9"
+  },
+  "recorded": "2026-12-31T01:59:35Z",
+  "passed": true,
+  "checks": 20,
+  "failed_checks": 0,
+  "steps": [
+    {
+      "index": 1,
+      "call": "nx_create_part",
+      "setup": true,
+      "passed": true,
+      "checks": 0
+    },
+    {
+      "index": 2,
+      "call": "nx_create_subdivision_primitive",
+      "setup": true,
+      "passed": true,
+      "checks": 4
+    },
+    {
+      "index": 3,
+      "call": "nx_set_subdivision_crease",
+      "setup": false,
+      "passed": true,
+      "checks": 2
+    },
+    {
+      "index": 4,
+      "call": "nx_get_subdivision_cage",
+      "setup": false,
+      "passed": true,
+      "checks": 2
+    },
+    {
+      "index": 5,
+      "call": "nx_set_subdivision_crease",
+      "setup": false,
+      "passed": true,
+      "checks": 2
+    },
+    {
+      "index": 6,
+      "call": "nx_set_subdivision_crease",
+      "setup": false,
+      "passed": true,
+      "checks": 2
+    },
+    {
+      "index": 7,
+      "call": "nx_get_subdivision_cage",
+      "setup": false,
+      "passed": true,
+      "checks": 3
+    },
+    {
+      "index": 8,
+      "call": "nx_set_subdivision_crease",
+      "setup": false,
+      "passed": true,
+      "checks": 4
+    },
+    {
+      "index": 9,
+      "call": "nx_check_model",
+      "setup": false,
+      "passed": true,
+      "checks": 1
+    }
+  ]
+}

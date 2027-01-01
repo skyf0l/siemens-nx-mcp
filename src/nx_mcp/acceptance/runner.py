@@ -33,7 +33,10 @@ steps with an ``expect`` count as checks.
 ``run`` and ``call`` hold ``scripts/dev_lock.py``'s lock for their whole duration
 (:class:`DevLock`: acquired once, refreshed every 30 s, released at the end) and present
 the caller id ``dev-<owner>`` to NX (:func:`caller_id`): parts one call with an
-``--owner`` created are that owner's own in its next call or run.
+``--owner`` created are that owner's own in its next call or run. ``run`` and ``verify``
+confirm the lock before each scenario and again after it, before its evidence is written:
+a scenario during which the lock was lost (another agent may have used NX beside it) proves
+nothing, so it leaves no evidence, the run stops (``ABORTED``) and exits 1.
 
 A run writes ``acceptance/evidence/<nx-version>/<domain>/<name>.json`` with the
 deterministic proof only (scenario and tool source digests, NX build, per-step
@@ -648,7 +651,8 @@ def source_digest(tool: str) -> str | None:
 
 
 class LockLost(RuntimeError):
-    """The dev lock this runner held went to someone else (taken over as stale)."""
+    """The dev lock this runner held went to someone else (taken over as stale), or it
+    cannot be confirmed that it did not."""
 
 
 class DevLock:
@@ -696,8 +700,6 @@ class DevLock:
             self.refresh()
             return
         self.path.parent.mkdir(parents=True, exist_ok=True)
-        current = self.module.read(self.path)
-        self.inherited = bool(current and current.get("owner") == self.owner)
         deadline = time.monotonic() + self.wait
         told = False
         while True:
@@ -712,12 +714,18 @@ class DevLock:
                 )
                 told = True
             time.sleep(min(self.module.POLL_SECONDS, max(self.wait, 0.05)))
-        if note and note != "refreshed":
-            self.echo(f"Dev lock: {note}")
         self.held, self.lost = True, None
-        self._stop.clear()
-        self._thread = threading.Thread(target=self._heartbeat, name="dev-lock", daemon=True)
-        self._thread.start()
+        self.inherited = note == "refreshed"  # the owner held it already
+        try:
+            if note and not self.inherited:
+                self.echo(f"Dev lock: {note}")
+            self._stop.clear()
+            thread = threading.Thread(target=self._heartbeat, name="dev-lock", daemon=True)
+            thread.start()
+            self._thread = thread
+        except BaseException:  # no ``with`` block yet that would release it
+            self.release()
+            raise
 
     def _heartbeat(self) -> None:
         while not self._stop.wait(self.beat):
@@ -730,22 +738,32 @@ class DevLock:
                 continue
 
     def refresh(self) -> None:
-        """Refresh now; :class:`LockLost` when the lock is no longer this owner's."""
-        if self.lost is None and self.held and self.module.refresh(self.path, self.owner):
-            return
+        """Refresh now; :class:`LockLost` when the lock is no longer this owner's or that
+        cannot be told (then ``lost`` stays None and :meth:`release` still tries)."""
+        try:
+            if self.lost is None and self.held and self.module.refresh(self.path, self.owner):
+                return
+        except OSError as error:
+            why = error.strerror or error
+            raise LockLost(f"the dev lock of {self.owner} could not be confirmed: {why}") from error
         self.lost = self.lost or self.module.describe(self.module.read(self.path))
         raise LockLost(f"the dev lock of {self.owner} was lost: {self.lost}")
 
     def release(self) -> None:
         """Stop refreshing and release the lock this runner acquired; a lock the owner
-        already held before the run (``dev_lock.py acquire`` by the agent) stays theirs."""
+        already held before the run (``dev_lock.py acquire`` by the agent) stays theirs.
+        A lock file that cannot be removed is reported, never raised: the run's own result
+        or error stands, and the lock goes stale."""
         self._stop.set()
         if self._thread is not None and self._thread is not threading.current_thread():
             self._thread.join(timeout=5)
         self._thread = None
         held, self.held = self.held, False
         if held and not self.inherited and self.lost is None:
-            self.module.release(self.path, self.owner)
+            try:
+                self.module.release(self.path, self.owner)
+            except OSError as error:
+                self.echo(f"Dev lock not released, it goes stale: {error.strerror or error}")
 
     def __enter__(self) -> DevLock:
         self.acquire()
@@ -753,6 +771,17 @@ class DevLock:
 
     def __exit__(self, *exc: object) -> None:
         self.release()
+
+
+def lock_problem(lock: DevLock, when: str) -> str | None:
+    """None when ``lock`` is still held (and now fresh); else why not, printed as
+    ``ABORTED <when>``."""
+    try:
+        lock.refresh()
+    except LockLost as error:
+        print(f"ABORTED {when}: {error}")
+        return str(error)
+    return None
 
 
 def caller_id(owner: str) -> str:
@@ -1184,10 +1213,7 @@ async def run(
                 "scenarios": [],
             }
             for path in paths:
-                try:
-                    lock.refresh()
-                except LockLost as error:
-                    print(f"ABORTED before {relative(path)}: {error}")
+                if lock_problem(lock, f"before {relative(path)}"):
                     failed += 1
                     break
                 print(f"{relative(path)}")
@@ -1204,6 +1230,12 @@ async def run(
                 record, details = await run_scenario(
                     session, path, workspace=workspace, run_id=run_id, build=build
                 )
+                problem = lock_problem(lock, f"during {relative(path)}, no evidence written")
+                if problem:  # another agent may have used NX beside this scenario
+                    details.update(evidence=None, aborted=problem)
+                    log["scenarios"].append(details)
+                    failed += 1
+                    break
                 written, changed = write_evidence(record, evidence_root)
                 where = relative(written) if written else None
                 details.update(evidence=where, evidence_changed=changed)
@@ -1347,7 +1379,8 @@ async def verify(
     ``--beside-engineer``) or when NX MCP only reads there; holds the dev lock for the
     whole run; writes evidence for the build in public terms only (a run NX refused a
     licence in is skipped and never written), folds it, and prints the evidence files to
-    contribute and a summary. 0: all ran passed; 1: a scenario failed; 2: refused."""
+    contribute and a summary. 0: all ran passed; 1: a scenario failed or the
+    run was aborted; 2: refused."""
     paths = scenario_files(names)
     for path in paths:
         load_scenario(path)  # Format errors stop the run before NX is touched.
@@ -1396,10 +1429,7 @@ async def verify(
             }
             aborted = False
             for path in paths:
-                try:
-                    lock.refresh()
-                except LockLost as error:
-                    print(f"ABORTED before {relative(path)}: {error}")
+                if lock_problem(lock, f"before {relative(path)}"):
                     aborted = True
                     break
                 print(f"{relative(path)}")
@@ -1414,6 +1444,12 @@ async def verify(
                 record, details = await run_scenario(
                     session, path, workspace=workspace, run_id=run_id, build=build, public=True
                 )
+                problem = lock_problem(lock, f"during {relative(path)}, no evidence written")
+                if problem:  # another agent may have used NX beside this scenario
+                    details.update(evidence=None, aborted=problem)
+                    log["scenarios"].append(details)
+                    aborted = True
+                    break
                 written, _ = write_evidence(record, evidence_root)
                 details.update(evidence=relative(written) if written else None)
                 log["scenarios"].append(details)

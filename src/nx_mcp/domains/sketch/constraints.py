@@ -725,21 +725,22 @@ def nx_create_sketch_constraints(
                 _not_created(tx, sk, kind, objs, field)
             residual, tol = _residual(tx, sk, kind, objs)
             if not residual <= tol:
-                # A constraint NX created but left unsolved: name what relieves the
-                # conflict too (a drag left a conflicting one unsolved on NX 2606).
-                raise common.explain_conflict(
-                    tx,
-                    sk,
-                    NXError(
-                        "NX_CONSTRAINT_UNSATISFIED",
-                        f"The {kind} constraint is not satisfied after the solve; rolled back",
-                        field=field,
-                        details={"residual": residual, "drag_status": row.get("drag_status")},
-                    ),
-                    curves,
-                    before,
-                    field,
+                unsolved = NXError(
+                    "NX_CONSTRAINT_UNSATISFIED",
+                    f"The {kind} constraint is not satisfied after the solve; rolled back",
+                    field=field,
+                    details={"residual": residual, "drag_status": row.get("drag_status")},
                 )
+                # A constraint NX created but left unsolved (a drag did on NX 2606): name
+                # what is in the way.
+                common.explain_conflict(tx, sk, unsolved, curves, before, field)
+                held = unsolved.details.get("relieving_constraints")
+                if held:
+                    unsolved.message = (
+                        f"The {kind} constraint is not satisfied after the solve: it contradicts "
+                        f"the {held[0].get('type')} constraint {held[0]['constraint']}; rolled back"
+                    )
+                raise unsolved
             row["constraints"] = [tx.ref(c, "sketch_constraint") for c in created]
             row["residual"] = residual
             applied.append((kind, objs, field))

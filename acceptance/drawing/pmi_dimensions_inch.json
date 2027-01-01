@@ -1,0 +1,355 @@
+{
+ "covers": {
+  "nx_create_pmi_dimension": [
+   "linear",
+   "horizontal",
+   "vertical",
+   "diameter",
+   "arc_length"
+  ],
+  "nx_list_pmi": []
+ },
+ "fixture": "fixtures/drawing_block_in.prt",
+ "part": null,
+ "steps": [
+  {
+   "call": "nx_open_part",
+   "setup": true,
+   "save": "part",
+   "args": {
+    "path": "$fixture"
+   }
+  },
+  {
+   "call": "nx_find_geometry",
+   "setup": true,
+   "save": "corner",
+   "args": {
+    "kind": "edge",
+    "geometry_type": "line",
+    "near": [
+     0,
+     0,
+     0.4
+    ],
+    "limit": 1
+   }
+  },
+  {
+   "call": "nx_create_blend",
+   "setup": true,
+   "args": {
+    "edges": [
+     "$corner.data.items.0.id"
+    ],
+    "radius": 0.25
+   }
+  },
+  {
+   "call": "nx_find_geometry",
+   "setup": true,
+   "save": "h1",
+   "args": {
+    "kind": "edge",
+    "geometry_type": "circle",
+    "near": [
+     0.984252,
+     0.984252,
+     0.787402
+    ],
+    "limit": 1
+   }
+  },
+  {
+   "call": "nx_find_geometry",
+   "setup": true,
+   "save": "h2",
+   "args": {
+    "kind": "edge",
+    "geometry_type": "circle",
+    "near": [
+     2.362205,
+     0.984252,
+     0.787402
+    ],
+    "limit": 1
+   }
+  },
+  {
+   "call": "nx_find_geometry",
+   "setup": true,
+   "save": "front",
+   "args": {
+    "kind": "edge",
+    "geometry_type": "line",
+    "near": [
+     1.6,
+     0,
+     0.787402
+    ],
+    "limit": 1
+   }
+  },
+  {
+   "call": "nx_find_geometry",
+   "setup": true,
+   "save": "upright",
+   "args": {
+    "kind": "edge",
+    "geometry_type": "line",
+    "near": [
+     3.149606,
+     0,
+     0.4
+    ],
+    "limit": 1
+   }
+  },
+  {
+   "call": "nx_find_geometry",
+   "setup": true,
+   "save": "arc",
+   "args": {
+    "kind": "edge",
+    "geometry_type": "circle",
+    "near": [
+     0.073223,
+     0.073223,
+     0.787402
+    ],
+    "limit": 1
+   }
+  },
+  {
+   "call": "nx_create_pmi_dimension",
+   "args": {
+    "kind": "linear",
+    "first": "$h1.data.items.0.id",
+    "position": [
+     1.65,
+     -0.6,
+     0.787402
+    ],
+    "second": "$h2.data.items.0.id"
+   },
+   "intent": "Acceptance: hole centres 35 mm apart are 1.377953 in",
+   "expect": {
+    "mutation_outcome": "committed",
+    "data.value": {
+     "close": 1.377953,
+     "tol": 1e-05
+    },
+    "data.expected": {
+     "close": 1.377953,
+     "tol": 1e-05
+    },
+    "data.units": "in",
+    "data.position": {
+     "close": [
+      1.65,
+      -0.6,
+      0.787402
+     ],
+     "tol": 1e-06
+    },
+    "data.plane_normal": {
+     "close": [
+      0,
+      0,
+      1
+     ],
+     "tol": 1e-06
+    }
+   }
+  },
+  {
+   "call": "nx_create_pmi_dimension",
+   "args": {
+    "kind": "diameter",
+    "first": "$h1.data.items.0.id",
+    "position": [
+     0.2,
+     2.8,
+     0.787402
+    ]
+   },
+   "intent": "Acceptance: a 16 mm hole is 0.629921 in",
+   "expect": {
+    "mutation_outcome": "committed",
+    "data.value": {
+     "close": 0.629921,
+     "tol": 1e-05
+    },
+    "data.expected": {
+     "close": 0.629921,
+     "tol": 1e-05
+    },
+    "data.units": "in",
+    "data.position": {
+     "close": [
+      0.2,
+      2.8,
+      0.787402
+     ],
+     "tol": 1e-06
+    },
+    "data.plane_normal": {
+     "close": [
+      0,
+      0,
+      1
+     ],
+     "tol": 1e-06
+    }
+   }
+  },
+  {
+   "call": "nx_create_pmi_dimension",
+   "args": {
+    "kind": "horizontal",
+    "first": "$front.data.items.0.id",
+    "position": [
+     1.7,
+     -1,
+     0.787402
+    ]
+   },
+   "intent": "Acceptance: 80 mm less the 0.25 in blend: 3.149606 - 0.25",
+   "expect": {
+    "mutation_outcome": "committed",
+    "data.value": {
+     "close": 2.899606,
+     "tol": 1e-05
+    },
+    "data.expected": {
+     "close": 2.899606,
+     "tol": 1e-05
+    },
+    "data.units": "in",
+    "data.position": {
+     "close": [
+      1.7,
+      -1,
+      0.787402
+     ],
+     "tol": 1e-06
+    },
+    "data.plane_normal": {
+     "close": [
+      0,
+      0,
+      1
+     ],
+     "tol": 1e-06
+    }
+   }
+  },
+  {
+   "call": "nx_create_pmi_dimension",
+   "args": {
+    "kind": "vertical",
+    "first": "$upright.data.items.0.id",
+    "position": [
+     3.8,
+     0,
+     0.4
+    ]
+   },
+   "intent": "Acceptance: the 20 mm height",
+   "expect": {
+    "mutation_outcome": "committed",
+    "data.value": {
+     "close": 0.787402,
+     "tol": 1e-05
+    },
+    "data.expected": {
+     "close": 0.787402,
+     "tol": 1e-05
+    },
+    "data.units": "in",
+    "data.position": {
+     "close": [
+      3.8,
+      0,
+      0.4
+     ],
+     "tol": 1e-06
+    },
+    "data.plane_normal": {
+     "close": [
+      0,
+      -1,
+      0
+     ],
+     "tol": 1e-06
+    }
+   }
+  },
+  {
+   "call": "nx_create_pmi_dimension",
+   "args": {
+    "kind": "arc_length",
+    "first": "$arc.data.items.0.id",
+    "position": [
+     -0.5,
+     -0.5,
+     0.787402
+    ]
+   },
+   "intent": "Acceptance: a quarter of R0.25: 0.25 pi / 2",
+   "expect": {
+    "mutation_outcome": "committed",
+    "data.value": {
+     "close": 0.392699,
+     "tol": 1e-05
+    },
+    "data.expected": {
+     "close": 0.392699,
+     "tol": 1e-05
+    },
+    "data.units": "in",
+    "data.position": {
+     "close": [
+      -0.5,
+      -0.5,
+      0.787402
+     ],
+     "tol": 1e-06
+    },
+    "data.plane_normal": {
+     "close": [
+      0,
+      0,
+      1
+     ],
+     "tol": 1e-06
+    }
+   }
+  },
+  {
+   "call": "nx_list_pmi",
+   "args": {
+    "type": "dimension",
+    "object": "$front.data.items.0.id"
+   },
+   "expect": {
+    "data.units": "in",
+    "data.items": {
+     "count": 1
+    },
+    "data.items.0.value": {
+     "close": 2.899606,
+     "tol": 1e-05
+    }
+   }
+  },
+  {
+   "call": "nx_close_part",
+   "setup": true,
+   "args": {
+    "part": "$part.data.part.id",
+    "save": false
+   }
+  }
+ ]
+}

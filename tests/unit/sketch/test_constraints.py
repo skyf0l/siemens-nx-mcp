@@ -67,6 +67,7 @@ def test_an_unsolved_conflict_names_the_constraint_that_relieves_it():
     assert bad.error["field"] == "/constraints/0" and bad.mutation_outcome == "rolled_back"
     assert {"type": "vertical"}.items() <= bad.error["details"]["relieving_constraints"][0].items()
     assert "Delete one of the existing constraints" in bad.error["hint"]
+    assert "contradicts the vertical constraint" in bad.error["message"]
     sk.solve = solve
 
 

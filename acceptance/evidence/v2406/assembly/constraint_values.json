@@ -19,9 +19,9 @@
   "sources": {
     "nx_create_assembly_constraint": "152dab266a68fbdae980e58360026dbcfe01826264e393c66dbbe1ef8ac99328",
     "nx_edit_assembly_constraint": "152dab266a68fbdae980e58360026dbcfe01826264e393c66dbbe1ef8ac99328",
-    "nx_set_component_pose": "cb2c29339726a40325c11ee10b8712b747ea58fdd156d107381ed1761ddba088"
+    "nx_set_component_pose": "4ce3acac8d758728b0c7d0f16a727e2478049e3215ebad8f4370015577c532ed"
   },
-  "recorded": "2026-10-19T10:50:00Z",
+  "recorded": "2026-12-31T02:29:08Z",
   "passed": true,
   "checks": 69,
   "failed_checks": 0,

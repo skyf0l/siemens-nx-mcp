@@ -168,6 +168,11 @@ class Services:
     def describe(self, entry, live: bool) -> Row: ...  # snapshot entry -> result row
     def feature_errors(self, part, before: dict, mark) -> list: ...
     def clear_update_errors(self) -> None: ...
+
+    def note_refusal(self, part, message: str) -> None:
+        """A model call on ``part`` failed with ``message`` and was rolled back:
+        ``feature_errors`` may meet that text on the next feature (NX 2406)."""
+
     def invalidate(self, before: dict, after: dict, topology: bool) -> set | None: ...
     # ^ retire deleted objects (and, for ``topology``, faces/edges NX no longer has);
     #   returns the retired registry handles (None: cannot tell)

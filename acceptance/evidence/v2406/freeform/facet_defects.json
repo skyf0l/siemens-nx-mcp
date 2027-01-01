@@ -1,0 +1,114 @@
+{
+  "format": 2,
+  "scenario": "acceptance/freeform/facet_defects.json",
+  "scenario_sha256": "e6e3ace823a47932db9e80142ad1a98317e72c4da6bc9a104ffd7a2813389f7d",
+  "domain": "freeform",
+  "covers": {
+    "nx_edit_facet_defects": [
+      "repair",
+      "fill_holes"
+    ]
+  },
+  "nx_version": "v2406",
+  "nx_build": "2406.9160",
+  "sources": {
+    "nx_edit_facet_defects": "1c6a561341cff90cebff14b7cacaa0813c61696eda252e790c077867708dcd1c"
+  },
+  "recorded": "2026-12-31T01:48:57Z",
+  "passed": true,
+  "checks": 34,
+  "failed_checks": 0,
+  "steps": [
+    {
+      "index": 1,
+      "call": "nx_create_part",
+      "setup": true,
+      "passed": true,
+      "checks": 0
+    },
+    {
+      "index": 2,
+      "call": "nx_upload_file",
+      "setup": true,
+      "passed": true,
+      "checks": 0
+    },
+    {
+      "index": 3,
+      "call": "nx_import_mesh",
+      "setup": true,
+      "passed": true,
+      "checks": 0
+    },
+    {
+      "index": 4,
+      "call": "nx_edit_facet_defects",
+      "setup": false,
+      "passed": true,
+      "checks": 8
+    },
+    {
+      "index": 5,
+      "call": "nx_edit_facet_defects",
+      "setup": false,
+      "passed": true,
+      "checks": 4
+    },
+    {
+      "index": 6,
+      "call": "nx_upload_file",
+      "setup": true,
+      "passed": true,
+      "checks": 0
+    },
+    {
+      "index": 7,
+      "call": "nx_import_mesh",
+      "setup": true,
+      "passed": true,
+      "checks": 0
+    },
+    {
+      "index": 8,
+      "call": "nx_edit_facet_defects",
+      "setup": false,
+      "passed": true,
+      "checks": 11
+    },
+    {
+      "index": 9,
+      "call": "nx_edit_facet_defects",
+      "setup": false,
+      "passed": true,
+      "checks": 4
+    },
+    {
+      "index": 10,
+      "call": "nx_measure_facet_body",
+      "setup": false,
+      "passed": true,
+      "checks": 2
+    },
+    {
+      "index": 11,
+      "call": "nx_upload_file",
+      "setup": true,
+      "passed": true,
+      "checks": 0
+    },
+    {
+      "index": 12,
+      "call": "nx_import_mesh",
+      "setup": true,
+      "passed": true,
+      "checks": 0
+    },
+    {
+      "index": 13,
+      "call": "nx_edit_facet_defects",
+      "setup": false,
+      "passed": true,
+      "checks": 5
+    }
+  ]
+}

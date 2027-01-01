@@ -1,16 +1,29 @@
 # NX MCP Server
 
 Let an AI assistant (Claude Code, Codex or any MCP client) model, inspect and draw in
-Siemens NX on Windows: parts, sketches, curves, features, synchronous edits and body
-repair, freeform surfaces, sheet metal, assemblies (arrangements, clearance sets,
-weight and centre of gravity), motion, topology optimization and strength checks,
-measurements and surface analysis, drawings, part families, Knowledge Fusion rules,
-render materials and decals, and exports (STEP, PDF, DXF/DWG and more). You keep
-working in NX while the agent works next to you.
+Siemens NX. You keep working in NX while the agent works next to you. It covers:
+
+- **Modeling:** parts, sketches, curves, features, gears, lattices and implicit bodies,
+  synchronous edits, body repair, part families and Knowledge Fusion rules.
+- **Freeform and meshes:** surfaces, subdivision modeling, and facet bodies (import,
+  repair, smooth, merge, measure).
+- **Sheet metal:** flanges, flat patterns, bend sequence, nesting and flexible printed
+  circuits.
+- **Assemblies:** components, constraints, arrangements, WAVE links, component overrides,
+  clearance sets, weight and centre of gravity.
+- **Motion:** bodies, joints, drivers, forces and gears, then solve and read the results.
+- **Checks:** measurements, surface analysis, draft, overhang, deviation, gap and
+  flushness, strength and topology optimization.
+- **Drawings and PMI:** sheets, views, dimensions, GD&T, tables, and annotations on the
+  3D model.
+- **Display:** layers, saved views, colour rules, reference images, render materials and
+  decals.
+- **Files:** import and export of STEP, IGES, Parasolid, DXF/DWG and more, and PDF export.
 
 Tested on NX 2406; NX 2412 to 2606 are expected to work (see
-[Supported NX versions](#supported-nx-versions)). The full list of tools (269) is in
-[docs/tools.md](docs/tools.md).
+[Supported NX versions](#supported-nx-versions)). The full list of tools (368) is in
+[docs/tools.md](docs/tools.md). A few need something extra on the computer, see
+[Extra requirements](#extra-requirements).
 
 ## 1. Install
 
@@ -97,8 +110,8 @@ More about the panel: [INTERACTIVE-NX.md](INTERACTIVE-NX.md).
 | NX release | Support |
 | --- | --- |
 | 2406 | **Tested**: the tools are checked on live NX before a release |
-| 2412, 2506, 2512, 2606 | **Expected to work**: every NXOpen call NX MCP makes exists there, but it is not tested on them |
-| 2306, 2312 | **Best effort**: some tools may fail (about 35 on 2306, 8 on 2312) |
+| 2412, 2506, 2512, 2606 | **Expected to work**, but not tested on them |
+| 2306, 2312 | **Best effort**: tools that need newer NX commands fail, such as subdivision modeling on both, and gears and implicit lattices on 2306 |
 
 NX's own Python must be 3.10 or newer: `start.py` refuses an older one and says so.
 The MCP program needs Python 3.10 or newer too.
@@ -138,6 +151,20 @@ skipped without recording it. Scenarios that play the engineer need NX started w
 `acceptance\evidence\<build>\` to send (in a pull request or attached to an issue) and a
 summary. Those files hold only pass/fail, check counts, error codes and numbers.
 
+## Extra requirements
+
+Your NX licence decides which commands work. These also need something NX does not
+install, or have a limit worth knowing:
+
+| Command | What to know |
+| --- | --- |
+| Sheet metal nesting (`nx_analyze_nesting`) | Needs the .NET 6 runtime (x64) and the 2D nesting licence. Without the runtime it is refused, because NX would wait forever |
+| Wrapping bodies in a mesh (`nx_create_facet_merge`, method `wrap`) | Needs Simcenter STAR-CCM+. Not tested, so the agent is not offered it |
+| Motion simulations (`nx_create_motion_simulation` and the tools that use it) | Need the NX Motion licences. `nx_run_motion_sweep` moves an assembly by its constraints without them |
+| IGES import | Without the IGES licence, NX opens a dialog that blocks it until you close it |
+| DXF/DWG export | Without the licence, NX can refuse a whole part with unsaved changes: save it first |
+| Mesh repair (`nx_edit_facet_defects`) | On a mesh of more than 200,000 facets, NX can open a dialog that blocks it until you close it |
+
 ## Troubleshooting
 
 | Problem | Fix |
@@ -147,7 +174,7 @@ summary. Those files hold only pass/fail, check counts, error codes and numbers.
 | The agent says NX is busy (`NX_BUSY`) | Another step still runs in NX and nothing new was started; the agent waits and retries. A long step (a large export, a check on a very large body) can hold NX for minutes |
 | The agent says you are busy in NX (`NX_UI_BUSY`) | Finish or cancel your NX command, then let the agent retry |
 | The agent says a part is yours (`NX_PART_NOT_GRANTED`) | Tick **Allow agent to change <part>** on the panel if you want it to |
-| The agent says a licence is missing (`NX_LICENSE_UNAVAILABLE`) | Some tools need extra NX licences. NX MCP lets NX decide: when NX refuses, nothing is changed, the error names the licence feature the command needs (`details.license`) so you know which one to ask for, and the agent stops offering that tool for 15 minutes, then asks NX again. Only the few commands where NX would otherwise block on its "License Not Available" dialog (switching applications, Topology Optimization, variational sweep) are checked first |
+| The agent says a licence is missing (`NX_LICENSE_UNAVAILABLE`) | Some tools need extra NX licences. NX MCP lets NX decide: when NX refuses, nothing is changed, the error names the licence feature the command needs (`details.license`) so you know which one to ask for, and the agent stops offering that tool for 15 minutes, then asks NX again. Only the few commands where NX would otherwise block on its "License Not Available" dialog (switching applications, Topology Optimization, variational sweep, subdivision modeling, motion simulations) are checked first |
 | No NX MCP panel | Play the journal again (step 2); with the optional auto-start, check `UGII_USER_DIR` and restart NX |
 | **nx** is not connected in the client | Check the path to `nx-mcp.exe` and that step 1 finished |
 

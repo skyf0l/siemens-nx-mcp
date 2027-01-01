@@ -110,10 +110,10 @@
     "v2406": {
       "checks": 41,
       "nx_build": "2406.9160",
-      "recorded": "2026-10-19T10:35:13Z",
+      "recorded": "2027-01-01T03:13:25Z",
       "scenario": "acceptance/parts_files/export_model_assembly.json",
       "scenario_sha256": "41e36045a20dbb12f13b8e8f780768485e619a3ab5343a2bc1f060e8731eb6df",
-      "source_sha256": "6a28ceb4dd202b7923fd8d39411b2b4e784fff6141cd251877845a52037f5a5b",
+      "source_sha256": "08d8b4d517c157f245ec26012681e71ff03a2dbd0da112eed81789a6dde13f62",
       "variants": [
         "dwg",
         "dxf",
@@ -121,6 +121,7 @@
         "jt",
         "parasolid",
         "step",
+        "step_ap242",
         "stl"
       ]
     }
@@ -223,7 +224,7 @@
     "v2406": {
       "checks": 18,
       "nx_build": "2406.9160",
-      "recorded": "2026-10-19T10:30:20Z",
+      "recorded": "2026-12-31T17:01:41Z",
       "scenario": "acceptance/session/refs_survive_undo_save.json",
       "scenario_sha256": "09d8f8a554443ca6938e99c219386f94bd2e4097f89846614c2facc5663e27ac",
       "source_sha256": "0bad66e0f56638cda23bdf97f632409572c772b87b5628486cc568f1a268d382",

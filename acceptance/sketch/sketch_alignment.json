@@ -1,0 +1,23 @@
+{
+  "covers": {"nx_create_sketch_alignment": ["origin", "x_axis", "y_axis", "horizontal", "vertical"]},
+  "fixture": null,
+  "part": "new",
+  "steps": [
+    {"call": "nx_create_part", "setup": true, "args": {"path": "$part", "units": "mm"}},
+    {"call": "nx_set_expression", "setup": true, "args": {"name": "no_gap", "formula": "0", "units": "mm"}},
+    {"call": "nx_create_sketch", "setup": true, "save": "sk", "args": {"placement": {"principal": "xy"}, "curves": [{"type": "circle", "center": [3, 4], "radius": 5}, {"type": "line", "start": [0, 20], "end": [30, 8]}, {"type": "circle", "center": [53, 64], "radius": 2}, {"type": "circle", "center": [80, 50], "radius": 2}, {"type": "line", "start": [100, 1], "end": [130, 8]}, {"type": "line", "start": [60, 70], "end": [90, 95]}, {"type": "line", "start": [0, 0], "end": [0, -30]}]}},
+    {"call": "nx_create_sketch_alignment", "save": "org", "args": {"sketch": "$sk.data.sketch.id", "point": {"curve": "$sk.data.curves.0.id", "point": "center"}, "to": "origin"}, "expect": {"mutation_outcome": "committed", "data.at": {"close": [0, 0], "tol": 1e-06}, "data.constraints.0.type": "coincident"}},
+    {"call": "nx_undo_operation", "intent": "Acceptance: the constraint to the origin is deleted and the circle set back", "args": {"operation": "$org.operation_id", "mode": "compensate"}, "expect": {"data.compensated": true}},
+    {"call": "nx_create_sketch_alignment", "args": {"sketch": "$sk.data.sketch.id", "point": {"curve": "$sk.data.curves.1.id", "point": "end"}, "to": "x_axis"}, "expect": {"data.at": {"close": [30, 0], "tol": 1e-06}}},
+    {"call": "nx_create_sketch_alignment", "intent": "Acceptance: a negative distance is left of the y axis", "args": {"sketch": "$sk.data.sketch.id", "point": {"curve": "$sk.data.curves.2.id", "point": "center"}, "to": "y_axis", "distance": -7}, "expect": {"data.at": {"close": [-7, 64], "tol": 1e-06}, "data.constraints.0.expression.value": {"close": 7, "tol": 1e-06}}},
+    {"call": "nx_create_sketch_alignment", "args": {"sketch": "$sk.data.sketch.id", "point": {"curve": "$sk.data.curves.3.id", "point": "center"}, "to": "x_axis", "distance": 12}, "expect": {"data.at": {"close": [80, 12], "tol": 1e-06}, "data.constraints": {"count": 1}}},
+    {"call": "nx_create_sketch_alignment", "args": {"sketch": "$sk.data.sketch.id", "point": {"curve": "$sk.data.curves.4.id", "point": "end"}, "to": "horizontal", "other": {"curve": "$sk.data.curves.3.id", "point": "center"}}, "expect": {"data.at.1": {"close": 12, "tol": 1e-06}}},
+    {"call": "nx_create_sketch_alignment", "args": {"sketch": "$sk.data.sketch.id", "point": {"curve": "$sk.data.curves.5.id", "point": "end"}, "to": "vertical", "other": {"curve": "$sk.data.curves.3.id", "point": "center"}}, "expect": {"data.at.0": {"close": 80, "tol": 1e-06}}},
+    {"call": "nx_get_sketch", "intent": "Acceptance: the other point stayed", "args": {"sketch": "$sk.data.sketch.id", "include": ["geometry"]}, "expect": {"data.curves.3.center": {"close": [80, 12], "tol": 1e-06}}},
+    {"call": "nx_create_sketch_alignment", "intent": "Acceptance: the line would shrink to nothing", "args": {"sketch": "$sk.data.sketch.id", "point": {"curve": "$sk.data.curves.6.id", "point": "end"}, "to": "origin"}, "expect": {"error.field": "/point", "mutation_outcome": "not_started"}},
+    {"call": "nx_create_sketch_alignment", "args": {"sketch": "$sk.data.sketch.id", "point": {"curve": "$sk.data.curves.1.id", "point": "start"}, "to": "horizontal"}, "expect": {"error.field": "/other", "mutation_outcome": "not_started"}},
+    {"call": "nx_create_sketch_alignment", "args": {"sketch": "$sk.data.sketch.id", "point": {"curve": "$sk.data.curves.0.id", "point": "center"}, "to": "origin", "distance": 3}, "expect": {"error.field": "/distance", "mutation_outcome": "not_started"}},
+    {"call": "nx_create_sketch_alignment", "intent": "Acceptance: a formula of 0 would be dropped without a word", "args": {"sketch": "$sk.data.sketch.id", "point": {"curve": "$sk.data.curves.0.id", "point": "center"}, "to": "y_axis", "distance": "no_gap"}, "expect": {"error.field": "/distance", "mutation_outcome": "not_started"}},
+    {"call": "nx_finish_sketch", "setup": true, "args": {"sketch": "$sk.data.sketch.id"}}
+  ]
+}

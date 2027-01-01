@@ -1,0 +1,246 @@
+{
+ "covers": {
+  "nx_check_minimum_radius": []
+ },
+ "fixture": null,
+ "part": "new",
+ "steps": [
+  {
+   "call": "nx_create_part",
+   "setup": true,
+   "args": {
+    "path": "$part",
+    "units": "mm"
+   }
+  },
+  {
+   "call": "nx_create_primitive",
+   "setup": true,
+   "save": "a",
+   "args": {
+    "shape": "block",
+    "length": 60,
+    "width": 40,
+    "height": 20,
+    "origin": [
+     0,
+     0,
+     0
+    ]
+   }
+  },
+  {
+   "call": "nx_create_primitive",
+   "setup": true,
+   "save": "pocket",
+   "args": {
+    "shape": "block",
+    "length": 10,
+    "width": 10,
+    "height": 10,
+    "origin": [
+     10,
+     10,
+     10
+    ],
+    "combine": {
+     "operation": "subtract",
+     "targets": [
+      "$a.data.bodies.0.id"
+     ]
+    }
+   }
+  },
+  {
+   "call": "nx_create_primitive",
+   "setup": true,
+   "save": "hole",
+   "args": {
+    "shape": "cylinder",
+    "diameter": 6,
+    "height": 20,
+    "origin": [
+     45,
+     20,
+     0
+    ],
+    "combine": {
+     "operation": "subtract",
+     "targets": [
+      "$pocket.data.bodies.0.id"
+     ]
+    }
+   }
+  },
+  {
+   "call": "nx_check_minimum_radius",
+   "intent": "A 5 mm radius does not fit the r 3 hole nor the pocket's 8 sharp inside edges",
+   "args": {
+    "minimum_radius": 5
+   },
+   "expect": {
+    "mutation_outcome": "not_applicable",
+    "data.passed": false,
+    "data.face_count": 1,
+    "data.smallest_radius": {
+     "close": 3,
+     "tol": 1e-06
+    },
+    "data.sharp_edge_count": 8,
+    "data.faces.0.side": "concave",
+    "data.sharp_edges.0.angle": {
+     "close": 90,
+     "tol": 0.0001
+    }
+   }
+  },
+  {
+   "call": "nx_check_minimum_radius",
+   "intent": "A 2 mm radius fits the hole",
+   "args": {
+    "minimum_radius": 2,
+    "sharp_edges": false
+   },
+   "expect": {
+    "mutation_outcome": "not_applicable",
+    "data.passed": true,
+    "data.face_count": 0,
+    "data.edges_checked": 0,
+    "data.smallest_radius": {
+     "close": 3,
+     "tol": 1e-06
+    }
+   }
+  },
+  {
+   "call": "nx_check_minimum_radius",
+   "intent": "Outside: 12 block edges, 4 of the pocket rim, 2 hole rims",
+   "args": {
+    "minimum_radius": 1,
+    "side": "convex"
+   },
+   "expect": {
+    "mutation_outcome": "not_applicable",
+    "data.passed": false,
+    "data.face_count": 0,
+    "data.sharp_edge_count": 18
+   }
+  },
+  {
+   "call": "nx_check_minimum_radius",
+   "intent": "Both sides",
+   "args": {
+    "minimum_radius": 1,
+    "side": "both"
+   },
+   "expect": {
+    "mutation_outcome": "not_applicable",
+    "data.sharp_edge_count": 26,
+    "data.truncated": true
+   }
+  },
+  {
+   "call": "nx_check_minimum_radius",
+   "intent": "A radius is positive",
+   "args": {
+    "minimum_radius": 0
+   },
+   "expect": {
+    "error.code": "NX_INVALID_ARGUMENT",
+    "error.field": "/minimum_radius"
+   }
+  },
+  {
+   "call": "nx_create_part",
+   "setup": true,
+   "args": {
+    "path": "$run/valley.prt",
+    "units": "mm"
+   }
+  },
+  {
+   "call": "nx_create_sketch",
+   "setup": true,
+   "save": "sk",
+   "args": {
+    "placement": {
+     "principal": "xy"
+    },
+    "part": "valley"
+   }
+  },
+  {
+   "call": "nx_create_sketch_curves",
+   "setup": true,
+   "args": {
+    "sketch": "$sk.data.sketch.id",
+    "curves": [
+     {
+      "type": "polyline",
+      "closed": true,
+      "points": [
+       [
+        0,
+        0
+       ],
+       [
+        40,
+        0
+       ],
+       [
+        40,
+        21
+       ],
+       [
+        20,
+        20
+       ],
+       [
+        0,
+        21
+       ]
+      ]
+     }
+    ],
+    "part": "valley"
+   }
+  },
+  {
+   "call": "nx_finish_sketch",
+   "setup": true,
+   "args": {
+    "sketch": "$sk.data.sketch.id",
+    "part": "valley"
+   }
+  },
+  {
+   "call": "nx_create_extrude",
+   "setup": true,
+   "args": {
+    "sketch": "$sk.data.sketch.id",
+    "end": 30,
+    "part": "valley"
+   }
+  },
+  {
+   "call": "nx_check_minimum_radius",
+   "intent": "A shallow valley, 1 down over 20 from both sides: one concave edge of 2 atan(0.05) = 5.7248 degrees among 15; undecided_edges 1 here means NX's containment tolerance hides the 0.01 mm probe",
+   "args": {
+    "minimum_radius": 1,
+    "part": "valley"
+   },
+   "expect": {
+    "mutation_outcome": "not_applicable",
+    "data.passed": false,
+    "data.edges_checked": 15,
+    "data.sharp_edge_count": 1,
+    "data.undecided_edges": 0,
+    "data.sharp_edges.0.side": "concave",
+    "data.sharp_edges.0.angle": {
+     "close": 5.72481,
+     "tol": 0.0001
+    }
+   }
+  }
+ ]
+}

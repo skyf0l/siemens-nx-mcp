@@ -1,0 +1,173 @@
+{
+ "covers": {
+  "nx_delete_parameters": []
+ },
+ "fixture": null,
+ "part": "new",
+ "steps": [
+  {
+   "call": "nx_create_part",
+   "setup": true,
+   "args": {
+    "path": "$part",
+    "units": "mm"
+   }
+  },
+  {
+   "call": "nx_create_primitive",
+   "setup": true,
+   "save": "a",
+   "args": {
+    "shape": "block",
+    "origin": [
+     0,
+     0,
+     0
+    ],
+    "length": 60,
+    "width": 40,
+    "height": 20
+   }
+  },
+  {
+   "call": "nx_create_primitive",
+   "setup": true,
+   "save": "h",
+   "args": {
+    "shape": "cylinder",
+    "origin": [
+     30,
+     20,
+     0
+    ],
+    "diameter": 10,
+    "height": 20,
+    "combine": {
+     "operation": "subtract",
+     "targets": [
+      "$a.data.bodies.0.id"
+     ]
+    }
+   }
+  },
+  {
+   "call": "nx_create_primitive",
+   "setup": true,
+   "save": "b",
+   "args": {
+    "shape": "block",
+    "origin": [
+     100,
+     0,
+     0
+    ],
+    "length": 10,
+    "width": 10,
+    "height": 10
+   }
+  },
+  {
+   "call": "nx_delete_parameters",
+   "save": "r",
+   "args": {
+    "bodies": [
+     "$a.data.bodies.0.id"
+    ]
+   },
+   "expect": {
+    "data.volume": {
+     "close": 46429.203673205106,
+     "tol": 0.01
+    },
+    "data.removed_count": 2,
+    "data.bodies": {
+     "count": 1
+    }
+   }
+  },
+  {
+   "call": "nx_measure_bounds",
+   "args": {
+    "bodies": [
+     "$a.data.bodies.0.id"
+    ],
+    "precision": "exact"
+   },
+   "expect": {
+    "data.min": {
+     "close": [
+      0,
+      0,
+      0
+     ],
+     "tol": 1e-06
+    },
+    "data.max": {
+     "close": [
+      60,
+      40,
+      20
+     ],
+     "tol": 1e-06
+    }
+   }
+  },
+  {
+   "call": "nx_get_feature",
+   "args": {
+    "feature": "$b.data.feature.id"
+   },
+   "expect": {
+    "data.suppressed": false,
+    "data.active": true
+   }
+  },
+  {
+   "call": "nx_delete_parameters",
+   "args": {
+    "bodies": [
+     "$a.data.bodies.0.id"
+    ]
+   },
+   "expect": {
+    "error.category": "invalid_argument",
+    "error.field": "/bodies",
+    "mutation_outcome": "not_started"
+   }
+  },
+  {
+   "call": "nx_undo_operation",
+   "args": {
+    "operation": "$r.operation_id"
+   },
+   "expect": {
+    "ok": true
+   }
+  },
+  {
+   "call": "nx_get_feature",
+   "args": {
+    "feature": "$a.data.feature.id"
+   },
+   "expect": {
+    "data.suppressed": false
+   }
+  },
+  {
+   "call": "nx_list_objects",
+   "args": {
+    "kind": "body"
+   },
+   "expect": {
+    "page.total": 2
+   }
+  },
+  {
+   "call": "nx_check_model",
+   "args": {},
+   "expect": {
+    "data.healthy": true
+   }
+  }
+ ]
+}

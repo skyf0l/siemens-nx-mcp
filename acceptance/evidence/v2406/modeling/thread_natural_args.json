@@ -1,7 +1,7 @@
 {
   "format": 2,
   "scenario": "acceptance/modeling/thread_natural_args.json",
-  "scenario_sha256": "7a663ed4a7403defe2606d7a6460cd0df6b19cdddddfb25a2b2989a6b693d634",
+  "scenario_sha256": "14252dfafe28974466e623377adbb732d356818e2cd6a909a7fbd163dd4e2ed8",
   "domain": "modeling",
   "covers": {
     "nx_create_hole": [
@@ -14,11 +14,11 @@
   "nx_version": "v2406",
   "nx_build": "2406.9160",
   "sources": {
-    "nx_create_hole": "b6c51199010492708c737b23bbacf7e2e21b075e962fc491995d3db4acba74e5",
+    "nx_create_hole": "1d90b2576dfe4f237b8826004879d6f45d571c5a910dec5f6c576d51cb0d7d52",
     "nx_create_thread": "f6de85699f0758402f8cdc8f9a347061fb32e64d001c772261e2b346370f76a0",
     "nx_list_thread_sizes": "f6de85699f0758402f8cdc8f9a347061fb32e64d001c772261e2b346370f76a0"
   },
-  "recorded": "2026-10-19T10:45:40Z",
+  "recorded": "2027-01-01T18:08:01Z",
   "passed": true,
   "checks": 48,
   "failed_checks": 0,
