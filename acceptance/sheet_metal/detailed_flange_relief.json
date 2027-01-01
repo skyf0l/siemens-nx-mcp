@@ -1,0 +1,134 @@
+{
+ "covers": {
+  "nx_create_detailed_flange": [
+   "center"
+  ]
+ },
+ "part": "new",
+ "steps": [
+  {
+   "call": "nx_create_part",
+   "setup": true,
+   "args": {
+    "path": "$part",
+    "units": "mm"
+   }
+  },
+  {
+   "call": "nx_activate_application",
+   "setup": true,
+   "args": {
+    "application": "sheet_metal"
+   }
+  },
+  {
+   "call": "nx_set_sheet_metal_defaults",
+   "setup": true,
+   "args": {
+    "thickness": 2,
+    "bend_radius": 3,
+    "neutral_factor": 0.33,
+    "bend_relief_width": 3,
+    "bend_relief_depth": 3
+   }
+  },
+  {
+   "call": "nx_create_sketch",
+   "setup": true,
+   "save": "s",
+   "args": {
+    "placement": {
+     "principal": "xy"
+    }
+   }
+  },
+  {
+   "call": "nx_create_sketch_curves",
+   "setup": true,
+   "args": {
+    "sketch": "$s.data.sketch.id",
+    "curves": [
+     {
+      "type": "rectangle",
+      "corner1": [
+       0,
+       0
+      ],
+      "corner2": [
+       100,
+       80
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "call": "nx_finish_sketch",
+   "setup": true,
+   "args": {
+    "sketch": "$s.data.sketch.id"
+   }
+  },
+  {
+   "call": "nx_create_sheet_metal_feature",
+   "setup": true,
+   "save": "tab",
+   "args": {
+    "operation": "tab",
+    "parameters": {
+     "section": "$s.data.sketch.id",
+     "thickness": 2
+    }
+   }
+  },
+  {
+   "call": "nx_find_geometry",
+   "setup": true,
+   "save": "e1",
+   "args": {
+    "owner": "$tab.data.body.id",
+    "kind": "edge",
+    "near": [
+     50,
+     0,
+     0
+    ],
+    "limit": 1
+   }
+  },
+  {
+   "call": "nx_create_detailed_flange",
+   "intent": "Acceptance: each square relief is 6 wide and runs 4 past the bend's start, 5 inside the edge: 2 x 6 x 9 x 2 less (the part's 3 x 3 would take 96)",
+   "args": {
+    "edge": "$e1.data.items.0.id",
+    "length": 20,
+    "position": "center",
+    "width": 40,
+    "relief": {
+     "type": "square",
+     "depth": 4,
+     "width": 6
+    }
+   },
+   "expect": {
+    "mutation_outcome": "committed",
+    "data.bend_count": 1,
+    "data.span": {
+     "close": [
+      30,
+      70
+     ],
+     "tol": 1e-06
+    },
+    "data.setback": {
+     "close": 5,
+     "tol": 1e-06
+    },
+    "data.volume": {
+     "close": 17246.65482457437,
+     "tol": 0.001
+    }
+   }
+  }
+ ]
+}

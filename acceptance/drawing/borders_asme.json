@@ -44,7 +44,21 @@
    },
    "expect": {
     "mutation_outcome": "committed",
-    "data.borders": true
+    "data.borders": true,
+    "warnings": {
+     "contains": {
+      "code": "NX_NOTE"
+     }
+    },
+    "data.inner": {
+     "close": [
+      15,
+      15,
+      405,
+      282
+     ],
+     "tol": 1e-06
+    }
    }
   },
   {

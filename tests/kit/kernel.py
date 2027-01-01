@@ -21,6 +21,7 @@ from types import SimpleNamespace as NS
 from nx_mcp.core import catalogue, kernel
 from nx_mcp.core.errors import fail
 from nx_mcp.core.references import ANCHORED, HANDLE_ANCHOR, article
+from nx_mcp.core.target import cae_shown
 from nx_mcp.core.tx import Services
 from nx_mcp.core.types import expand_kinds
 from nx_mcp.kit import drawing, expr, units
@@ -133,7 +134,7 @@ class KitServices(Services):
         from nx_mcp.workspace import Workspace
 
         self.fake = fake
-        self.root = Path(root or tempfile.mkdtemp(prefix="nx-kit-"))
+        self.root = Path(root or tempfile.mkdtemp(prefix="nx-kit-")).resolve()  # no 8.3 names
         self.workspace = Workspace(self.root)
         self.store = OperationStore(self.root)
         self.build = build
@@ -153,7 +154,12 @@ class KitServices(Services):
     def work_part(self):
         if self.bound is not None:  # gate 4s: a read bound to a part that is not work
             return self.bound
-        return self.fake.session.Parts.Work
+        try:
+            return self.fake.session.Parts.Work
+        except Exception:
+            if cae_shown(self) is None:
+                raise
+            return None
 
     def switch(self, part, mode, *, application=None):
         """Gate 4s through the real ``kit.switching`` on the fake session."""

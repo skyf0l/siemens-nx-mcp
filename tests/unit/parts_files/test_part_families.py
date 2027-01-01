@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 from pathlib import Path
 from types import SimpleNamespace as NS
 
@@ -177,7 +178,7 @@ def fam(nx, root):
         IsFamilyInstance=lambda tag: _member(nx, tag) is not None,
         IsFamilyInstCurrent=lambda tag: True,
         AskFamilies=families_of,
-        AskFamilySaveDir=lambda tag: family(tag).folder + "\\",
+        AskFamilySaveDir=lambda tag: family(tag).folder + os.sep,
     )
     nx.uf.Fam = NS(
         AskFamilyData=family_data,

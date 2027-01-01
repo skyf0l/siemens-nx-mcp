@@ -18,12 +18,12 @@
   "nx_build": "2406.9160",
   "sources": {
     "nx_create_thread": "f6de85699f0758402f8cdc8f9a347061fb32e64d001c772261e2b346370f76a0",
-    "nx_create_hole": "b6c51199010492708c737b23bbacf7e2e21b075e962fc491995d3db4acba74e5",
+    "nx_create_hole": "1d90b2576dfe4f237b8826004879d6f45d571c5a910dec5f6c576d51cb0d7d52",
     "nx_create_measurement": "7a6936bf1e664966a3fb7a46f4924529080e0f21193924d11601b0a9f84b04b4",
-    "nx_list_materials": "93caeb2803bc67200de070b8d55fe0b0540b19fbefc571559e43ed812495e0d0",
-    "nx_set_material": "93caeb2803bc67200de070b8d55fe0b0540b19fbefc571559e43ed812495e0d0"
+    "nx_list_materials": "2097d4bafb7ec09cf37f7d0a4eddefd2d2392132f51bdcbaa63d02396dbb1b53",
+    "nx_set_material": "2097d4bafb7ec09cf37f7d0a4eddefd2d2392132f51bdcbaa63d02396dbb1b53"
   },
-  "recorded": "2026-10-19T10:39:35Z",
+  "recorded": "2027-01-01T18:05:40Z",
   "passed": true,
   "checks": 25,
   "failed_checks": 0,

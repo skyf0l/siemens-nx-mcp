@@ -1,4 +1,120 @@
 {
+  "nx_create_motion_body": {
+    "v2406": {
+      "checks": 74,
+      "nx_build": "2406.9160",
+      "recorded": "2026-12-31T16:59:58Z",
+      "scenario": "acceptance/motion/simulation_hinge.json",
+      "scenario_sha256": "8eae7265ff5073069e8208dccf423cb8d2c2d2033e6209ca023b513292c62f14",
+      "source_sha256": "46e013fe98aa887dad655fc418b37830f6fe3e66873951e29dfe0615ce5b17fa",
+      "variants": []
+    }
+  },
+  "nx_create_motion_driver": {
+    "v2406": {
+      "checks": 135,
+      "nx_build": "2406.9160",
+      "recorded": "2026-12-31T16:58:10Z",
+      "scenario": "acceptance/motion/simulation_joints.json",
+      "scenario_sha256": "88104c177daf09a8f8f4ef424e3f84e0d5be0c620f51232159141b49413e2288",
+      "source_sha256": "f4b043e01d958733881b6007b81b290a73c20d456e22e857bdbcf150f674f8c6",
+      "variants": [
+        "constant",
+        "harmonic"
+      ]
+    }
+  },
+  "nx_create_motion_force": {
+    "v2406": {
+      "checks": 122,
+      "nx_build": "2406.9160",
+      "recorded": "2026-12-31T03:34:38Z",
+      "scenario": "acceptance/motion/simulation_forces.json",
+      "scenario_sha256": "a2f6eae9e086ced63584234103bfb9195e3970824d506cb693fc73bc6c50ffd8",
+      "source_sha256": "987174d01a841dfb681596e51bbac54e54e78e32f2dfd3acf55ed73ac053437f",
+      "variants": [
+        "contact",
+        "damper",
+        "force",
+        "spring",
+        "torque"
+      ]
+    }
+  },
+  "nx_create_motion_gear": {
+    "v2406": {
+      "checks": 135,
+      "nx_build": "2406.9160",
+      "recorded": "2026-12-31T16:58:10Z",
+      "scenario": "acceptance/motion/simulation_joints.json",
+      "scenario_sha256": "88104c177daf09a8f8f4ef424e3f84e0d5be0c620f51232159141b49413e2288",
+      "source_sha256": "f4b043e01d958733881b6007b81b290a73c20d456e22e857bdbcf150f674f8c6",
+      "variants": []
+    }
+  },
+  "nx_create_motion_joint": {
+    "v2406": {
+      "checks": 135,
+      "nx_build": "2406.9160",
+      "recorded": "2026-12-31T16:58:10Z",
+      "scenario": "acceptance/motion/simulation_joints.json",
+      "scenario_sha256": "88104c177daf09a8f8f4ef424e3f84e0d5be0c620f51232159141b49413e2288",
+      "source_sha256": "f4b043e01d958733881b6007b81b290a73c20d456e22e857bdbcf150f674f8c6",
+      "variants": [
+        "cylindrical",
+        "fixed",
+        "planar",
+        "revolute",
+        "screw",
+        "slider",
+        "spherical"
+      ]
+    }
+  },
+  "nx_create_motion_simulation": {
+    "v2406": {
+      "checks": 74,
+      "nx_build": "2406.9160",
+      "recorded": "2026-12-31T16:59:58Z",
+      "scenario": "acceptance/motion/simulation_hinge.json",
+      "scenario_sha256": "8eae7265ff5073069e8208dccf423cb8d2c2d2033e6209ca023b513292c62f14",
+      "source_sha256": "9f103c3ad54e285b6f4d37051821306f20aaf1393cd6e7af9666e12f55a19ac1",
+      "variants": []
+    }
+  },
+  "nx_get_motion_results": {
+    "v2406": {
+      "checks": 144,
+      "nx_build": "2406.9160",
+      "recorded": "2026-12-31T17:22:29Z",
+      "scenario": "acceptance/motion/simulation_joints_solve.json",
+      "scenario_sha256": "03d46d85d89c068e96a1d8392d5ffc5862c3d8c4f5e073ab4bff3be5a4261db8",
+      "source_sha256": "50014aa017e53efbba45ffde7c8f1d3ea72517f9977c16cb68ec8d77bc7e2fe5",
+      "variants": []
+    }
+  },
+  "nx_get_motion_simulation": {
+    "v2406": {
+      "checks": 74,
+      "nx_build": "2406.9160",
+      "recorded": "2026-12-31T16:59:58Z",
+      "scenario": "acceptance/motion/simulation_hinge.json",
+      "scenario_sha256": "8eae7265ff5073069e8208dccf423cb8d2c2d2033e6209ca023b513292c62f14",
+      "source_sha256": "9f103c3ad54e285b6f4d37051821306f20aaf1393cd6e7af9666e12f55a19ac1",
+      "variants": []
+    }
+  },
+  "nx_run_motion_solution": {
+    "v2406": {
+      "checks": 144,
+      "nx_build": "2406.9160",
+      "recorded": "2026-12-31T17:22:29Z",
+      "scenario": "acceptance/motion/simulation_joints_solve.json",
+      "scenario_sha256": "03d46d85d89c068e96a1d8392d5ffc5862c3d8c4f5e073ab4bff3be5a4261db8",
+      "source_sha256": "50014aa017e53efbba45ffde7c8f1d3ea72517f9977c16cb68ec8d77bc7e2fe5",
+      "variants": []
+    }
+  },
   "nx_run_motion_sweep": {
     "v2406": {
       "checks": 38,

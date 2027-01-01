@@ -24,7 +24,7 @@ import re
 
 from nx_mcp.core.errors import fail
 from nx_mcp.core.types import REF_PATTERN
-from nx_mcp.kit import curve, facts, geom, select, units
+from nx_mcp.kit import curve, facts, geom, measure, select, units
 
 MODELING_DISPLAY = 1  # UF_DRAW display state: 1 modeling, 2 drawing
 TRUE_SHAPE_TOL_DEG = 0.01  # Max tilt of a plane against the drawing plane.
@@ -652,8 +652,24 @@ def drafted_edges(tx, view):
                 edge = lookup(tag)
                 if facts.is_edge(edge):
                     entry = found.setdefault(int(tag), [edge, 0.0])
-                    entry[1] += float(drawn.GetLength())
+                    entry[1] += measure.length(tx, drawn)
     return [(edge, length) for edge, length in found.values()]
+
+
+def drafted_curves(tx, view):
+    """``[(curve, drafted length)]`` for a view that draws curves instead of model edges: a flat
+    pattern view's drafting curves have the flat pattern's Line and Arc objects as parents."""
+    lookup = tx.nx.TaggedObjectManager.GetTaggedObject
+    found: dict[int, list] = {}
+    for body in getattr(view, "DraftingBodies", None) or []:
+        for drawn in body.DraftingCurves:
+            _count, parents = tx.uf.Draw.AskDraftingCurveParents(drawn.Tag)
+            for tag in parents or []:
+                curve = lookup(tag)
+                if type(curve).__name__ in ("Line", "Arc"):
+                    entry = found.setdefault(int(tag), [curve, 0.0])
+                    entry[1] += float(drawn.GetLength())
+    return [(curve, length) for curve, length in found.values()]
 
 
 IDENTITY_4X4 = [1.0 if i % 5 == 0 else 0.0 for i in range(16)]
@@ -795,7 +811,7 @@ def edge_in_view(tx, view, edge, drawn=None, part_per_sheet=1.0):
         out.update(line_facts(start, end, view_scale, part_per_sheet))
         total = math.dist(found["start"], found["end"])
     else:
-        total = float(edge.GetLength()) if hasattr(edge, "GetLength") else None
+        total = measure.length(tx, edge) if hasattr(edge, "GetLength") else None
     normal = found.get("normal")
     toward = axes(view, tx)[2]
     if found["kind"] == "arc" and normal is not None:

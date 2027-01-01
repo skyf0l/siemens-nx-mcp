@@ -751,6 +751,7 @@ def _wire(nx, fake):
     nx.uf.Assem = NS(
         AskViewExplosion=ask_view_explosion, SetViewExplosion=set_view_explosion,
         ExplodeComponent=explode, UnexplodeComponent=unexplode,
+        AskOccsOfPart=lambda _assembly, part: ([], 0),
         AskComponentData=lambda tag: ("D:/missing/part.prt", "", "", [], [], []),
     )  # fmt: skip
     handles = {}

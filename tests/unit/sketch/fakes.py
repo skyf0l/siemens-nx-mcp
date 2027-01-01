@@ -74,6 +74,32 @@ class Line(Curve):
         return [s[i] + t * (e[i] - s[i]) for i in range(3)], [e[i] - s[i] for i in range(3)]
 
 
+class SketchPoint(Object):
+    """A sketch point (NXOpen.Point): a hole's centre."""
+
+    IsReference = False
+
+    def __init__(self, p):
+        super().__init__("POINT")
+        self.Coordinates = P(xyz(p))
+
+    def SetCoordinates(self, p):  # noqa: N802 - mirrors NXOpen
+        self.Coordinates = P(xyz(p))
+
+
+class InfiniteLine(Curve):
+    """A sketch axis: NX's ``InfiniteLine`` is no ``Line`` and is not in the sketch's geometry."""
+
+    def __init__(self, a, b):
+        super().__init__("INFINITE_LINE")
+        self.StartPoint, self.EndPoint = a, b
+
+    at = Line.at
+
+
+STRAIGHT = (Line, InfiniteLine)
+
+
 class Arc(Curve):
     def __init__(self, center, x, y, radius, start, end):
         super().__init__("ARC")
@@ -216,9 +242,9 @@ def _dir(line):
 
 def _pt(curve, which):
     if which in ("StartPoint", "StartVertex"):
-        return xyz(curve.StartPoint) if isinstance(curve, Line) else curve.at(0.0)[0]
+        return xyz(curve.StartPoint) if isinstance(curve, STRAIGHT) else curve.at(0.0)[0]
     if which in ("EndPoint", "EndVertex"):
-        return xyz(curve.EndPoint) if isinstance(curve, Line) else curve.at(1.0)[0]
+        return xyz(curve.EndPoint) if isinstance(curve, STRAIGHT) else curve.at(1.0)[0]
     if which in ("ArcCenter", "Center"):
         return xyz(curve.CenterPoint)
     if which == "Midpoint":
@@ -227,7 +253,7 @@ def _pt(curve, which):
 
 
 def _set_pt(curve, which, p):
-    if isinstance(curve, Line):
+    if isinstance(curve, STRAIGHT):
         if which in ("StartPoint", "StartVertex"):
             curve.StartPoint = P(p)
         elif which in ("EndPoint", "EndVertex"):
@@ -255,7 +281,11 @@ class Sketch(BaseSketch):
     )
     PointType = NS(StartPoint="StartPoint", EndPoint="EndPoint", Center="Center")
     Status = NS(
-        UnderConstrained=2, WellConstrained=3, OverConstrained=4, InconsistentlyConstrained=5
+        NotEvaluated=1,
+        UnderConstrained=2,
+        WellConstrained=3,
+        OverConstrained=4,
+        InconsistentlyConstrained=5,
     )
     DimensionOption = NS(CreateAsDriving="driving", CreateAsReference="reference")
     TrimInputOption = NS(TrueValue=True)
@@ -426,7 +456,7 @@ class Sketch(BaseSketch):
             side = math.copysign(1.0, normal[0] * (p[0] - s[0]) + normal[1] * (p[1] - s[1]))
             now = dim.measure()
             shift = [normal[i] * side * (value - now) for i in range(3)]
-            if isinstance(other, Line):
+            if isinstance(other, STRAIGHT):
                 other.StartPoint = P(
                     [a + b for a, b in zip(xyz(other.StartPoint), shift, strict=True)]
                 )
@@ -436,6 +466,22 @@ class Sketch(BaseSketch):
                     [a + b for a, b in zip(xyz(other.CenterPoint), shift, strict=True)]
                 )
         dim.AssociatedDimension.ComputedSize = dim.measure()
+
+
+class SmartPlane:
+    """What ``Planes.CreatePlane`` returns: keeps the geometry the plane is tied to."""
+
+    def __init__(self, origin, normal, _update):
+        self.Origin, self.Normal, self.geometry = origin, normal, []
+
+    def SetMethod(self, method):
+        self.method = method
+
+    def SetGeometry(self, objects):
+        self.geometry = list(objects)
+
+    def Evaluate(self):
+        pass
 
 
 class FakeSketchNX(FakeNX):
@@ -449,6 +495,7 @@ class FakeSketchNX(FakeNX):
         Edge.EdgeType = ns.Edge.EdgeType  # NXOpen.Edge is the class and holds the enum
         ns.Line, ns.Arc, ns.Ellipse, ns.Curve, ns.Edge = Line, Arc, Ellipse, Curve, Edge
         ns.Spline = Spline
+        ns.Point = SketchPoint
         ns.Features.StudioSplineBuilderEx = NS(
             Types=NS(ThroughPoints="ThroughPoints", ByPoles="ByPoles")
         )
@@ -462,7 +509,7 @@ class FakeSketchNX(FakeNX):
             ChamferOptions=NS(Symmetric="Symmetric", Asymmetric="Asymmetric")
         )
         ns.SketchMakeEqualBuilder = NS(EqualTypes=NS(Length="Length", Radius="Radius"))
-        ns.InferSnapType = NS(SnapType=NS(Start="Start", End="End", Center="Center"))
+        ns.InferSnapType = NS(SnapType=NS(Start="Start", End="End", Center="Center", Exist="Exist"))
         ns.SketchOffset = NS(Null=None)
         ns.SketchPattern = NS(Null=None)
         ns.SketchIntersectionCurve = NS(Null=None)
@@ -481,11 +528,7 @@ class FakeSketchNX(FakeNX):
         part.Curves.CreateArc = self.create_arc
         part.Curves.CreateEllipse = self.create_ellipse
         part.CoordinateSystems.CreateCoordinateSystem = lambda o, m, _t: NS(origin=o, matrix=m)
-        part.Planes = NS(
-            CreatePlane=lambda o, n, _u: NS(
-                SetMethod=lambda m: None, SetGeometry=lambda g: None, Evaluate=lambda: None
-            )
-        )
+        part.Planes = NS(CreatePlane=SmartPlane)
         part.Expressions.EditExpression = self.edit_expression
         part.Expressions.Rename = lambda exp, name: setattr(exp, "Name", name)
         part.Sketches.CreateSketchInPlaceBuilder2 = lambda *a: self.builder(
@@ -563,6 +606,14 @@ class FakeSketchNX(FakeNX):
             s.Activate()
         return s
 
+    def axes(self, sk):
+        """The sketch's internal axes and origin point (NX 2306 and later)."""
+        self.nx.InfiniteLine = InfiniteLine
+        sk.HorizontalAxis = self._own_curve(InfiniteLine(P([-500, 0]), P([500, 0])))
+        sk.VerticalAxis = self._own_curve(InfiniteLine(P([0, -500]), P([0, 500])))
+        sk.OriginPoint = Object("POINT")
+        sk.OriginPoint.Coordinates = P([0, 0])
+
     def cref(self, obj, kind="curve"):
         return self.ref_of(obj, kind)
 
@@ -574,6 +625,11 @@ class FakeSketchNX(FakeNX):
 
     def line(self, sk, a, b):
         c = self._own_curve(Line(P(a), P(b)))
+        sk.geometry.append(c)
+        return c
+
+    def sketch_point(self, sk, p):
+        c = self._own_curve(SketchPoint(P(p)))
         sk.geometry.append(c)
         return c
 
@@ -649,10 +705,12 @@ class FakeSketchNX(FakeNX):
             sa, a, _v, _p, *_ = b.StationaryObject.SetValue.calls[-1][0]
             sb, c, _v2, _p2, *_ = b.MotionPoints.Add.calls[-1][0]
             names = {"Start": "StartVertex", "End": "EndVertex", "Center": "ArcCenter"}
-            _set_pt(c, names[sb], _pt(a, names[sa]))
+            _set_pt(c, names[sb], xyz(a.Coordinates) if sa == "Exist" else _pt(a, names[sa]))
             sketch.constraints.append(
                 Constraint(
-                    CT.Concentric if sa == "Center" else CT.Coincident, [(a, sa), (c, sb)], sketch
+                    CT.Concentric if sa == "Center" else CT.Coincident,
+                    [(a, names.get(sa, "NotSet")), (c, names[sb])],
+                    sketch,
                 )
             )
             return None

@@ -114,6 +114,7 @@ def nx_create_reference_set(
         if component is not None:
             comp = common.in_assembly(tx, component, "/component")
             part = comp.Prototype
+            tx.require_owned(part, field="/component")
         if any(str(r.Name).casefold() == name.casefold() for r in part.GetAllReferenceSets()):
             fail("NX_ALREADY_EXISTS", f"A reference set {name} already exists", field="/name")
         values = []

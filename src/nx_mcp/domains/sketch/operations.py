@@ -960,7 +960,7 @@ def _not_in_sketch(sk, objs):
             )
 
 
-def _project(tx, sk, items):
+def _project(tx, sk, items, field="/objects"):
     part, nx = tx.part, tx.nx
     edges = [o for o in items if isinstance(o, nx.Edge)]
     curves = [o for o in items if not isinstance(o, nx.Edge)]
@@ -984,7 +984,7 @@ def _project(tx, sk, items):
         with common.rejected_inputs(
             "NX cannot project these objects onto the sketch plane (an edge normal to the "
             "plane projects to a point)",
-            field="/objects",
+            field=field,
         ):
             b.Commit()
         return b.GetOperation()

@@ -1,18 +1,20 @@
 """nx_list_view_edges on the fake: the drafting curves' parent edges in sheet coordinates."""
 
 import json
+import math
 from types import SimpleNamespace as NS
 
 import pytest
 
 from nx_mcp.domains.drawing.common import DETAIL
 from tests.kit import run
-from tests.kit.objects import matrix
+from tests.kit.objects import Object, matrix
 from tests.unit.drawing.fakes import arc_edge, drawing_nx, install_eval, line_edge, make_view
 
 
-def edges_nx(scale=2.0):
-    nx = drawing_nx()
+def edges_nx(scale=2.0, units="mm"):
+    nx = drawing_nx(units)
+    raw = 25.4 if units == "in" else 1.0  # NX answers GetLength in millimetres
     sheet = nx.make_sheet()
     view = nx.make_view(sheet, "TOP@1", pos=(100, 100), scale=scale)
     front = line_edge(nx, (0, 0, 20), (80, 0, 20))
@@ -25,7 +27,7 @@ def edges_nx(scale=2.0):
     # Drafting curves: the left edge is drawn in two visible pieces (partly hidden).
     drawn = [(front, 80.0), (left, 20.0), (left, 10.0), (slant, 200 ** 0.5), (upright, 20.0),
              (hole, 50.0)]  # fmt: skip
-    curves = [NS(Tag=9000 + i, GetLength=lambda n=n: n) for i, (_, n) in enumerate(drawn)]
+    curves = [NS(Tag=9000 + i, GetLength=lambda n=n: n * raw) for i, (_, n) in enumerate(drawn)]
     parents = {9000 + i: (1, [int(e.Tag)]) for i, (e, _) in enumerate(drawn)}
     view.DraftingBodies = [NS(DraftingCurves=curves)]
     nx.uf.Draw.AskDraftingCurveParents = lambda tag: parents[int(tag)]
@@ -51,6 +53,12 @@ def test_visible_edges_come_longest_first_with_sheet_geometry():
     assert ok.data["scale"] == 2.0 and ok.data["units"] == "mm"
     assert ok.page["total"] == 4 and ok.mutation_outcome == "not_applicable"
     assert ok.page["limit"] == 50  # a part's hole edges fit one page (20 made agents page)
+
+
+def test_a_partly_drawn_edge_of_an_inch_part_is_flagged():
+    nx, view, e = edges_nx(units="in")
+    items = {i["id"]: i for i in run(nx, "nx_list_view_edges", view=view.ref).data["items"]}
+    assert items[e.left.ref]["partial"] is True and "partial" not in items[e.front.ref]
 
 
 def test_view_edges_filter_by_type_and_orientation_and_take_a_view_name():
@@ -132,3 +140,48 @@ def test_a_detail_view_clips_its_edges_to_the_boundary_circle():
     assert front["partial"] is True and front["start"] == pytest.approx([510, 100])
     assert front["end"] == pytest.approx([540, 100]) and front["model_length"] == pytest.approx(10)
     assert e.left.ref not in rows and e.hole.ref not in rows  # outside the boundary
+
+
+def flat_pattern_nx():
+    """A view that draws a flat pattern's Line and Arc objects, which are no model edges."""
+    nx, view, _ = edges_nx()
+
+    class Line(Object):
+        pass
+
+    class Arc(Object):
+        pass
+
+    def own(curve, data):
+        curve.curve, curve.OwningPart = data, nx.part
+        return curve
+
+    bottom, right = (
+        own(Line("BOTTOM"), ("line", [0, 0, 0], [60, 0, 0])),
+        own(Line("RIGHT"), ("line", [60, 0, 0], [60, 40, 0])),
+    )
+    for line in (bottom, right):
+        line.StartPoint, line.EndPoint = (NS(X=p[0], Y=p[1], Z=p[2]) for p in line.curve[1:])
+    hole = own(Arc("HOLE"), ("arc", [20, 20, 0], 5.0, [1, 0, 0], [0, 1, 0], 2 * math.pi))
+    curves = {int(c.Tag): c for c in (bottom, right, hole)}
+    install_eval(nx, list(curves.values()))
+    drawn = [(bottom, 60.0), (right, 40.0), (hole, 10 * math.pi)]
+    view.DraftingBodies = [
+        NS(DraftingCurves=[NS(Tag=9100 + i, GetLength=lambda n=n: n) for i, (_, n) in
+                           enumerate(drawn)])
+    ]  # fmt: skip
+    parents = {9100 + i: (1, [int(c.Tag)]) for i, (c, _) in enumerate(drawn)}
+    nx.uf.Draw.AskDraftingCurveParents = lambda tag: parents[int(tag)]
+    nx.nx.TaggedObjectManager = NS(GetTaggedObject=lambda tag: curves[int(tag)])
+    return nx, view, bottom, right, hole
+
+
+def test_a_flat_pattern_view_lists_the_curves_it_draws():
+    nx, view, bottom, right, hole = flat_pattern_nx()
+    ok = run(nx, "nx_list_view_edges", view=view.ref)
+    assert ok.ok, ok
+    items = ok.data["items"]
+    assert [i["id"] for i in items] == [nx.ref_of(c, "curve") for c in (bottom, right, hole)]
+    assert [i["kind"] for i in items] == ["curve"] * 3
+    assert items[0]["orientation"] == "horizontal" and items[0]["length"] == 120.0
+    assert items[2]["type"] == "circle" and items[2]["radius"] == 5.0

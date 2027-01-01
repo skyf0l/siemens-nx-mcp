@@ -136,6 +136,40 @@ class View:
         pass
 
 
+class ModelView(View, Object):
+    """A model view with a tag (so it can be a reference) and the camera saved in the part."""
+
+    def __init__(self, name, part, look="trimetric"):
+        Object.__init__(self, name)
+        View.__init__(self, name, part)
+        self.Matrix = nx_matrix(display.ORIENTATION_ROTATIONS[look])
+        self.OwningPart, self.IsOccurrence = part, False
+        self.saved = (self.Matrix, self.Origin, self.Scale)
+
+
+class ModelViews(list):
+    """``part.ModelingViews``: the views of the part, one of them in the window."""
+
+    WorkView = None
+
+    def replace(self, old, new, fit):
+        """``Layout.ReplaceView`` without a fit: the view that leaves the window loses its
+        unsaved camera edits (NX 2406)."""
+        assert old is self.WorkView and fit is False
+        old.Matrix, old.Origin, old.Scale = old.saved
+        self.WorkView = new
+
+
+def model_views(nx):
+    """Give the part the model views Trimetric (shown) and Top, and a layout."""
+    part = nx.part
+    shown = ModelViews([ModelView("Trimetric", part), ModelView("Top", part, "top")])
+    shown.WorkView = shown[0]
+    part.ModelingViews = shown
+    part.Layouts = NS(Current=NS(ReplaceView=shown.replace))
+    return shown
+
+
 class Modification:
     def __init__(self, fake):
         self.fake = fake

@@ -1,0 +1,314 @@
+{
+ "covers": {
+  "nx_create_lattice": [
+   "fill",
+   "conformal",
+   "voronoi",
+   "triangular"
+  ]
+ },
+ "fixture": null,
+ "part": "new",
+ "steps": [
+  {
+   "call": "nx_create_part",
+   "setup": true,
+   "args": {
+    "path": "$part",
+    "units": "mm"
+   }
+  },
+  {
+   "call": "nx_create_primitive",
+   "setup": true,
+   "save": "c",
+   "args": {
+    "shape": "block",
+    "length": 40,
+    "width": 40,
+    "height": 40
+   }
+  },
+  {
+   "call": "nx_create_lattice",
+   "save": "f",
+   "args": {
+    "kind": "fill",
+    "bodies": [
+     "$c.data.bodies.0.id"
+    ],
+    "cell_size": 10,
+    "rod_diameter": 1.5
+   },
+   "intent": "Acceptance: rods of 3 to 11.5 cell lengths per cell: density 0.05 to 0.21",
+   "expect": {
+    "mutation_outcome": "committed",
+    "data.relative_density": {
+     "close": 0.13,
+     "tol": 0.08
+    },
+    "data.measured_rod_diameter": {
+     "close": 1.5,
+     "tol": 0.5
+    },
+    "data.bounds.0": {
+     "close": [
+      0,
+      0,
+      0
+     ],
+     "tol": 0.8
+    },
+    "data.bounds.1": {
+     "close": [
+      40,
+      40,
+      40
+     ],
+     "tol": 0.8
+    },
+    "data.filled_volume": {
+     "close": 64000,
+     "tol": 0.001
+    }
+   }
+  },
+  {
+   "call": "nx_measure_lattice",
+   "args": {
+    "bodies": [
+     "$f.data.bodies.0.id"
+    ],
+    "envelope": "$c.data.bodies.0.id"
+   },
+   "intent": "Acceptance: the density of the lattice in its block",
+   "expect": {
+    "data.envelope_volume": {
+     "close": 64000,
+     "tol": 0.001
+    },
+    "data.relative_density": {
+     "close": 0.13,
+     "tol": 0.08
+    }
+   }
+  },
+  {
+   "call": "nx_create_primitive",
+   "setup": true,
+   "save": "u",
+   "args": {
+    "shape": "block",
+    "origin": [
+     200,
+     0,
+     0
+    ],
+    "length": 10,
+    "width": 10,
+    "height": 10
+   }
+  },
+  {
+   "call": "nx_create_primitive",
+   "setup": true,
+   "save": "k",
+   "args": {
+    "shape": "cylinder",
+    "diameter": 6,
+    "height": 20,
+    "origin": [
+     205,
+     5,
+     -5
+    ]
+   }
+  },
+  {
+   "call": "nx_create_boolean",
+   "setup": true,
+   "args": {
+    "operation": "subtract",
+    "target": "$u.data.bodies.0.id",
+    "tools": [
+     "$k.data.bodies.0.id"
+    ]
+   }
+  },
+  {
+   "call": "nx_create_lattice",
+   "args": {
+    "kind": "fill",
+    "bodies": [
+     "$c.data.bodies.0.id"
+    ],
+    "cell_body": "$u.data.bodies.0.id",
+    "cell_size": 10
+   },
+   "intent": "Acceptance: a drilled cube of 717.26 in 64 cells",
+   "expect": {
+    "data.volume": {
+     "close": 45904,
+     "tol": 2300
+    },
+    "data.relative_density": {
+     "close": 0.7173,
+     "tol": 0.04
+    }
+   }
+  },
+  {
+   "call": "nx_create_lattice",
+   "args": {
+    "kind": "voronoi",
+    "bodies": [
+     "$c.data.bodies.0.id"
+    ],
+    "cell_size": 8,
+    "rod_diameter": 1
+   },
+   "intent": "Acceptance: Kelvin foam of pore 8 has 0.129 of rod per volume: density 0.10",
+   "expect": {
+    "data.relative_density": {
+     "close": 0.1,
+     "tol": 0.07
+    },
+    "data.measured_rod_diameter": {
+     "close": 1,
+     "tol": 0.4
+    }
+   }
+  },
+  {
+   "call": "nx_create_primitive",
+   "setup": true,
+   "save": "d",
+   "args": {
+    "shape": "block",
+    "origin": [
+     100,
+     0,
+     0
+    ],
+    "length": 40,
+    "width": 40,
+    "height": 20
+   }
+  },
+  {
+   "call": "nx_find_geometry",
+   "setup": true,
+   "save": "t",
+   "args": {
+    "owner": "$d.data.bodies.0.id",
+    "limit": 1,
+    "kind": "face",
+    "geometry_type": "plane",
+    "normal": [
+     0,
+     0,
+     1
+    ]
+   }
+  },
+  {
+   "call": "nx_create_lattice",
+   "args": {
+    "kind": "conformal",
+    "faces": [
+     "$t.data.items.0.id"
+    ],
+    "cell_size": 10,
+    "rod_diameter": 1,
+    "layers": 2
+   },
+   "intent": "Acceptance: two layers of 10 stand on the top face",
+   "expect": {
+    "data.volume": {
+     "close": 1830,
+     "tol": 1300
+    },
+    "data.bounds.1.2": {
+     "close": 40,
+     "tol": 0.8
+    },
+    "data.bounds.0.2": {
+     "close": 20,
+     "tol": 0.8
+    },
+    "data.measured_rod_diameter": {
+     "close": 1,
+     "tol": 0.4
+    }
+   }
+  },
+  {
+   "call": "nx_create_lattice",
+   "args": {
+    "kind": "triangular",
+    "faces": [
+     "$t.data.items.0.id"
+    ],
+    "cell_size": 8,
+    "rod_diameter": 1
+   },
+   "intent": "Acceptance: equilateral triangles of 8 have 0.433 of rod per area: 544",
+   "expect": {
+    "data.volume": {
+     "close": 544,
+     "tol": 300
+    },
+    "data.bounds.0.2": {
+     "close": 19.5,
+     "tol": 0.3
+    },
+    "data.bounds.1.2": {
+     "close": 20.5,
+     "tol": 0.3
+    }
+   }
+  },
+  {
+   "call": "nx_create_lattice",
+   "args": {
+    "kind": "fill",
+    "bodies": [
+     "$c.data.bodies.0.id"
+    ],
+    "cell_size": 10,
+    "rod_diameter": 5
+   },
+   "intent": "Acceptance: rods of half a cell close it",
+   "expect": {
+    "error.category": "invalid_argument",
+    "error.field": "/rod_diameter",
+    "mutation_outcome": "not_started"
+   }
+  },
+  {
+   "call": "nx_create_lattice",
+   "args": {
+    "kind": "fill",
+    "bodies": [
+     "$c.data.bodies.0.id"
+    ],
+    "cell_size": 10,
+    "rod_diameter": 1,
+    "layers": 2
+   },
+   "intent": "Acceptance: fill takes no layers",
+   "expect": {
+    "error.category": "invalid_argument",
+    "error.field": "/layers",
+    "mutation_outcome": "not_started"
+   }
+  },
+  {
+   "call": "nx_check_model",
+   "args": {},
+   "expect": {
+    "data.healthy": true
+   }
+  }
+ ]
+}

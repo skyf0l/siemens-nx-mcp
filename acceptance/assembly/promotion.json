@@ -1,0 +1,20 @@
+{
+ "covers": {"nx_create_promotion": []},
+ "part": "new",
+ "steps": [
+  {"call": "nx_create_part", "setup": true, "args": {"path": "$run/pm/pm_blk.prt", "units": "mm"}},
+  {"call": "nx_create_primitive", "setup": true, "save": "own", "args": {"part": "pm_blk", "length": 20, "width": 10, "height": 30}},
+  {"call": "nx_save_part", "setup": true, "args": {"part": "pm_blk"}},
+  {"call": "nx_create_part", "setup": true, "args": {"path": "$part", "units": "mm"}},
+  {"call": "nx_create_component", "setup": true, "save": "L", "args": {"part": "$part", "path": "$run/pm/pm_blk.prt", "name": "L"}},
+  {"call": "nx_create_component", "setup": true, "save": "R", "args": {"part": "$part", "path": "$run/pm/pm_blk.prt", "name": "R", "pose": {"translation": [100, 0, 0], "rotation": {"axis": "z", "angle": 90}}}},
+  {"call": "nx_create_promotion", "args": {"part": "$part", "bodies": ["$own.data.bodies.0.id"]}, "expect": {"error.code": "NX_WRONG_OWNER", "error.field": "/bodies/0", "mutation_outcome": "not_started"}},
+  {"call": "nx_create_promotion", "save": "up", "args": {"bodies": ["$L.data.component.id", "$R.data.component.id"]}, "expect": {"mutation_outcome": "committed", "data.promoted": {"count": 2}, "data.promoted.0.volume": {"close": 6000, "tol": 1e-06}, "data.promoted.1.volume": {"close": 6000, "tol": 1e-06}, "data.promoted.1.component.id": "$R.data.component.id"}},
+  {"call": "nx_create_primitive", "args": {"part": "$part", "length": 5, "width": 10, "height": 30, "combine": {"operation": "subtract", "targets": ["$up.data.promoted.0.body.id"]}}, "expect": {"mutation_outcome": "committed", "data.volume": {"close": 4500, "tol": 1e-06}}},
+  {"call": "nx_measure_mass", "args": {"bodies": ["$own.data.bodies.0.id"]}, "expect": {"data.volume": {"close": 6000, "tol": 1e-06}}},
+  {"call": "nx_create_promotion", "args": {"bodies": ["$R.data.component.id"]}, "expect": {"error.code": "NX_ALREADY_EXISTS", "error.field": "/bodies/0", "error.details.bodies": {"count": 1}, "error.details.bodies.0.id": "$up.data.promoted.1.body.id", "mutation_outcome": "not_started"}},
+  {"call": "nx_create_primitive", "setup": true, "args": {"part": "pm_blk", "length": 5, "width": 10, "height": 30, "origin": [15, 0, 0], "combine": {"operation": "subtract", "targets": ["$own.data.bodies.0.id"]}}},
+  {"call": "nx_measure_mass", "args": {"part": "$part", "bodies": ["$up.data.promoted.1.body.id"]}, "expect": {"data.volume": {"close": 4500, "tol": 1e-06}}},
+  {"call": "nx_measure_mass", "args": {"part": "$part", "bodies": ["$up.data.promoted.0.body.id"]}, "expect": {"data.volume": {"close": 3000, "tol": 1e-06}}}
+ ]
+}

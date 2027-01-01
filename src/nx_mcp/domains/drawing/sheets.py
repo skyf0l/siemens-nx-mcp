@@ -133,9 +133,9 @@ def nx_set_drafting_standard(
     standard: Literal["ASME", "ISO", "DIN", "JIS", "GB", "ESKD", "Shipbuilding"],
 ) -> StandardData:
     """Load an NX shipped drafting standard into the part. It sets the defaults of what is drawn
-    after it (dimension text direction, tolerance style, arrows, hatching), so call it after the
-    sheet's borders and before its views; existing annotations keep their look. nx_undo_operation does not revert it: set another
-    standard."""
+    after it (dimension text direction, tolerance style, arrows, hatching): call it before the
+    sheet's views and annotations; existing ones keep their look. nx_undo_operation does not
+    revert it: set another standard."""
     manager = tx.part.Preferences.DraftingPreference
     with builders.build(tx, manager.CreateLoadDraftingStandardBuilder) as b:
         b.Level = b.LoadLevel.Shipped

@@ -1,0 +1,104 @@
+{
+  "format": 2,
+  "scenario": "acceptance/freeform/facet_snip.json",
+  "scenario_sha256": "9c30a996170a1eb6b86c72205533649cbf643ba8e5e1cdaa7e7d9d1005cf479f",
+  "domain": "freeform",
+  "covers": {
+    "nx_create_facet_snip": []
+  },
+  "nx_version": "v2406",
+  "nx_build": "2406.9160",
+  "sources": {
+    "nx_create_facet_snip": "aa64afed6ec6e0011796091d23c75aa58043c120935698a7dedb87ac51069c89"
+  },
+  "recorded": "2027-01-01T03:06:43Z",
+  "passed": true,
+  "checks": 35,
+  "failed_checks": 0,
+  "steps": [
+    {
+      "index": 1,
+      "call": "nx_create_part",
+      "setup": true,
+      "passed": true,
+      "checks": 0
+    },
+    {
+      "index": 2,
+      "call": "nx_upload_file",
+      "setup": true,
+      "passed": true,
+      "checks": 0
+    },
+    {
+      "index": 3,
+      "call": "nx_import_mesh",
+      "setup": true,
+      "passed": true,
+      "checks": 0
+    },
+    {
+      "index": 4,
+      "call": "nx_create_facet_snip",
+      "setup": false,
+      "passed": true,
+      "checks": 6
+    },
+    {
+      "index": 5,
+      "call": "nx_create_facet_snip",
+      "setup": false,
+      "passed": true,
+      "checks": 5
+    },
+    {
+      "index": 6,
+      "call": "nx_create_facet_snip",
+      "setup": false,
+      "passed": true,
+      "checks": 4
+    },
+    {
+      "index": 7,
+      "call": "nx_measure_facet_body",
+      "setup": false,
+      "passed": true,
+      "checks": 2
+    },
+    {
+      "index": 8,
+      "call": "nx_upload_file",
+      "setup": true,
+      "passed": true,
+      "checks": 0
+    },
+    {
+      "index": 9,
+      "call": "nx_import_mesh",
+      "setup": true,
+      "passed": true,
+      "checks": 0
+    },
+    {
+      "index": 10,
+      "call": "nx_create_facet_snip",
+      "setup": false,
+      "passed": true,
+      "checks": 7
+    },
+    {
+      "index": 11,
+      "call": "nx_create_facet_snip",
+      "setup": false,
+      "passed": true,
+      "checks": 5
+    },
+    {
+      "index": 12,
+      "call": "nx_create_facet_snip",
+      "setup": false,
+      "passed": true,
+      "checks": 6
+    }
+  ]
+}

@@ -25,10 +25,10 @@
     "v2406": {
       "checks": 39,
       "nx_build": "2406.9160",
-      "recorded": "2026-10-19T12:40:28Z",
+      "recorded": "2026-12-31T16:48:49Z",
       "scenario": "acceptance/drawing/create_balloons.json",
       "scenario_sha256": "38c1b01f2714cc2719f9cd1580d2ca4ada918bde5c8d6e5d7565d5b1a131f0ff",
-      "source_sha256": "d5c8d5e3e9e9aedb6de350fc11c4cbb5982ab57a7a891222afd97a01191ced22",
+      "source_sha256": "39211e24293843dfad7db25c3001913bfc17a581575611e072255805bca5fd5d",
       "variants": []
     }
   },
@@ -54,10 +54,10 @@
     "v2406": {
       "checks": 56,
       "nx_build": "2406.9160",
-      "recorded": "2026-10-19T12:44:52Z",
+      "recorded": "2027-01-01T18:02:38Z",
       "scenario": "acceptance/drawing/view_edges_bounds.json",
       "scenario_sha256": "57b97abcc08548b18be12305bd5d118dc0e9bcc25f2c6188a6e1f3ec72326430",
-      "source_sha256": "69dd2bacd2a370d6d460be8b2d9399fc3913c3f49216b04bc6e419c44d5bff7e",
+      "source_sha256": "0064a6a30e48d2044c0ee65651e02890772d1e3cbf03255587feaf433a7998bc",
       "variants": [
         "angle",
         "arc_length",
@@ -79,10 +79,10 @@
     "v2406": {
       "checks": 23,
       "nx_build": "2406.9160",
-      "recorded": "2026-10-19T12:43:43Z",
+      "recorded": "2027-01-01T18:00:36Z",
       "scenario": "acceptance/drawing/inch_units.json",
       "scenario_sha256": "05b953794eea5db0185b3ee01fd970b6c0bd40d25b43fd1199565aba6c18a0e2",
-      "source_sha256": "d9ffd44940980bf2ef6d5cd7df2ec0c78570cff1f8746a4676ff058b4091df94",
+      "source_sha256": "5afcd4375c44b8ee1a2554a3d5ccef2524d8cf4a5118a7f5b73e883f32da7734",
       "variants": []
     }
   },
@@ -104,10 +104,10 @@
     "v2406": {
       "checks": 57,
       "nx_build": "2406.9160",
-      "recorded": "2026-10-19T11:02:53Z",
+      "recorded": "2026-12-31T16:54:18Z",
       "scenario": "acceptance/drawing/title_block.json",
       "scenario_sha256": "c2376e53813d3bb755b020e71970caf0d65b1eeab601202286bffbaaec41d5f6",
-      "source_sha256": "d5c8d5e3e9e9aedb6de350fc11c4cbb5982ab57a7a891222afd97a01191ced22",
+      "source_sha256": "39211e24293843dfad7db25c3001913bfc17a581575611e072255805bca5fd5d",
       "variants": [
         "bend",
         "hole",
@@ -121,10 +121,10 @@
     "v2406": {
       "checks": 38,
       "nx_build": "2406.9160",
-      "recorded": "2026-10-19T12:45:10Z",
+      "recorded": "2027-01-01T18:04:06Z",
       "scenario": "acceptance/drawing/view_visibility.json",
       "scenario_sha256": "d8f491d8aa0520ff4ae9bae7674a3e2c597697cb085ffa9367d83c73662b2219",
-      "source_sha256": "427bcf89de9f2baeef97b5fd5f82f504a5ddcba003bf744f988038d12517107a",
+      "source_sha256": "a71456278efc73af11a494e731b294b5ce150691f528d8aae77d2d0207d46748",
       "variants": [
         "auxiliary",
         "base",
@@ -149,6 +149,7 @@
       "scenario_sha256": "73c16f7df5e8f1620338397f160de29bdf06182f97cf3b8d9fa9175c0bd0ed5e",
       "source_sha256": "294d0750ece0201ded0def3895875a4a2f365b8052645956c76958f1e3a7c4e9",
       "variants": [
+        "datum_feature",
         "fcf",
         "view_datum_feature",
         "view_datum_target",
@@ -171,7 +172,7 @@
     "v2406": {
       "checks": 22,
       "nx_build": "2406.9160",
-      "recorded": "2026-10-19T11:02:16Z",
+      "recorded": "2027-01-01T18:02:21Z",
       "scenario": "acceptance/drawing/sheet_bounds.json",
       "scenario_sha256": "5759233899bbe1ceb420e4d96c3a229f74e84c6d2d94645c5f64554f4dd39e00",
       "source_sha256": "b8ff43f5189bf801d079e32c70f7cf77837c03819b487e413cbc4fb659a59d2b",
@@ -187,6 +188,57 @@
       "scenario_sha256": "9045e301f396d8c421b3b8e7c3320e097e01c9d8c69f84e0af0bd593b065e318",
       "source_sha256": "23bea20fb5ae0a56af3a5313d81da394d78cc78c4932f8e5ab0908018c223d0a",
       "variants": []
+    }
+  },
+  "nx_create_pmi_annotation": {
+    "v2406": {
+      "checks": 62,
+      "nx_build": "2406.9160",
+      "recorded": "2027-01-01T03:15:02Z",
+      "scenario": "acceptance/drawing/pmi_annotations.json",
+      "scenario_sha256": "dbd0f011c11077bbc316e20b0d27d4f918c0d047d69838289323bd8cbf67a19c",
+      "source_sha256": "b03eb7e9929e80b2e4486dc8e241284c680bc9f484b7d6fa27229f1a04091416",
+      "variants": [
+        "center_mark",
+        "datum_target",
+        "note",
+        "surface_finish",
+        "weld"
+      ]
+    }
+  },
+  "nx_create_pmi_dimension": {
+    "v2406": {
+      "checks": 33,
+      "nx_build": "2406.9160",
+      "recorded": "2027-01-01T03:14:44Z",
+      "scenario": "acceptance/drawing/pmi_dimensions_inch.json",
+      "scenario_sha256": "94009fa0d19c645a46fbe1b1d1e043fb10fd111c1e19f3e579b11e8fd751c5e1",
+      "source_sha256": "4b5aa297dfb374d28e961a70920397acf6ffac58fc29b9fded7898403c6b469f",
+      "variants": [
+        "angle",
+        "arc_length",
+        "diameter",
+        "horizontal",
+        "linear",
+        "radius",
+        "thickness",
+        "vertical"
+      ]
+    }
+  },
+  "nx_create_pmi_section": {
+    "v2406": {
+      "checks": 35,
+      "nx_build": "2406.9160",
+      "recorded": "2026-12-31T16:44:55Z",
+      "scenario": "acceptance/drawing/pmi_sections.json",
+      "scenario_sha256": "c909c505d1e195b2d7564e5b9aca4dcdbfd8a1119a524b4ab329060f99e59ff3",
+      "source_sha256": "56be14024f5abc75139553f383707f76174ea1bf9beaba74fdfc08903c0cd9b7",
+      "variants": [
+        "section",
+        "slice"
+      ]
     }
   },
   "nx_create_sheet_sketch": {
@@ -223,6 +275,17 @@
       ]
     }
   },
+  "nx_create_standard_views": {
+    "v2406": {
+      "checks": 35,
+      "nx_build": "2406.9160",
+      "recorded": "2027-01-01T03:19:26Z",
+      "scenario": "acceptance/drawing/standard_views.json",
+      "scenario_sha256": "beca5bc0f5986536f010d86a9ee632e96ade6c24b8c4686f098d636701ddff0e",
+      "source_sha256": "d0be8334fd5a37a0f6a672d5453cff4912612717156ed67db3c2251496cfff4e",
+      "variants": []
+    }
+  },
   "nx_edit_annotation": {
     "v2406": {
       "checks": 61,
@@ -238,10 +301,10 @@
     "v2406": {
       "checks": 79,
       "nx_build": "2406.9160",
-      "recorded": "2026-10-19T10:58:48Z",
+      "recorded": "2027-01-01T17:59:20Z",
       "scenario": "acceptance/drawing/edit_dimension.json",
       "scenario_sha256": "0da810f3ffcacc2fcb8797c83b1472a2779481b80fca1becb25fbc26804d2e6a",
-      "source_sha256": "69dd2bacd2a370d6d460be8b2d9399fc3913c3f49216b04bc6e419c44d5bff7e",
+      "source_sha256": "0064a6a30e48d2044c0ee65651e02890772d1e3cbf03255587feaf433a7998bc",
       "variants": []
     }
   },
@@ -249,10 +312,10 @@
     "v2406": {
       "checks": 57,
       "nx_build": "2406.9160",
-      "recorded": "2026-10-19T11:02:53Z",
+      "recorded": "2026-12-31T16:54:18Z",
       "scenario": "acceptance/drawing/title_block.json",
       "scenario_sha256": "c2376e53813d3bb755b020e71970caf0d65b1eeab601202286bffbaaec41d5f6",
-      "source_sha256": "d5c8d5e3e9e9aedb6de350fc11c4cbb5982ab57a7a891222afd97a01191ced22",
+      "source_sha256": "39211e24293843dfad7db25c3001913bfc17a581575611e072255805bca5fd5d",
       "variants": [
         "bend",
         "hole",
@@ -266,10 +329,10 @@
     "v2406": {
       "checks": 38,
       "nx_build": "2406.9160",
-      "recorded": "2026-10-19T12:45:10Z",
+      "recorded": "2027-01-01T18:04:06Z",
       "scenario": "acceptance/drawing/view_visibility.json",
       "scenario_sha256": "d8f491d8aa0520ff4ae9bae7674a3e2c597697cb085ffa9367d83c73662b2219",
-      "source_sha256": "427bcf89de9f2baeef97b5fd5f82f504a5ddcba003bf744f988038d12517107a",
+      "source_sha256": "a71456278efc73af11a494e731b294b5ce150691f528d8aae77d2d0207d46748",
       "variants": []
     }
   },
@@ -288,10 +351,10 @@
     "v2406": {
       "checks": 26,
       "nx_build": "2406.9160",
-      "recorded": "2026-10-19T11:00:58Z",
+      "recorded": "2027-01-01T17:59:25Z",
       "scenario": "acceptance/drawing/get_dimension.json",
       "scenario_sha256": "cb29906e54e36642db5ed34bb8b0246aa9d521eca83acc62c26ee902bcae25d9",
-      "source_sha256": "69dd2bacd2a370d6d460be8b2d9399fc3913c3f49216b04bc6e419c44d5bff7e",
+      "source_sha256": "0064a6a30e48d2044c0ee65651e02890772d1e3cbf03255587feaf433a7998bc",
       "variants": []
     }
   },
@@ -299,10 +362,10 @@
     "v2406": {
       "checks": 57,
       "nx_build": "2406.9160",
-      "recorded": "2026-10-19T11:02:53Z",
+      "recorded": "2026-12-31T16:54:18Z",
       "scenario": "acceptance/drawing/title_block.json",
       "scenario_sha256": "c2376e53813d3bb755b020e71970caf0d65b1eeab601202286bffbaaec41d5f6",
-      "source_sha256": "d5c8d5e3e9e9aedb6de350fc11c4cbb5982ab57a7a891222afd97a01191ced22",
+      "source_sha256": "39211e24293843dfad7db25c3001913bfc17a581575611e072255805bca5fd5d",
       "variants": []
     }
   },
@@ -310,10 +373,21 @@
     "v2406": {
       "checks": 38,
       "nx_build": "2406.9160",
-      "recorded": "2026-10-19T12:45:10Z",
+      "recorded": "2027-01-01T18:04:06Z",
       "scenario": "acceptance/drawing/view_visibility.json",
       "scenario_sha256": "d8f491d8aa0520ff4ae9bae7674a3e2c597697cb085ffa9367d83c73662b2219",
-      "source_sha256": "427bcf89de9f2baeef97b5fd5f82f504a5ddcba003bf744f988038d12517107a",
+      "source_sha256": "a71456278efc73af11a494e731b294b5ce150691f528d8aae77d2d0207d46748",
+      "variants": []
+    }
+  },
+  "nx_list_pmi": {
+    "v2406": {
+      "checks": 33,
+      "nx_build": "2406.9160",
+      "recorded": "2027-01-01T03:14:44Z",
+      "scenario": "acceptance/drawing/pmi_dimensions_inch.json",
+      "scenario_sha256": "94009fa0d19c645a46fbe1b1d1e043fb10fd111c1e19f3e579b11e8fd751c5e1",
+      "source_sha256": "17204de7f70dc5c09e390abb37f9d87de88b05bfb169b1a1f463b248c5f8ef42",
       "variants": []
     }
   },
@@ -321,21 +395,32 @@
     "v2406": {
       "checks": 38,
       "nx_build": "2406.9160",
-      "recorded": "2026-10-19T12:45:10Z",
+      "recorded": "2027-01-01T18:04:06Z",
       "scenario": "acceptance/drawing/view_visibility.json",
       "scenario_sha256": "d8f491d8aa0520ff4ae9bae7674a3e2c597697cb085ffa9367d83c73662b2219",
-      "source_sha256": "ce634bb7086ee3a1b4770f69f0009f9fc125eb2229d3f5990fb8b756ebf3d8b1",
+      "source_sha256": "e8288cf1901446a2ee4a7ce4560575ada38c90855c4c8835e3d095be48d2661d",
+      "variants": []
+    }
+  },
+  "nx_set_drafting_standard": {
+    "v2406": {
+      "checks": 10,
+      "nx_build": "2406.9160",
+      "recorded": "2027-01-01T17:54:30Z",
+      "scenario": "acceptance/drawing/drafting_standard.json",
+      "scenario_sha256": "8a40b43af6afc4508cc351b8deb3c83ea5ce853dd5b4b7d966f46d616dadbf5d",
+      "source_sha256": "5afcd4375c44b8ee1a2554a3d5ccef2524d8cf4a5118a7f5b73e883f32da7734",
       "variants": []
     }
   },
   "nx_set_sheet_borders": {
     "v2406": {
-      "checks": 36,
+      "checks": 4,
       "nx_build": "2406.9160",
-      "recorded": "2026-10-19T10:56:21Z",
-      "scenario": "acceptance/drawing/borders.json",
-      "scenario_sha256": "cbc0d3e19461da76e4a1fc02161fdfd96acc764a2b65b693523d1ed4675a5d9d",
-      "source_sha256": "46370cb6a9f0d5e413c9e9e74fa37a159192e4cf4eea4de9ab61319682a58c44",
+      "recorded": "2027-01-01T17:54:34Z",
+      "scenario": "acceptance/drawing/borders_asme.json",
+      "scenario_sha256": "1e1849fba4f1ef9fea722a3460a7b978ed30806d93d8c83f4aa2a63829d1032d",
+      "source_sha256": "de65aa93d440a0d22168db88819bb588e8737638073a2b3ad31eebd15fc40d24",
       "variants": []
     }
   },
@@ -348,6 +433,48 @@
       "scenario_sha256": "e9566c829f751740267eef2e80ff72a077a8de195c5513965126109dd64168c5",
       "source_sha256": "d5db5681655857a88522aa5eac6aaa54798dffaa68f74d4a55b900e33cd6ffda",
       "variants": []
+    }
+  },
+  "nx_set_table_sorting": {
+    "v2406": {
+      "checks": 34,
+      "nx_build": "2406.9160",
+      "recorded": "2026-12-31T16:04:20Z",
+      "scenario": "acceptance/drawing/table_sorting.json",
+      "scenario_sha256": "5a08f152b3c3c5e4bfa62ea57e29b03f0ccf7388e426cc4693606c8367241c40",
+      "source_sha256": "06685d1ca32c524726b52072df1357ebbda7f0d770d006fd485a1b88998342cb",
+      "variants": []
+    }
+  },
+  "nx_set_view_alignment": {
+    "v2406": {
+      "checks": 22,
+      "nx_build": "2406.9160",
+      "recorded": "2026-12-31T16:45:36Z",
+      "scenario": "acceptance/drawing/view_alignment.json",
+      "scenario_sha256": "3ca10a0c1ce3e81ece8bf10618f9467dfe394b91f1623055dfcf9b1d969475bf",
+      "source_sha256": "3705b12d02ef28312e0934ca1f61185223247a68f1a4be63815e3bcdfeb3b09e",
+      "variants": [
+        "horizontal",
+        "overlay",
+        "vertical"
+      ]
+    }
+  },
+  "nx_set_view_pmi": {
+    "v2406": {
+      "checks": 30,
+      "nx_build": "2406.9160",
+      "recorded": "2027-01-01T03:15:13Z",
+      "scenario": "acceptance/drawing/view_pmi.json",
+      "scenario_sha256": "99d08db824c146fc7d5b72b918e824735d697519c53b49e8a2b61096829ffff5",
+      "source_sha256": "061297bc8fbce758a86f46d610729fe9749a36a6afa28b8e25d818036a652d47",
+      "variants": [
+        "model_view",
+        "none",
+        "plane_from_model_view",
+        "plane_from_part"
+      ]
     }
   },
   "nx_set_view_sectioning": {
@@ -365,7 +492,7 @@
     "v2406": {
       "checks": 38,
       "nx_build": "2406.9160",
-      "recorded": "2026-10-19T12:45:10Z",
+      "recorded": "2027-01-01T18:04:06Z",
       "scenario": "acceptance/drawing/view_visibility.json",
       "scenario_sha256": "d8f491d8aa0520ff4ae9bae7674a3e2c597697cb085ffa9367d83c73662b2219",
       "source_sha256": "57242da9c8f15b3dcc08c8d28866ddd78bc27671e5ba81b064e12dff94ce52dd",

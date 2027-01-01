@@ -568,3 +568,18 @@ def test_a_source_of_the_receiving_part_names_that_part(w):
     out = link(w, kind="body", sources=[mine.ref], component=w.B.ref)
     assert out.error["field"] == "/sources/0", out
     assert "b.prt" in out.error["message"] and "target" in out.error["hint"]
+
+
+def test_a_link_into_the_engineers_part_is_refused(w):
+    """The part is modified already: the kernel's own check after the call sees nothing."""
+    from tests.kit.kernel import services
+
+    w.occurrence(w.body(w.a))
+    parts, kit = w.nx.session.Parts, services(w.nx)
+    parts.Work, parts.WorkComponent = w.asm, None
+    key = kit.part_key(w.b)
+    kit.foreign.add(key)
+    kit.modified_flags = lambda: {key: True}
+    bad = link(w, kind="body", sources=[w.A.ref], target=w.B.ref)
+    assert bad.error["code"] == "NX_PART_NOT_GRANTED" and bad.error["field"] == "/target", bad
+    assert bad.mutation_outcome == "not_started" and len(w.b.Features) == 0

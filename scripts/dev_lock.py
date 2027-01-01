@@ -16,7 +16,12 @@ the next acquire takes it over and names whose lock it took. A waiting acquire
 gives up (exit 3) when the process that started it has exited, so the waiter of a
 dead agent never takes the lock later.
 
-Exit codes: 0 done, 1 not held by --owner (refresh, release), 2 timed out,
+On Windows a file another process has open cannot be replaced, removed or sometimes
+even read for a moment: those errors are retried for ``RETRY_SECONDS``. A lock file that
+stays unreadable is never taken for a free lock (acquire waits, refresh and release
+report it); one whose content is broken counts as held until it is stale by its file time.
+
+Exit codes: 0 done, 1 not held by --owner or not checkable (refresh, release), 2 timed out,
 3 the waiting process's parent exited.
 """
 
@@ -29,25 +34,74 @@ import os
 import socket
 import sys
 import time
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from pathlib import Path
+from typing import TypeVar
+
+T = TypeVar("T")
 
 STALE_SECONDS = 600.0  # a lock not refreshed this long may be taken over
 BEAT_SECONDS = 30.0  # how often the acceptance runner refreshes the lock it holds
 POLL_SECONDS = 2.0  # how often a waiting acquire looks again
 GUARD_TIMEOUT = 30.0  # seconds to wait for the short guard around every lock change
+RETRY_SECONDS = 2.0  # how long a file error another process causes (Windows) is retried
+RETRY_PAUSE = 0.02
+
+
+class LockUnreadable(OSError):
+    """The lock file exists but cannot be read: who holds the lock is unknown."""
 
 
 def lock_path(workspace: str) -> Path:
     return Path(workspace) / ".nx-mcp" / "dev.lock"
 
 
-def read(path: Path) -> dict | None:
+def _retried(action: Callable[[], T]) -> T:
+    """``action()``, again for up to ``RETRY_SECONDS`` while it raises PermissionError:
+    on Windows a sharing violation (the file is open in another process) or a pending
+    delete, both over in milliseconds. A lasting one is raised."""
+    deadline = time.monotonic() + RETRY_SECONDS
+    while True:
+        try:
+            return action()
+        except PermissionError:
+            if time.monotonic() > deadline:
+                raise
+            time.sleep(RETRY_PAUSE)
+
+
+def load(path: Path) -> dict | None:
+    """The lock, for a decision (under :func:`guard`): None only when there is no lock
+    file. Raises :class:`LockUnreadable` when the file cannot be read. Content that names
+    no owner gives ``{"owner": None, "unreadable": why, "refreshed_at": file time}``."""
+
+    def attempt() -> dict:
+        text = path.read_bytes()
+        try:
+            data = json.loads(text.decode("utf-8"))
+        except ValueError:
+            data = None
+        if isinstance(data, dict) and isinstance(data.get("owner"), str):
+            return data
+        return {"owner": None, "unreadable": "broken content", "refreshed_at": path.stat().st_mtime}
+
     try:
-        data = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
+        return _retried(attempt)
+    except FileNotFoundError:
         return None
-    return data if isinstance(data, dict) else None
+    except OSError as error:
+        raise LockUnreadable(
+            f"the lock file cannot be read ({error.strerror or type(error).__name__})"
+        ) from error
+
+
+def read(path: Path) -> dict | None:
+    """The lock, to show it (:func:`describe`): like :func:`load`, but a file that cannot
+    be read gives a lock of an unknown owner instead of an error, never None (free)."""
+    try:
+        return load(path)
+    except LockUnreadable as error:
+        return {"owner": None, "unreadable": str(error), "refreshed_at": time.time()}
 
 
 def age(current: dict | None, now: float | None = None) -> float:
@@ -64,6 +118,8 @@ def describe(current: dict | None, stale_seconds: float = STALE_SECONDS) -> str:
         return "free"
     seconds = age(current)
     note = " - stale, the next acquire takes it over" if seconds > stale_seconds else ""
+    if current.get("unreadable"):
+        return f"held by an unknown owner ({current['unreadable']}{note})"
     return f"held by {current.get('owner')} (refreshed {seconds:.0f} s ago{note})"
 
 
@@ -72,7 +128,8 @@ def guard(path: Path, timeout: float = GUARD_TIMEOUT) -> Iterator[None]:
     """An OS file lock around one read-change-write of ``path``: two agents taking over
     the same stale lock cannot both win. The OS frees it when its process dies."""
     path.parent.mkdir(parents=True, exist_ok=True)
-    with open(path.with_name(path.name + ".guard"), "a+b") as stream:
+    guard_path = path.with_name(path.name + ".guard")
+    with _retried(lambda: open(guard_path, "a+b")) as stream:
         deadline = time.monotonic() + timeout
         if sys.platform == "win32":
             import msvcrt
@@ -84,7 +141,7 @@ def guard(path: Path, timeout: float = GUARD_TIMEOUT) -> Iterator[None]:
                     break
                 except OSError:
                     if time.monotonic() > deadline:
-                        raise TimeoutError(f"{stream.name} stays locked") from None
+                        raise TimeoutError(f"{guard_path.name} stays locked") from None
                     time.sleep(0.05)
             try:
                 yield
@@ -100,7 +157,7 @@ def guard(path: Path, timeout: float = GUARD_TIMEOUT) -> Iterator[None]:
                     break
                 except OSError:
                     if time.monotonic() > deadline:
-                        raise TimeoutError(f"{stream.name} stays locked") from None
+                        raise TimeoutError(f"{guard_path.name} stays locked") from None
                     time.sleep(0.05)
             try:
                 yield
@@ -109,20 +166,30 @@ def guard(path: Path, timeout: float = GUARD_TIMEOUT) -> Iterator[None]:
 
 
 def write(path: Path, data: dict) -> None:
-    """Replace the lock file in one step: a reader never sees half a file."""
+    """Replace the lock file in one step: a reader never sees half a file. When it cannot
+    be replaced (after the retries) the old lock stays and the error is raised."""
     temp = path.with_name(f"{path.name}.{os.getpid()}.tmp")
-    temp.write_text(json.dumps(data), encoding="utf-8")
-    os.replace(temp, path)
+    try:
+        _retried(lambda: temp.write_text(json.dumps(data), encoding="utf-8"))
+        _retried(lambda: os.replace(temp, path))
+    except BaseException:
+        with contextlib.suppress(OSError):
+            temp.unlink(missing_ok=True)
+        raise
 
 
 def try_acquire(
     path: Path, owner: str, stale_seconds: float = STALE_SECONDS
 ) -> tuple[bool, str | None]:
     """``(acquired, note)``. The owner's own lock is refreshed (note ``refreshed``); a
-    stale lock of another owner is taken over (the note names it)."""
+    stale lock of another owner is taken over (the note names it). A lock file that
+    cannot be read is someone's lock: not acquired."""
     with guard(path):
         now = time.time()
-        current = read(path)
+        try:
+            current = load(path)
+        except LockUnreadable:
+            return False, None
         if current and current.get("owner") == owner:
             write(path, {**current, "refreshed_at": now, "pid": os.getpid()})
             return True, "refreshed"
@@ -132,11 +199,11 @@ def try_acquire(
             if seconds <= stale_seconds:
                 return False, None
             note = (
-                f"took over the stale lock of {current.get('owner')} "
+                "replaced an unreadable lock file"
+                if current.get("unreadable")
+                else f"took over the stale lock of {current.get('owner')} "
                 f"(last refreshed {seconds:.0f} s ago)"
             )
-        elif path.exists():
-            note = "replaced an unreadable lock file"
         write(
             path,
             {
@@ -151,9 +218,10 @@ def try_acquire(
 
 
 def refresh(path: Path, owner: str) -> bool:
-    """Refresh ``owner``'s lock; False (and no change) when ``owner`` does not hold it."""
+    """Refresh ``owner``'s lock; False (and no change) when ``owner`` does not hold it.
+    An OSError (:class:`LockUnreadable`, a busy guard) says nothing about the holder."""
     with guard(path):
-        current = read(path)
+        current = load(path)
         if not current or current.get("owner") != owner:
             return False
         write(path, {**current, "refreshed_at": time.time()})
@@ -161,12 +229,13 @@ def refresh(path: Path, owner: str) -> bool:
 
 
 def release(path: Path, owner: str) -> bool:
-    """Remove ``owner``'s lock; False (and no change) when ``owner`` does not hold it."""
+    """Remove ``owner``'s lock; False (and no change) when ``owner`` does not hold it.
+    An OSError: not removed."""
     with guard(path):
-        current = read(path)
+        current = load(path)
         if not current or current.get("owner") != owner:
             return False
-        path.unlink(missing_ok=True)
+        _retried(lambda: path.unlink(missing_ok=True))
         return True
 
 
@@ -368,7 +437,11 @@ def main(argv: list[str] | None = None) -> int:
     if not args.owner:
         parser.error("--owner is required")
     if args.action in ("refresh", "release"):
-        done = (refresh if args.action == "refresh" else release)(path, args.owner)
+        try:
+            done = (refresh if args.action == "refresh" else release)(path, args.owner)
+        except OSError as error:
+            print(f"{args.action} failed: {error}")
+            return 1
         if done:
             print("refreshed" if args.action == "refresh" else "released")
             return 0
