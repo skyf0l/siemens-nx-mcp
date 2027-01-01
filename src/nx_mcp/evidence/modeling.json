@@ -303,9 +303,9 @@
     "v2406": {
       "checks": 48,
       "nx_build": "2406.9160",
-      "recorded": "2026-10-19T10:45:40Z",
+      "recorded": "2027-01-01T14:35:54Z",
       "scenario": "acceptance/modeling/thread_natural_args.json",
-      "scenario_sha256": "7a663ed4a7403defe2606d7a6460cd0df6b19cdddddfb25a2b2989a6b693d634",
+      "scenario_sha256": "14252dfafe28974466e623377adbb732d356818e2cd6a909a7fbd163dd4e2ed8",
       "source_sha256": "b6c51199010492708c737b23bbacf7e2e21b075e962fc491995d3db4acba74e5",
       "variants": [
         "counterbore",
@@ -565,9 +565,9 @@
     "v2406": {
       "checks": 48,
       "nx_build": "2406.9160",
-      "recorded": "2026-10-19T10:45:40Z",
+      "recorded": "2027-01-01T14:35:54Z",
       "scenario": "acceptance/modeling/thread_natural_args.json",
-      "scenario_sha256": "7a663ed4a7403defe2606d7a6460cd0df6b19cdddddfb25a2b2989a6b693d634",
+      "scenario_sha256": "14252dfafe28974466e623377adbb732d356818e2cd6a909a7fbd163dd4e2ed8",
       "source_sha256": "f6de85699f0758402f8cdc8f9a347061fb32e64d001c772261e2b346370f76a0",
       "variants": []
     }
@@ -860,9 +860,9 @@
     "v2406": {
       "checks": 48,
       "nx_build": "2406.9160",
-      "recorded": "2026-10-19T10:45:40Z",
+      "recorded": "2027-01-01T14:35:54Z",
       "scenario": "acceptance/modeling/thread_natural_args.json",
-      "scenario_sha256": "7a663ed4a7403defe2606d7a6460cd0df6b19cdddddfb25a2b2989a6b693d634",
+      "scenario_sha256": "14252dfafe28974466e623377adbb732d356818e2cd6a909a7fbd163dd4e2ed8",
       "source_sha256": "f6de85699f0758402f8cdc8f9a347061fb32e64d001c772261e2b346370f76a0",
       "variants": []
     }
