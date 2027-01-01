@@ -1,0 +1,62 @@
+{
+  "format": 2,
+  "scenario": "acceptance/drawing/view_edges_scale.json",
+  "scenario_sha256": "2aa79cf05350a8f76166f51da686d582ac6fe4307706daad8b877d0591c07cae",
+  "domain": "drawing",
+  "covers": {
+    "nx_list_view_edges": []
+  },
+  "nx_version": "v2406",
+  "nx_build": "2406.9160",
+  "sources": {
+    "nx_list_view_edges": "e8288cf1901446a2ee4a7ce4560575ada38c90855c4c8835e3d095be48d2661d"
+  },
+  "recorded": "2027-01-01T18:02:42Z",
+  "passed": true,
+  "checks": 22,
+  "failed_checks": 0,
+  "steps": [
+    {
+      "index": 1,
+      "call": "nx_create_part",
+      "setup": true,
+      "passed": true,
+      "checks": 0
+    },
+    {
+      "index": 2,
+      "call": "nx_create_primitive",
+      "setup": true,
+      "passed": true,
+      "checks": 0
+    },
+    {
+      "index": 3,
+      "call": "nx_create_primitive",
+      "setup": true,
+      "passed": true,
+      "checks": 0
+    },
+    {
+      "index": 4,
+      "call": "nx_create_drawing_sheet",
+      "setup": true,
+      "passed": true,
+      "checks": 0
+    },
+    {
+      "index": 5,
+      "call": "nx_create_drawing_view",
+      "setup": true,
+      "passed": true,
+      "checks": 0
+    },
+    {
+      "index": 6,
+      "call": "nx_list_view_edges",
+      "setup": false,
+      "passed": true,
+      "checks": 22
+    }
+  ]
+}

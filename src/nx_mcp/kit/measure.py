@@ -32,7 +32,9 @@ def _scale(tx):
 def mass(tx, bodies, accuracy=ACCURACY):
     """``{"volume", "area", "centroid"}`` of solid bodies, in work-part units.
 
-    ``area`` and ``centroid`` are None where NX does not report them.
+    ``area`` and ``centroid`` are None where NX does not report them. NX 2406 gives the
+    centroid in the WCS's own frame (measured: 50 less in x with the WCS moved 50 along x);
+    it is returned in absolute coordinates.
     """
     bodies = list(bodies)
     if not bodies:
@@ -50,10 +52,13 @@ def mass(tx, bodies, accuracy=ACCURACY):
             volume = float(props.Volume) * k**3
             area = getattr(props, "Area", None)
             centroid = getattr(props, "Centroid", None)
+            if centroid is not None:
+                origin, r = wcs(tx)
+                centroid = geom.add(origin, geom.matvec(r, geom.scale(geom.xyz(centroid), k)))
             return {
                 "volume": volume,
                 "area": None if area is None else float(area) * k**2,
-                "centroid": None if centroid is None else geom.scale(geom.xyz(centroid), k),
+                "centroid": centroid,
             }
     finally:
         props.Dispose()
@@ -185,14 +190,18 @@ def _checked_length(tx, obj, reading: float) -> float:
 
 
 def wcs(tx):
-    """``(origin, R)`` of the WCS: ``p_abs = origin + R p_wcs`` (part units).
+    """``(origin, R)`` of the WCS: ``p_abs = origin + R p_wcs`` (work-part units).
 
-    The WCS is the displayed part's: UF reports in it, and NX 2406 refuses ``WCS`` of a
-    part that is not displayed ("only be performed on a displayed part"), as for a read
-    of a background part (gate 4s)."""
+    The WCS is the displayed part's: NX measures every part in it, and NX 2406 refuses
+    ``WCS`` of a part that is not displayed ("only be performed on a displayed part"), as
+    for a read of a background part (gate 4s). Its origin is in the displayed part's units
+    (measured: an inch part behind an mm part with the WCS at x = 50 reads 50 mm less)."""
     shown = getattr(getattr(tx.session, "Parts", None), "Display", None)
-    system = (shown if shown is not None else tx.part).WCS.CoordinateSystem
-    return geom.xyz(system.Origin), geom.rows(system.Orientation.Element)
+    shown = shown if shown is not None else tx.part
+    system = shown.WCS.CoordinateSystem
+    scale = units.factor(units.part_units(tx, shown), units.part_units(tx))
+    origin = geom.scale(geom.xyz(system.Origin), scale)
+    return origin, geom.rows(system.Orientation.Element)
 
 
 def solid_props(tx, body, accuracy=ACCURACY):

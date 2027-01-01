@@ -1,0 +1,218 @@
+{
+  "format": 2,
+  "scenario": "acceptance/drawing/pmi_dimensions.json",
+  "scenario_sha256": "ea34b6b54374f203513cdc8628a9679561485f03b6387eed8f34e2c0e6f0b7b4",
+  "domain": "drawing",
+  "covers": {
+    "nx_create_pmi_dimension": [
+      "linear",
+      "horizontal",
+      "vertical",
+      "radius",
+      "diameter",
+      "angle",
+      "thickness",
+      "arc_length"
+    ]
+  },
+  "nx_version": "v2406",
+  "nx_build": "2406.9160",
+  "sources": {
+    "nx_create_pmi_dimension": "4b5aa297dfb374d28e961a70920397acf6ffac58fc29b9fded7898403c6b469f"
+  },
+  "recorded": "2027-01-01T03:14:55Z",
+  "passed": true,
+  "checks": 99,
+  "failed_checks": 0,
+  "steps": [
+    {
+      "index": 1,
+      "call": "nx_open_part",
+      "setup": true,
+      "passed": true,
+      "checks": 0
+    },
+    {
+      "index": 2,
+      "call": "nx_find_geometry",
+      "setup": true,
+      "passed": true,
+      "checks": 0
+    },
+    {
+      "index": 3,
+      "call": "nx_create_blend",
+      "setup": true,
+      "passed": true,
+      "checks": 0
+    },
+    {
+      "index": 4,
+      "call": "nx_find_geometry",
+      "setup": true,
+      "passed": true,
+      "checks": 0
+    },
+    {
+      "index": 5,
+      "call": "nx_find_geometry",
+      "setup": true,
+      "passed": true,
+      "checks": 0
+    },
+    {
+      "index": 6,
+      "call": "nx_find_geometry",
+      "setup": true,
+      "passed": true,
+      "checks": 0
+    },
+    {
+      "index": 7,
+      "call": "nx_find_geometry",
+      "setup": true,
+      "passed": true,
+      "checks": 0
+    },
+    {
+      "index": 8,
+      "call": "nx_find_geometry",
+      "setup": true,
+      "passed": true,
+      "checks": 0
+    },
+    {
+      "index": 9,
+      "call": "nx_find_geometry",
+      "setup": true,
+      "passed": true,
+      "checks": 0
+    },
+    {
+      "index": 10,
+      "call": "nx_find_geometry",
+      "setup": true,
+      "passed": true,
+      "checks": 0
+    },
+    {
+      "index": 11,
+      "call": "nx_create_pmi_dimension",
+      "setup": false,
+      "passed": true,
+      "checks": 8
+    },
+    {
+      "index": 12,
+      "call": "nx_create_pmi_dimension",
+      "setup": false,
+      "passed": true,
+      "checks": 8
+    },
+    {
+      "index": 13,
+      "call": "nx_create_pmi_dimension",
+      "setup": false,
+      "passed": true,
+      "checks": 8
+    },
+    {
+      "index": 14,
+      "call": "nx_create_pmi_dimension",
+      "setup": false,
+      "passed": true,
+      "checks": 8
+    },
+    {
+      "index": 15,
+      "call": "nx_create_pmi_dimension",
+      "setup": false,
+      "passed": true,
+      "checks": 8
+    },
+    {
+      "index": 16,
+      "call": "nx_create_pmi_dimension",
+      "setup": false,
+      "passed": true,
+      "checks": 8
+    },
+    {
+      "index": 17,
+      "call": "nx_create_pmi_dimension",
+      "setup": false,
+      "passed": true,
+      "checks": 8
+    },
+    {
+      "index": 18,
+      "call": "nx_create_pmi_dimension",
+      "setup": false,
+      "passed": true,
+      "checks": 9
+    },
+    {
+      "index": 19,
+      "call": "nx_create_pmi_dimension",
+      "setup": false,
+      "passed": true,
+      "checks": 8
+    },
+    {
+      "index": 20,
+      "call": "nx_create_pmi_dimension",
+      "setup": false,
+      "passed": true,
+      "checks": 8
+    },
+    {
+      "index": 21,
+      "call": "nx_create_pmi_dimension",
+      "setup": false,
+      "passed": true,
+      "checks": 4
+    },
+    {
+      "index": 22,
+      "call": "nx_list_pmi",
+      "setup": false,
+      "passed": true,
+      "checks": 2
+    },
+    {
+      "index": 23,
+      "call": "nx_create_pmi_dimension",
+      "setup": false,
+      "passed": true,
+      "checks": 3
+    },
+    {
+      "index": 24,
+      "call": "nx_create_pmi_dimension",
+      "setup": false,
+      "passed": true,
+      "checks": 3
+    },
+    {
+      "index": 25,
+      "call": "nx_create_pmi_dimension",
+      "setup": false,
+      "passed": true,
+      "checks": 3
+    },
+    {
+      "index": 26,
+      "call": "nx_create_pmi_dimension",
+      "setup": false,
+      "passed": true,
+      "checks": 3
+    },
+    {
+      "index": 27,
+      "call": "nx_close_part",
+      "setup": true,
+      "passed": true,
+      "checks": 0
+    }
+  ]
+}

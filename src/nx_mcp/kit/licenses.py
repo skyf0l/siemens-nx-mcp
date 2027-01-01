@@ -17,8 +17,9 @@ call's arguments: the session does not remember the whole tool,
 both ways (a feature present but not available; a seat licensed through an alternative
 feature), so it never refuses work NX would refuse on its own. :func:`require` asks first
 only where NX opens its blocking "License Not Available" dialog instead of raising:
-switching to an application (``nx_activate_application``) and entering the Topology
-Optimization task.
+switching to an application (``nx_activate_application``), entering the Topology
+Optimization and Realize Shape (subdivision) tasks, variational sweep, motion simulations
+and the Motion solver.
 """
 
 from __future__ import annotations

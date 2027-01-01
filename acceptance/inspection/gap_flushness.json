@@ -1,0 +1,30 @@
+{
+ "covers": {
+  "nx_measure_gap_flushness": []
+ },
+ "fixture": null,
+ "part": "new",
+ "steps": [
+  {"call": "nx_create_part", "setup": true, "args": {"path": "$part", "units": "mm"}},
+  {"call": "nx_create_primitive", "setup": true, "save": "a", "args": {"shape": "block", "length": 40, "width": 20, "height": 10, "origin": [0, 0, 0]}},
+  {"call": "nx_create_primitive", "setup": true, "save": "b", "args": {"shape": "block", "length": 37, "width": 20, "height": 10.5, "origin": [43, 0, 0]}},
+  {"call": "nx_create_primitive", "setup": true, "save": "over", "args": {"shape": "block", "length": 30, "width": 20, "height": 5, "origin": [38, 0, 30]}},
+  {"call": "nx_create_primitive", "setup": true, "save": "a2", "args": {"shape": "block", "length": 40, "width": 20, "height": 10, "origin": [0, 100, 0]}},
+  {"call": "nx_create_primitive", "setup": true, "save": "d", "args": {"shape": "block", "length": 20, "width": 10, "height": 10, "origin": [41, 100, 0]}},
+  {"call": "nx_create_primitive", "setup": true, "save": "low", "args": {"shape": "block", "length": 40, "width": 20, "height": 10, "origin": [0, 0, 19.5]}},
+  {"call": "nx_find_geometry", "setup": true, "save": "ea", "args": {"owner": "$a.data.bodies.0.id", "kind": "edge", "near": [40, 10, 10], "order": "nearest", "limit": 1}},
+  {"call": "nx_find_geometry", "setup": true, "save": "eb", "args": {"owner": "$b.data.bodies.0.id", "kind": "edge", "near": [43, 10, 10.5], "order": "nearest", "limit": 1}},
+  {"call": "nx_find_geometry", "setup": true, "save": "top", "args": {"owner": "$a.data.bodies.0.id", "kind": "face", "geometry_type": "plane", "normal": "+z", "limit": 1}},
+  {"call": "nx_find_geometry", "setup": true, "save": "el", "args": {"owner": "$low.data.bodies.0.id", "kind": "edge", "near": [40, 10, 29.5], "order": "nearest", "limit": 1}},
+  {"call": "nx_find_geometry", "setup": true, "save": "eo", "args": {"owner": "$over.data.bodies.0.id", "kind": "edge", "near": [38, 10, 30], "order": "nearest", "limit": 1}},
+  {"call": "nx_find_geometry", "setup": true, "save": "ltop", "args": {"owner": "$low.data.bodies.0.id", "kind": "face", "geometry_type": "plane", "normal": "+z", "limit": 1}},
+  {"call": "nx_find_geometry", "setup": true, "save": "e2", "args": {"owner": "$a2.data.bodies.0.id", "kind": "edge", "near": [40, 110, 10], "order": "nearest", "limit": 1}},
+  {"call": "nx_find_geometry", "setup": true, "save": "ed", "args": {"owner": "$d.data.bodies.0.id", "kind": "edge", "near": [41, 105, 10], "order": "nearest", "limit": 1}},
+  {"call": "nx_find_geometry", "setup": true, "save": "top2", "args": {"owner": "$a2.data.bodies.0.id", "kind": "face", "geometry_type": "plane", "normal": "+z", "limit": 1}},
+  {"call": "nx_measure_gap_flushness", "intent": "3 mm gap, the second panel 0.5 proud", "args": {"first": ["$ea.data.items.0.id"], "second": ["$eb.data.items.0.id"], "first_face": "$top.data.items.0.id", "nominal_gap": 3, "gap_tolerance": 0.1, "nominal_flushness": 0.5, "flushness_tolerance": 0.1}, "expect": {"mutation_outcome": "not_applicable", "data.passed": true, "data.sample_count": 11, "data.unpaired": 0, "data.gap.min": {"close": 3, "tol": 0.001}, "data.gap.max": {"close": 3, "tol": 0.001}, "data.flushness.mean": {"close": 0.5, "tol": 0.001}}},
+  {"call": "nx_measure_gap_flushness", "intent": "The same step fails a 0.2 flushness tolerance", "args": {"first": ["$ea.data.items.0.id"], "second": ["$eb.data.items.0.id"], "first_face": "$top.data.items.0.id", "flushness_tolerance": 0.2}, "expect": {"mutation_outcome": "not_applicable", "data.passed": false, "data.out_of_tolerance": 11}},
+  {"call": "nx_measure_gap_flushness", "intent": "A panel 0.5 above that reaches 2 mm over the first one: gap -2", "args": {"first": ["$el.data.items.0.id"], "second": ["$eo.data.items.0.id"], "first_face": "$ltop.data.items.0.id", "samples": 5}, "expect": {"mutation_outcome": "not_applicable", "data.passed": null, "data.gap.mean": {"close": -2, "tol": 0.001}, "data.flushness.mean": {"close": 0.5, "tol": 0.001}}},
+  {"call": "nx_measure_gap_flushness", "intent": "The second edge ends half way: 6 pairs, 5 samples without one", "args": {"first": ["$e2.data.items.0.id"], "second": ["$ed.data.items.0.id"], "first_face": "$top2.data.items.0.id"}, "expect": {"mutation_outcome": "not_applicable", "data.sample_count": 6, "data.unpaired": 5, "data.gap.max": {"close": 1, "tol": 0.001}}},
+  {"call": "nx_measure_gap_flushness", "intent": "A solid's edge joins two faces", "args": {"first": ["$ea.data.items.0.id"], "second": ["$eb.data.items.0.id"]}, "expect": {"error.code": "NX_INVALID_ARGUMENT", "error.field": "/first_face"}}
+ ]
+}

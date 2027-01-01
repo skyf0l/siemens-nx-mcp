@@ -1,0 +1,129 @@
+{
+  "format": 2,
+  "scenario": "acceptance/freeform/subdivision_create.json",
+  "scenario_sha256": "d44731039f089d1c1df04c65be56be1084db1cdfea3b0b096866bf2fe3a0c43f",
+  "domain": "freeform",
+  "covers": {
+    "nx_create_subdivision_primitive": [
+      "block",
+      "sphere",
+      "cylinder",
+      "torus",
+      "rectangle",
+      "circle"
+    ],
+    "nx_create_subdivision_body": [],
+    "nx_get_subdivision_cage": []
+  },
+  "nx_version": "v2406",
+  "nx_build": "2406.9160",
+  "sources": {
+    "nx_create_subdivision_primitive": "d7afc44695474f43447b71f7216129c73fbff695fbce1c8d0a3cbdf939c18180",
+    "nx_create_subdivision_body": "d7afc44695474f43447b71f7216129c73fbff695fbce1c8d0a3cbdf939c18180",
+    "nx_get_subdivision_cage": "b350713a56525a555747013eeeb5d9db8c1c5f203bb178efb36c6008d49e884e"
+  },
+  "recorded": "2026-12-31T16:46:55Z",
+  "passed": true,
+  "checks": 62,
+  "failed_checks": 0,
+  "steps": [
+    {
+      "index": 1,
+      "call": "nx_create_part",
+      "setup": true,
+      "passed": true,
+      "checks": 0
+    },
+    {
+      "index": 2,
+      "call": "nx_create_subdivision_primitive",
+      "setup": false,
+      "passed": true,
+      "checks": 10
+    },
+    {
+      "index": 3,
+      "call": "nx_get_subdivision_cage",
+      "setup": false,
+      "passed": true,
+      "checks": 5
+    },
+    {
+      "index": 4,
+      "call": "nx_create_subdivision_primitive",
+      "setup": false,
+      "passed": true,
+      "checks": 7
+    },
+    {
+      "index": 5,
+      "call": "nx_create_subdivision_primitive",
+      "setup": false,
+      "passed": true,
+      "checks": 3
+    },
+    {
+      "index": 6,
+      "call": "nx_create_subdivision_primitive",
+      "setup": false,
+      "passed": true,
+      "checks": 3
+    },
+    {
+      "index": 7,
+      "call": "nx_create_subdivision_primitive",
+      "setup": false,
+      "passed": true,
+      "checks": 5
+    },
+    {
+      "index": 8,
+      "call": "nx_create_subdivision_primitive",
+      "setup": false,
+      "passed": true,
+      "checks": 7
+    },
+    {
+      "index": 9,
+      "call": "nx_create_subdivision_primitive",
+      "setup": false,
+      "passed": true,
+      "checks": 2
+    },
+    {
+      "index": 10,
+      "call": "nx_create_subdivision_body",
+      "setup": false,
+      "passed": true,
+      "checks": 7
+    },
+    {
+      "index": 11,
+      "call": "nx_get_subdivision_cage",
+      "setup": false,
+      "passed": true,
+      "checks": 4
+    },
+    {
+      "index": 12,
+      "call": "nx_create_subdivision_primitive",
+      "setup": false,
+      "passed": true,
+      "checks": 4
+    },
+    {
+      "index": 13,
+      "call": "nx_create_subdivision_body",
+      "setup": false,
+      "passed": true,
+      "checks": 4
+    },
+    {
+      "index": 14,
+      "call": "nx_check_model",
+      "setup": false,
+      "passed": true,
+      "checks": 1
+    }
+  ]
+}

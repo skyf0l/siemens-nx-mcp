@@ -1,0 +1,241 @@
+{
+ "covers": {
+  "nx_edit_facet_mesh": [
+   "decimate",
+   "subdivide",
+   "remesh",
+   "smooth"
+  ]
+ },
+ "fixture": null,
+ "part": "new",
+ "steps": [
+  {
+   "call": "nx_create_part",
+   "setup": true,
+   "args": {
+    "path": "$part",
+    "units": "mm"
+   }
+  },
+  {
+   "call": "nx_upload_file",
+   "setup": true,
+   "args": {
+    "path": "$run/facet_mesh_box.stl",
+    "content": "solid mesh\nfacet normal 0 0 0\nouter loop\nvertex 0 0 0\nvertex 0 20 0\nvertex 40 20 0\nendloop\nendfacet\nfacet normal 0 0 0\nouter loop\nvertex 0 0 0\nvertex 40 20 0\nvertex 40 0 0\nendloop\nendfacet\nfacet normal 0 0 0\nouter loop\nvertex 0 0 10\nvertex 40 0 10\nvertex 40 20 10\nendloop\nendfacet\nfacet normal 0 0 0\nouter loop\nvertex 0 0 10\nvertex 40 20 10\nvertex 0 20 10\nendloop\nendfacet\nfacet normal 0 0 0\nouter loop\nvertex 0 0 0\nvertex 40 0 0\nvertex 40 0 10\nendloop\nendfacet\nfacet normal 0 0 0\nouter loop\nvertex 0 0 0\nvertex 40 0 10\nvertex 0 0 10\nendloop\nendfacet\nfacet normal 0 0 0\nouter loop\nvertex 0 20 0\nvertex 0 20 10\nvertex 40 20 10\nendloop\nendfacet\nfacet normal 0 0 0\nouter loop\nvertex 0 20 0\nvertex 40 20 10\nvertex 40 20 0\nendloop\nendfacet\nfacet normal 0 0 0\nouter loop\nvertex 0 0 0\nvertex 0 0 10\nvertex 0 20 10\nendloop\nendfacet\nfacet normal 0 0 0\nouter loop\nvertex 0 0 0\nvertex 0 20 10\nvertex 0 20 0\nendloop\nendfacet\nfacet normal 0 0 0\nouter loop\nvertex 40 0 0\nvertex 40 20 0\nvertex 40 20 10\nendloop\nendfacet\nfacet normal 0 0 0\nouter loop\nvertex 40 0 0\nvertex 40 20 10\nvertex 40 0 10\nendloop\nendfacet\nendsolid mesh\n"
+   }
+  },
+  {
+   "call": "nx_import_mesh",
+   "setup": true,
+   "save": "m",
+   "args": {
+    "path": "$run/facet_mesh_box.stl",
+    "units": "mm"
+   }
+  },
+  {
+   "call": "nx_edit_facet_mesh",
+   "intent": "Every facet into four: 8 corners + 18 edge middles = 26 vertices",
+   "args": {
+    "body": "$m.data.bodies.0.body.id",
+    "method": "subdivide"
+   },
+   "expect": {
+    "mutation_outcome": "committed",
+    "data.before.facets": 12,
+    "data.after.facets": 48,
+    "data.after.vertices": 26,
+    "data.after.area": {
+     "close": 2800,
+     "tol": 0.01
+    },
+    "data.after.volume": {
+     "close": 8000,
+     "tol": 0.05
+    }
+   }
+  },
+  {
+   "call": "nx_edit_facet_mesh",
+   "intent": "Again on a copy: 26 + 72 edges = 98 vertices",
+   "save": "fine",
+   "args": {
+    "body": "$m.data.bodies.0.body.id",
+    "method": "subdivide",
+    "copy": true
+   },
+   "expect": {
+    "mutation_outcome": "committed",
+    "data.copied": true,
+    "data.after.facets": 192,
+    "data.after.vertices": 98,
+    "data.after.volume": {
+     "close": 8000,
+     "tol": 0.05
+    }
+   }
+  },
+  {
+   "call": "nx_measure_facet_body",
+   "intent": "The original of the copy is untouched",
+   "args": {
+    "body": "$m.data.bodies.0.body.id"
+   },
+   "expect": {
+    "data.facets": 48
+   }
+  },
+  {
+   "call": "nx_import_mesh",
+   "setup": true,
+   "save": "raw",
+   "args": {
+    "path": "$run/facet_mesh_box.stl",
+    "units": "mm"
+   }
+  },
+  {
+   "call": "nx_edit_facet_mesh",
+   "save": "even",
+   "args": {
+    "body": "$raw.data.bodies.0.body.id",
+    "method": "remesh",
+    "size": 3,
+    "copy": true
+   },
+   "expect": {
+    "mutation_outcome": "committed",
+    "data.after.volume": {
+     "close": 8000,
+     "tol": 80
+    }
+   }
+  },
+  {
+   "call": "nx_edit_facet_mesh",
+   "intent": "Smoothing moves vertices only; the loss of a sharp box is named",
+   "args": {
+    "body": "$even.data.body.id",
+    "method": "smooth",
+    "copy": true
+   },
+   "expect": {
+    "mutation_outcome": "committed",
+    "data.after.facets": "$even.data.after.facets",
+    "data.after.closed": true,
+    "data.after.volume": {
+     "close": 6205,
+     "tol": 300
+    },
+    "warnings.0.code": "NX_APPROXIMATED"
+   }
+  },
+  {
+   "call": "nx_edit_facet_mesh",
+   "intent": "Acceptance: 12 facets would collapse",
+   "args": {
+    "body": "$raw.data.bodies.0.body.id",
+    "method": "smooth",
+    "copy": true
+   },
+   "expect": {
+    "error.code": "NX_WRONG_GEOMETRY",
+    "error.field": "/strength",
+    "mutation_outcome": "rolled_back"
+   }
+  },
+  {
+   "call": "nx_edit_facet_mesh",
+   "intent": "Acceptance: nothing to cut",
+   "args": {
+    "body": "$raw.data.bodies.0.body.id",
+    "method": "subdivide",
+    "size": 100,
+    "copy": true
+   },
+   "expect": {
+    "error.code": "NX_INVALID_ARGUMENT",
+    "error.field": "/size",
+    "mutation_outcome": "rolled_back"
+   }
+  },
+  {
+   "call": "nx_edit_facet_mesh",
+   "intent": "Half of 192 facets; flat sides lose nothing of their shape",
+   "args": {
+    "body": "$fine.data.body.id",
+    "method": "decimate",
+    "percent": 50,
+    "copy": true
+   },
+   "expect": {
+    "mutation_outcome": "committed",
+    "data.after.facets": {
+     "close": 96,
+     "tol": 20
+    },
+    "data.after.closed": true,
+    "data.after.volume": {
+     "close": 8000,
+     "tol": 40
+    }
+   }
+  },
+  {
+   "call": "nx_edit_facet_mesh",
+   "intent": "Within 0.01 of flat sides: at most 0.01 x 2800 of volume",
+   "args": {
+    "body": "$fine.data.body.id",
+    "method": "decimate",
+    "deviation": 0.01,
+    "copy": true
+   },
+   "expect": {
+    "mutation_outcome": "committed",
+    "data.after.closed": true,
+    "data.after.volume": {
+     "close": 8000,
+     "tol": 30
+    }
+   }
+  },
+  {
+   "call": "nx_edit_facet_mesh",
+   "intent": "Even 4 mm facets with the sharp edges locked keep the box",
+   "args": {
+    "body": "$m.data.bodies.0.body.id",
+    "method": "remesh",
+    "size": 4,
+    "copy": true
+   },
+   "expect": {
+    "mutation_outcome": "committed",
+    "data.after.closed": true,
+    "data.after.volume": {
+     "close": 8000,
+     "tol": 80
+    },
+    "data.after.area": {
+     "close": 2800,
+     "tol": 30
+    }
+   }
+  },
+  {
+   "call": "nx_edit_facet_mesh",
+   "intent": "decimate needs percent or deviation",
+   "args": {
+    "body": "$m.data.bodies.0.body.id",
+    "method": "decimate"
+   },
+   "expect": {
+    "ok": false,
+    "error.code": "NX_INVALID_ARGUMENT",
+    "error.field": "/percent",
+    "mutation_outcome": "not_started"
+   }
+  }
+ ]
+}

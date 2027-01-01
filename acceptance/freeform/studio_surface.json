@@ -1,0 +1,446 @@
+{
+ "covers": {
+  "nx_create_studio_surface": [],
+  "nx_create_four_point_surface": []
+ },
+ "fixture": null,
+ "part": "new",
+ "steps": [
+  {
+   "call": "nx_create_part",
+   "setup": true,
+   "args": {
+    "path": "$part",
+    "units": "mm"
+   }
+  },
+  {
+   "call": "nx_create_spline",
+   "setup": true,
+   "save": "low",
+   "args": {
+    "points": [
+     [
+      0,
+      0,
+      0
+     ],
+     [
+      40,
+      0,
+      0
+     ]
+    ],
+    "degree": 1
+   }
+  },
+  {
+   "call": "nx_create_spline",
+   "setup": true,
+   "save": "high",
+   "args": {
+    "points": [
+     [
+      40,
+      20,
+      0
+     ],
+     [
+      0,
+      20,
+      0
+     ]
+    ],
+    "degree": 1
+   }
+  },
+  {
+   "call": "nx_create_spline",
+   "setup": true,
+   "save": "left",
+   "args": {
+    "points": [
+     [
+      0,
+      0,
+      0
+     ],
+     [
+      0,
+      20,
+      0
+     ]
+    ],
+    "degree": 1
+   }
+  },
+  {
+   "call": "nx_create_spline",
+   "setup": true,
+   "save": "right",
+   "args": {
+    "points": [
+     [
+      40,
+      0,
+      0
+     ],
+     [
+      40,
+      20,
+      0
+     ]
+    ],
+    "degree": 1
+   }
+  },
+  {
+   "call": "nx_create_studio_surface",
+   "intent": "Two sections 20 apart, the second drawn backwards: a flat 40 x 20 sheet",
+   "args": {
+    "sections": [
+     "$low.data.curve.id",
+     "$high.data.curve.id"
+    ]
+   },
+   "expect": {
+    "mutation_outcome": "committed",
+    "data.sheet": true,
+    "data.area": {
+     "close": 800,
+     "tol": 0.01
+    },
+    "data.gaps.sections": {
+     "close": [
+      0,
+      0
+     ],
+     "tol": 0.001
+    }
+   }
+  },
+  {
+   "call": "nx_create_studio_surface",
+   "intent": "The full network: the same 800",
+   "args": {
+    "sections": [
+     "$low.data.curve.id",
+     "$high.data.curve.id"
+    ],
+    "guides": [
+     "$left.data.curve.id",
+     "$right.data.curve.id"
+    ]
+   },
+   "expect": {
+    "mutation_outcome": "committed",
+    "data.area": {
+     "close": 800,
+     "tol": 0.01
+    },
+    "data.gaps.guides": {
+     "close": [
+      0,
+      0
+     ],
+     "tol": 0.001
+    }
+   }
+  },
+  {
+   "call": "nx_create_sketch",
+   "setup": true,
+   "save": "G",
+   "args": {
+    "placement": {
+     "principal": "xy",
+     "origin": [
+      0,
+      0,
+      0
+     ]
+    },
+    "finish": true,
+    "curves": [
+     {
+      "type": "arc",
+      "center": [
+       200,
+       0
+      ],
+      "radius": 50,
+      "start_angle": 0,
+      "end_angle": 90
+     }
+    ]
+   }
+  },
+  {
+   "call": "nx_create_spline",
+   "setup": true,
+   "save": "S",
+   "args": {
+    "points": [
+     [
+      250,
+      0,
+      0
+     ],
+     [
+      250,
+      0,
+      20
+     ]
+    ],
+    "degree": 1
+   }
+  },
+  {
+   "call": "nx_create_studio_surface",
+   "intent": "A quarter arc r 50 along a 20 long line: 25 pi x 20",
+   "args": {
+    "sections": [
+     "$G.data.curves.0.id"
+    ],
+    "guides": [
+     "$S.data.curve.id"
+    ]
+   },
+   "expect": {
+    "mutation_outcome": "committed",
+    "data.area": {
+     "close": 1570.79633,
+     "tol": 0.1
+    },
+    "data.gaps.sections": {
+     "close": [
+      0
+     ],
+     "tol": 0.01
+    }
+   }
+  },
+  {
+   "call": "nx_create_sketch",
+   "setup": true,
+   "save": "plate",
+   "args": {
+    "placement": {
+     "principal": "xy",
+     "origin": [
+      0,
+      -20,
+      0
+     ]
+    },
+    "finish": true,
+    "curves": [
+     {
+      "type": "rectangle",
+      "corner1": [
+       0,
+       0
+      ],
+      "corner2": [
+       40,
+       20
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "call": "nx_create_bounded_plane",
+   "setup": true,
+   "save": "flat",
+   "args": {
+    "boundary": [
+     "$plate.data.curves.0.id",
+     "$plate.data.curves.1.id",
+     "$plate.data.curves.2.id",
+     "$plate.data.curves.3.id"
+    ]
+   }
+  },
+  {
+   "call": "nx_find_geometry",
+   "setup": true,
+   "save": "edge",
+   "args": {
+    "owner": "$flat.data.bodies.0.id",
+    "kind": "edge",
+    "order": "nearest",
+    "near": [
+     20,
+     0,
+     0
+    ],
+    "limit": 1
+   }
+  },
+  {
+   "call": "nx_create_studio_surface",
+   "intent": "Tangent to a flat sheet in the same plane: still flat, angle 0",
+   "args": {
+    "sections": [
+     "$edge.data.items.0.id",
+     "$high.data.curve.id"
+    ],
+    "boundaries": [
+     {
+      "side": "first_section",
+      "continuity": "g1"
+     }
+    ]
+   },
+   "expect": {
+    "mutation_outcome": "committed",
+    "data.area": {
+     "close": 800,
+     "tol": 0.01
+    },
+    "data.boundaries.0.angle": {
+     "close": 0,
+     "tol": 0.05
+    }
+   }
+  },
+  {
+   "call": "nx_create_studio_surface",
+   "intent": "One section needs a guide",
+   "args": {
+    "sections": [
+     "$low.data.curve.id"
+    ]
+   },
+   "expect": {
+    "ok": false,
+    "error.code": "NX_INVALID_ARGUMENT",
+    "mutation_outcome": "not_started",
+    "error.field": "/guides"
+   }
+  },
+  {
+   "call": "nx_create_four_point_surface",
+   "intent": "A flat 40 x 20 rectangle",
+   "args": {
+    "points": [
+     [
+      0,
+      100,
+      0
+     ],
+     [
+      40,
+      100,
+      0
+     ],
+     [
+      40,
+      120,
+      0
+     ],
+     [
+      0,
+      120,
+      0
+     ]
+    ]
+   },
+   "expect": {
+    "mutation_outcome": "committed",
+    "data.sheet": true,
+    "data.planar": true,
+    "data.area": {
+     "close": 800,
+     "tol": 0.01
+    },
+    "data.corner_gap": {
+     "close": 0,
+     "tol": 0.001
+    }
+   }
+  },
+  {
+   "call": "nx_create_four_point_surface",
+   "intent": "One corner lifted by 10: the saddle z = x y / 80, whose area integral is 840.135",
+   "args": {
+    "points": [
+     [
+      0,
+      200,
+      0
+     ],
+     [
+      40,
+      200,
+      0
+     ],
+     [
+      40,
+      220,
+      10
+     ],
+     [
+      0,
+      220,
+      0
+     ]
+    ]
+   },
+   "expect": {
+    "mutation_outcome": "committed",
+    "data.planar": false,
+    "data.area": {
+     "close": 840.135,
+     "tol": 0.1
+    },
+    "data.corner_gap": {
+     "close": 0,
+     "tol": 0.001
+    }
+   }
+  },
+  {
+   "call": "nx_create_four_point_surface",
+   "intent": "The corners cross over",
+   "args": {
+    "points": [
+     [
+      0,
+      0,
+      0
+     ],
+     [
+      40,
+      20,
+      0
+     ],
+     [
+      40,
+      0,
+      0
+     ],
+     [
+      0,
+      20,
+      0
+     ]
+    ]
+   },
+   "expect": {
+    "ok": false,
+    "error.code": "NX_INVALID_ARGUMENT",
+    "mutation_outcome": "not_started"
+   }
+  },
+  {
+   "call": "nx_check_model",
+   "intent": "The part holds up",
+   "args": {},
+   "expect": {
+    "data.healthy": true
+   }
+  }
+ ]
+}

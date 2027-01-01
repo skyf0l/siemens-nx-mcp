@@ -1,0 +1,331 @@
+{
+ "covers": {
+  "nx_set_suppression_expression": [
+   "each",
+   "shared",
+   "remove"
+  ]
+ },
+ "fixture": null,
+ "part": "new",
+ "steps": [
+  {
+   "call": "nx_create_part",
+   "setup": true,
+   "args": {
+    "path": "$part",
+    "units": "mm"
+   }
+  },
+  {
+   "call": "nx_create_primitive",
+   "setup": true,
+   "save": "a",
+   "args": {
+    "shape": "block",
+    "origin": [
+     0,
+     0,
+     0
+    ],
+    "length": 10,
+    "width": 10,
+    "height": 10
+   }
+  },
+  {
+   "call": "nx_create_primitive",
+   "setup": true,
+   "save": "b",
+   "args": {
+    "shape": "block",
+    "origin": [
+     100,
+     0,
+     0
+    ],
+    "length": 10,
+    "width": 10,
+    "height": 10
+   }
+  },
+  {
+   "call": "nx_create_primitive",
+   "setup": true,
+   "save": "c",
+   "args": {
+    "shape": "block",
+    "origin": [
+     200,
+     0,
+     0
+    ],
+    "length": 10,
+    "width": 10,
+    "height": 10
+   }
+  },
+  {
+   "call": "nx_set_expression",
+   "setup": true,
+   "args": {
+    "name": "with_ribs",
+    "formula": "0",
+    "units": "unitless"
+   }
+  },
+  {
+   "call": "nx_set_suppression_expression",
+   "args": {
+    "features": [
+     "$a.data.feature.id",
+     "$b.data.feature.id"
+    ],
+    "mode": "shared",
+    "name": "ribs_on",
+    "formula": "with_ribs"
+   },
+   "expect": {
+    "data.features": {
+     "count": 2
+    },
+    "data.features.0.value": {
+     "close": 0,
+     "tol": 1e-12
+    },
+    "data.features.0.suppressed": true,
+    "data.features.1.suppressed": true,
+    "data.features.0.expression.name": {
+     "contains": "ribs_on"
+    },
+    "data.features.0.formula": "with_ribs"
+   }
+  },
+  {
+   "call": "nx_list_objects",
+   "args": {
+    "kind": "body"
+   },
+   "expect": {
+    "page.total": 1
+   }
+  },
+  {
+   "call": "nx_set_expression",
+   "args": {
+    "name": "with_ribs",
+    "formula": "1"
+   },
+   "expect": {
+    "data.value": {
+     "close": 1,
+     "tol": 1e-12
+    }
+   }
+  },
+  {
+   "call": "nx_list_objects",
+   "args": {
+    "kind": "body"
+   },
+   "expect": {
+    "page.total": 3
+   }
+  },
+  {
+   "call": "nx_get_feature",
+   "args": {
+    "feature": "$a.data.feature.id"
+   },
+   "expect": {
+    "data.suppressed": false
+   }
+  },
+  {
+   "call": "nx_set_suppression_expression",
+   "args": {
+    "features": [
+     "$c.data.feature.id"
+    ],
+    "mode": "each"
+   },
+   "expect": {
+    "data.features.0.value": {
+     "close": 1,
+     "tol": 1e-12
+    },
+    "data.features.0.suppressed": false
+   }
+  },
+  {
+   "call": "nx_set_suppression_expression",
+   "args": {
+    "features": [
+     "$c.data.feature.id"
+    ],
+    "mode": "each"
+   },
+   "expect": {
+    "error.category": "invalid_argument",
+    "error.field": "/features/0",
+    "mutation_outcome": "not_started"
+   }
+  },
+  {
+   "call": "nx_set_suppression_expression",
+   "args": {
+    "features": [
+     "$a.data.feature.id"
+    ],
+    "mode": "remove"
+   },
+   "expect": {
+    "data.features.0.expression": null,
+    "data.features.0.suppressed": false
+   }
+  },
+  {
+   "call": "nx_set_expression",
+   "setup": true,
+   "args": {
+    "name": "with_ribs",
+    "formula": "0"
+   }
+  },
+  {
+   "call": "nx_get_feature",
+   "args": {
+    "feature": "$a.data.feature.id"
+   },
+   "expect": {
+    "data.suppressed": false
+   }
+  },
+  {
+   "call": "nx_get_feature",
+   "args": {
+    "feature": "$b.data.feature.id"
+   },
+   "expect": {
+    "data.suppressed": true
+   }
+  },
+  {
+   "call": "nx_list_objects",
+   "args": {
+    "kind": "body"
+   },
+   "expect": {
+    "page.total": 2
+   }
+  },
+  {
+   "call": "nx_set_suppression_expression",
+   "args": {
+    "features": [
+     "$a.data.feature.id"
+    ],
+    "mode": "remove"
+   },
+   "expect": {
+    "error.category": "invalid_argument",
+    "error.field": "/features/0",
+    "mutation_outcome": "not_started"
+   }
+  },
+  {
+   "call": "nx_set_suppression_expression",
+   "intent": "Acceptance: NX suppresses at every value but 1",
+   "args": {
+    "features": [
+     "$a.data.feature.id"
+    ],
+    "mode": "each",
+    "formula": "2"
+   },
+   "expect": {
+    "data.features.0.value": {
+     "close": 2,
+     "tol": 1e-12
+    },
+    "data.features.0.suppressed": true,
+    "warnings.0.code": "NX_NOTE"
+   }
+  },
+  {
+   "call": "nx_create_primitive",
+   "setup": true,
+   "save": "d",
+   "args": {
+    "shape": "block",
+    "origin": [
+     300,
+     0,
+     0
+    ],
+    "length": 10,
+    "width": 10,
+    "height": 10
+   }
+  },
+  {
+   "call": "nx_set_feature_suppression",
+   "setup": true,
+   "args": {
+    "features": [
+     "$d.data.feature.id"
+    ],
+    "suppressed": true
+   }
+  },
+  {
+   "call": "nx_set_suppression_expression",
+   "intent": "Acceptance: a feature suppressed by hand is refused",
+   "args": {
+    "features": [
+     "$d.data.feature.id"
+    ],
+    "mode": "each"
+   },
+   "expect": {
+    "error.category": "invalid_argument",
+    "error.field": "/features/0",
+    "mutation_outcome": "not_started"
+   }
+  },
+  {
+   "call": "nx_set_feature_suppression",
+   "setup": true,
+   "args": {
+    "features": [
+     "$d.data.feature.id"
+    ],
+    "suppressed": false
+   }
+  },
+  {
+   "call": "nx_set_suppression_expression",
+   "intent": "Acceptance: unsuppressed, as the hint says, it takes its expression",
+   "args": {
+    "features": [
+     "$d.data.feature.id"
+    ],
+    "mode": "each"
+   },
+   "expect": {
+    "data.features.0.value": {
+     "close": 1,
+     "tol": 1e-12
+    },
+    "data.features.0.suppressed": false
+   }
+  },
+  {
+   "call": "nx_check_model",
+   "args": {},
+   "expect": {
+    "data.healthy": true
+   }
+  }
+ ]
+}

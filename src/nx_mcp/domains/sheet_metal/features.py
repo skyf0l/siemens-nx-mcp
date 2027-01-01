@@ -81,11 +81,11 @@ NX 2406 findings encoded here:
 from __future__ import annotations
 
 import contextlib
+import math
 import types
 import typing
 from collections.abc import Mapping
-from dataclasses import dataclass
-from types import MappingProxyType
+from dataclasses import dataclass, field
 from typing import Annotated, Literal, TypedDict
 
 from nx_mcp.core.catalogue import tool
@@ -207,7 +207,7 @@ class Op:
     factory: str
     required: tuple[str, ...]
     optional: tuple[str, ...] = ()
-    docs: Mapping[str, str] = MappingProxyType({})  # this operation's field descriptions
+    docs: Mapping[str, str] = field(default_factory=dict)  # this operation's field descriptions
 
 
 FLANGE_DOCS = {
@@ -558,6 +558,7 @@ class Inputs:
         self.faces, self.edges, self.bodies = [], [], []
         self.plane = None  # joggle: (origin, normal) of its start plane
         self.tool = None  # solid_punch: the solid tool body
+        self.webs = []  # variational_flange: (web normal, edge direction) per edge
 
     def resolve(self, operation):
         tx, p = self.tx, self.p
@@ -885,8 +886,20 @@ def _advanced_flange(tx, b, i):
     _bend_options(b.BendOptions, p)
 
 
+def _web(tx, edge):
+    """``(normal, direction)``: the unit normal of the edge's larger face (the web, not the
+    thickness) and the unit direction of a straight edge (None for a curved one)."""
+    web = max(edge.GetFaces(), key=lambda f: measure.area(tx, [f]))
+    direction = None
+    if edge.SolidEdgeType == tx.nx.Edge.EdgeType.Linear:
+        start, end = (geom.xyz(v) for v in edge.GetVertices())
+        direction = geom.unit(geom.sub(end, start))
+    return geom.unit(select.face_data(tx, web)[2]), direction
+
+
 def _variational_flange(tx, b, i):
     p = i.p
+    i.webs = [_web(tx, edge) for edge in i.edges]  # the edges are gone after the commit
     _collector(tx, i.edges, "Edge", b.Edges)
     b.LengthReference = _enum(tx, "VariationalFlangeBuilderLengthReferences", "Inside")
     b.LengthLawType = b.AngleLawType = _enum(tx, "VariationalFlangeBuilderLawTypes", "Constant")
@@ -1014,7 +1027,7 @@ def _flat_solid(tx, b, i):
 def _lightening_cutout(tx, b, i):
     p = i.p
     b.Type = _enum(tx, "LighteningCutoutBuilderCutoutType", "UserDefined")
-    b.UserDefinedSection = builders.section(tx, i.sketch)
+    builders.section(tx, i.sketch, into=b.UserDefinedSection)  # read-only on NX 2406: filled
     _expression(b.Length, p["length"])
     _expression(b.Angle, p.get("angle", 90.0))
     if p.get("radius") is not None:
@@ -1069,6 +1082,7 @@ MAKES_BODY = ("from_solid", "flat_solid")  # a new body next to the input body
 FLANGES = ("flange", "advanced_flange", "variational_flange")
 NEW_BENDS = {"flange": 1, "advanced_flange": 1, "variational_flange": 1, "bend": 1, "jog": 2,
              "bridge_bend": 2}  # fmt: skip
+UF_BLEND = 23  # UF AskFaceData type: a variational flange's bend faces
 KEEPS_BENDS = ("three_bend_corner", "bend_taper", "bulge_relief", "bead", "solid_punch")
 VOLUME = {
     "advanced_flange": "more",
@@ -1148,7 +1162,35 @@ def _volume_change(before, after, how):
                     before=before, after=after)  # fmt: skip
 
 
-def _verify(tx, operation, i, before, body, after):
+def _verify_unlisted_flange(tx, i, feature):
+    """A variational flange whose bend NX 2406 does not list (``GetInnerBendFaces`` leaves it
+    out): its own faces show the bend radius and the flange angle. Its two large faces are
+    spline surfaces without a normal; its free end is a plane facing along the flange."""
+    p = i.p
+    frames = [f for f in (readback.face_frame(tx, face) for face in feature.GetFaces()) if f]
+    radius = p.get("radius")
+    if radius is None:
+        radius = part_defaults.part_length(tx, "bend_radius")
+    if radius is not None:
+        radius = float(radius)
+        round_ = [f for f in frames if f["type"] in (readback.CYLINDER, UF_BLEND)
+                  and abs(f["radius"] - radius) <= 1e-6 * max(1.0, radius)]  # fmt: skip
+        readback.expect(len(round_) >= len(i.edges), "bend_count",
+                        f"NX added {len(round_)} bends of radius {radius:g}, not {len(i.edges)}",
+                        gained=len(round_), wanted=len(i.edges))  # fmt: skip
+    wanted = abs(math.sin(math.radians(float(p.get("angle", 90.0)))))
+    flat = [f["dir"] for f in frames if f["type"] == readback.PLANE]
+    for normal, along in i.webs:
+        if along is None:
+            continue
+        ends = [d for d in flat if abs(geom.dot(d, along)) <= 1e-6]  # not the two sides
+        readback.expect(any(abs(abs(geom.dot(d, normal)) - wanted) <= 1e-6 for d in ends),
+                        "angle", f"The flange is not at {float(p.get('angle', 90.0)):g} degrees")  # fmt: skip
+    tx.warn("NX_NOTE", "NX does not list a variational flange's bend: bend_count and bends leave "
+            "it out and flat_solid does not unfold it; use flange or advanced_flange for that")  # fmt: skip
+
+
+def _verify(tx, operation, i, before, body, after, feature=None):
     p = i.p
     if operation == "from_solid":
         readback.expect_close(after["thickness"], float(p["thickness"]), "thickness",
@@ -1171,6 +1213,10 @@ def _verify(tx, operation, i, before, body, after):
         else:
             _volume_change(before["volume"], after["volume"], "more")
     gained = len(after["bends"]) - len(before["bends"]) if before else len(after["bends"])
+    if operation == "variational_flange" and gained == 0:
+        _volume_change(before["volume"], after["volume"], VOLUME[operation])
+        _verify_unlisted_flange(tx, i, feature)
+        return
     if operation in NEW_BENDS:
         want = NEW_BENDS[operation] * (len(i.edges) if operation in FLANGES else 1)
         readback.expect(gained == want, "bend_count", f"NX added {gained} bends, not {want}",
@@ -1230,7 +1276,7 @@ def _verify_bends(tx, operation, i, before, after):
                     bends=found)  # fmt: skip
 
 
-def _flat_extents(tx, curves, i, what="flat_pattern") -> list[float]:
+def _flat_extents(tx, curves, i, what="flat_pattern", reported=True) -> list[float]:
     """``[along the X-axis edge, across it, along the upward face's normal]`` extents of
     the Flat Pattern's curves or the Flat Solid's edges.
 
@@ -1239,7 +1285,7 @@ def _flat_extents(tx, curves, i, what="flat_pattern") -> list[float]:
     flat's X extent is along absolute X), so they are measured along the absolute axes;
     the Flat Solid stays where the sheet was and is measured along the edge and face.
     Lines and straight edges are measured at their ends, other curves at 64 points
-    (``NX_APPROXIMATED`` within 0.12 % of their radius).
+    (``NX_APPROXIMATED`` within 0.12 % of their radius, when the extents are ``reported``).
     """
     if what == "flat_pattern":
         x, y, z = [1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]
@@ -1261,7 +1307,7 @@ def _flat_extents(tx, curves, i, what="flat_pattern") -> list[float]:
         with curve.evaluator(tx, c) as e:
             points += [e.at(k / 64)[0] for k in range(65)]
     readback.expect(bool(points), what, f"The {what} has no curves")
-    if sampled:
+    if sampled and reported:
         tx.warn("NX_APPROXIMATED", f"{what} extents across arcs are sampled")
     return [
         max(geom.dot(q, axis) for q in points) - min(geom.dot(q, axis) for q in points)
@@ -1378,7 +1424,7 @@ def nx_create_sheet_metal_feature(
         "thickness": common.thickness(tx, body),
         "bends": common.bends(tx, body),
     }
-    _verify(tx, operation, i, before, body, after)
+    _verify(tx, operation, i, before, body, after, feature)
     if operation in CREATES_BODY:
         _coincident(tx, body, after["volume"])
     out = _result(tx, operation, feature, body, after, view)

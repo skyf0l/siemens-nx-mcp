@@ -7,7 +7,7 @@ import pytest
 from nx_mcp.core.errors import NXError
 from nx_mcp.kit import builders, geom, measure
 from tests.kit import fake_nx
-from tests.kit.objects import point
+from tests.kit.objects import matrix, point
 
 
 def mass_nx(units="mm"):
@@ -45,6 +45,18 @@ def test_mass_is_reported_in_part_units_and_always_disposed():
     assert got["volume"] == pytest.approx(1.0) and got["area"] == pytest.approx(600 / 25.4**2)
     assert got["centroid"] == pytest.approx([1.0, 0.0, 2.0])
     assert measure.volume(inch.tx, block) == pytest.approx(1.0)
+
+
+def test_the_centroid_is_absolute_when_the_wcs_moved():
+    """NX 2406 gives the centroid in the WCS's frame: 15 for 65 with the WCS at x = 50."""
+    nx, _, _ = mass_nx()  # NX reports [25.4, 0, 50.8]
+    system = nx.part.WCS.CoordinateSystem
+    system.Origin = point(50, 0, 0)
+    body = nx.block(10, 10, 10)
+    assert measure.mass(nx.tx, [body])["centroid"] == pytest.approx([75.4, 0.0, 50.8])
+    # x of the WCS along absolute y, y along -x
+    system.Orientation.Element = matrix((0, 1, 0), (-1, 0, 0), (0, 0, 1))
+    assert measure.mass(nx.tx, [body])["centroid"] == pytest.approx([50.0, 25.4, 50.8])
 
 
 def test_mass_needs_bodies_and_disposes_on_failure():

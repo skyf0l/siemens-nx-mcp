@@ -5,15 +5,25 @@ the host from a timer on its UI thread. These tests load it with a fake
 nx_mcp.interactive; native window/timer calls are not exercised here.
 """
 
+import ctypes
 import importlib.util
 import json
 import sys
 import types
 from pathlib import Path
+from unittest import mock
 
 import pytest
 
 BOOTSTRAP = Path(__file__).resolve().parents[2] / "nx_app" / "startup" / "nx_mcp_startup.py"
+
+
+@pytest.fixture(autouse=True)
+def user32(monkeypatch):
+    """The bootstrap binds user32 when it loads: a stand-in where there is no Windows."""
+    if sys.platform != "win32":
+        monkeypatch.setattr(ctypes, "WinDLL", mock.MagicMock(), raising=False)
+        monkeypatch.setattr(ctypes, "WINFUNCTYPE", ctypes.CFUNCTYPE, raising=False)
 
 
 def load(tmp_path, monkeypatch, dev=True):

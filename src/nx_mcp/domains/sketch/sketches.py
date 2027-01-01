@@ -824,6 +824,9 @@ class ConflictData(TypedDict, total=False):
     free: Annotated[list[FreeCurve], Doc("Under-constrained: the curves that can still move")]
 
 
+UNKNOWN = "not_evaluated"  # NX's answer for a sketch it has not solved
+
+
 def _free_curves(tx, sk, count) -> tuple[list[FreeCurve], int | None, str | None]:
     """``(free, dof, why)``: every curve that is not fully constrained, with its DOF where
     the analysis models its group of joined curves (``dof.analyse(partial=True)``), else
@@ -918,7 +921,9 @@ def nx_check_sketch(
         "trials": trials,
         "checked": len(trials),
         "total_constraints": len(constraints),
-        "complete": len(trials) == len(candidates) and not any("error" in t for t in trials),
+        "complete": UNKNOWN not in (baseline["state"], *(t.get("state") for t in trials))
+        and len(trials) == len(candidates)
+        and not any("error" in t for t in trials),
         "relieving": [t["constraint"]["id"] for t in trials if t.get("relieves_conflict")],
     }
     if free is not None:
@@ -935,6 +940,8 @@ def nx_check_sketch(
                 else ""
             )
         )
+    elif baseline["state"] == UNKNOWN:
+        out["note"] = "NX has not evaluated this sketch: its constraints are not checked. Try again"
     elif not candidates:
         out["note"] = (
             f"The sketch is {baseline['state']}, not over-constrained and without conflicts: "

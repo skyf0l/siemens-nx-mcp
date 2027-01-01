@@ -15,7 +15,10 @@ NX 2406 findings encoded here:
   made under an invisible undo mark and undone.
 - ``GetStatus()`` can answer NotEvaluated for a sketch NX has not solved in this
   session (reported right after an NX start): :func:`status` solves it once
-  (:func:`update`) and reads again.
+  (:func:`update`) and reads again. For the sketches of a file NX goes on answering it
+  until a sketch made in this session exists, whatever is updated or edited (and again
+  once that sketch is undone): :func:`status` then reads beside a helper sketch
+  (:func:`_beside_helper`) and undoes it.
 - NX has one active sketch per session and refuses model calls in every part while it
   is active. No sketch stays active between calls: an unfinished sketch is *parked*
   (deactivated with a model update, ``core/parking.py``) and ``editing`` activates it
@@ -297,27 +300,62 @@ def update(tx, sk):
     s.Update()
 
 
+def _whole_region(tx):
+    """Set the active sketch's work region to the entire sketch."""
+    region = tx.part.Sketches.CreateWorkRegionBuilder()
+    try:
+        region.Scope = tx.nx.SketchWorkRegionBuilder.ScopeType.EntireSketch
+        region.Commit()
+    finally:
+        region.Destroy()
+
+
+def _beside_helper(tx, s):
+    """``GetStatus()`` of the active sketch ``s`` read while an empty helper sketch
+    exists. The caller's undo mark removes the helper."""
+    from nx_mcp.kit import builders
+
+    nx, part = tx.nx, tx.part
+    keep, model = nx.Sketch.ViewReorient.FalseValue, nx.Sketch.UpdateLevel.Model
+    s.Deactivate(keep, model)
+    with builders.build(tx, part.Sketches.CreateSketchInPlaceBuilder2, nx.Sketch.Null) as b:
+        b.PlaneReference = part.Planes.CreatePlane(
+            nx.Point3d(0.0, 0.0, 0.0),
+            nx.Vector3d(0.0, 0.0, 1.0),
+            nx.SmartObject.UpdateOption.WithinModeling,
+        )
+        helper = b.Commit()
+    helper.Activate(keep)
+    _whole_region(tx)
+    helper.CalculateStatus()
+    helper.Deactivate(keep, model)
+    s.Activate(keep)
+    _whole_region(tx)
+    s.CalculateStatus()
+    return s.GetStatus()
+
+
 def status(tx, sk):
     """``{"status": name, "dof": n or None, "native_dof": n}`` for the whole sketch."""
     s = _sketch_of(sk)
     session, nx = tx.session, tx.nx
     mark = session.SetUndoMark(nx.Session.MarkVisibility.Invisible, "NX MCP sketch status")
     try:
-        region = tx.part.Sketches.CreateWorkRegionBuilder()
-        try:
-            region.Scope = nx.SketchWorkRegionBuilder.ScopeType.EntireSketch
-            region.Commit()
-        finally:
-            region.Destroy()
+        _whole_region(tx)
         s.CalculateStatus()
         value, dof = s.GetStatus()
         if enum_name(value, nx.Sketch.Status) in UNEVALUATED:
             update(tx, s)  # NX had not solved it yet (seen right after an NX start)
             s.CalculateStatus()
             value, dof = s.GetStatus()
+        if enum_name(value, nx.Sketch.Status) in UNEVALUATED:
+            with contextlib.suppress(Exception):  # it stays NotEvaluated, and says so
+                value, dof = _beside_helper(tx, s)
     finally:
         session.UndoToMark(mark, None)
         session.DeleteUndoMark(mark, None)
+        if not same(session.ActiveSketch, s):
+            s.Activate(nx.Sketch.ViewReorient.FalseValue)
     name = enum_name(value, nx.Sketch.Status)
     return {"status": name, "dof": dof if name in SOLVED_DOF_STATUSES else None, "native_dof": dof}
 
@@ -507,6 +545,7 @@ def read(tx, f, curve):
     stores them relative to the curve's own matrix, which a mirror flips).
     """
     from nx_mcp.kit import curve as kcurve
+    from nx_mcp.kit import measure
 
     kind = curve_kind(tx, curve)
     if kind == "line":
@@ -518,9 +557,13 @@ def read(tx, f, curve):
     row = {"type": kind, "start": to_local(f, s), "end": to_local(f, e)}
     if geom.dist(s, e) <= geom.tol(s, e):
         row["closed"] = True  # the curve closes on itself (circle, full ellipse); see loops()
-    length = getattr(curve, "GetLength", None)
-    if length is not None:
-        row["length"] = float(length())
+    # Not NX's raw GetLength: it answers millimetres in an inch part (measure.length).
+    if kind == "line":
+        row["length"] = geom.dist(s, e)
+    elif kind in ("arc", "circle"):
+        row["length"] = float(curve.Radius) * abs(float(curve.EndAngle) - float(curve.StartAngle))
+    elif hasattr(curve, "GetLength"):
+        row["length"] = measure.length(tx, curve)
     if kind in ("arc", "circle"):
         m = curve.Matrix.Element
         center = to_local(f, curve.CenterPoint)

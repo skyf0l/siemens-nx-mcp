@@ -1,0 +1,112 @@
+{
+ "covers": {
+  "nx_get_sketch": []
+ },
+ "fixture": null,
+ "part": "new",
+ "steps": [
+  {
+   "call": "nx_create_part",
+   "setup": true,
+   "args": {
+    "path": "$part",
+    "units": "in"
+   }
+  },
+  {
+   "call": "nx_create_sketch",
+   "setup": true,
+   "save": "sk",
+   "args": {
+    "placement": {
+     "principal": "xy"
+    }
+   }
+  },
+  {
+   "call": "nx_create_sketch_curves",
+   "intent": "Acceptance: lengths of an inch part are inches (2; 2 pi; an ellipse 2 x 1 has 9.688448)",
+   "args": {
+    "sketch": "$sk.data.sketch.id",
+    "curves": [
+     {
+      "type": "line",
+      "start": [
+       0,
+       0
+      ],
+      "end": [
+       2,
+       0
+      ]
+     },
+     {
+      "type": "circle",
+      "center": [
+       5,
+       0
+      ],
+      "radius": 1
+     },
+     {
+      "type": "ellipse",
+      "center": [
+       9,
+       0
+      ],
+      "major_radius": 2,
+      "minor_radius": 1
+     }
+    ]
+   },
+   "expect": {
+    "mutation_outcome": "committed",
+    "units.length": "in",
+    "data.curves.0.length": {
+     "close": 2,
+     "tol": 1e-09
+    },
+    "data.curves.1.length": {
+     "close": 6.283185307,
+     "tol": 1e-08
+    },
+    "data.curves.2.length": {
+     "close": 9.688448,
+     "tol": 1e-05
+    }
+   }
+  },
+  {
+   "call": "nx_get_sketch",
+   "args": {
+    "sketch": "$sk.data.sketch.id"
+   },
+   "expect": {
+    "mutation_outcome": "not_applicable",
+    "units.length": "in",
+    "data.curves": {
+     "count": 3
+    },
+    "data.curves.0.length": {
+     "close": 2,
+     "tol": 1e-09
+    },
+    "data.curves.1.length": {
+     "close": 6.283185307,
+     "tol": 1e-08
+    },
+    "data.curves.2.length": {
+     "close": 9.688448,
+     "tol": 1e-05
+    }
+   }
+  },
+  {
+   "call": "nx_finish_sketch",
+   "setup": true,
+   "args": {
+    "sketch": "$sk.data.sketch.id"
+   }
+  }
+ ]
+}

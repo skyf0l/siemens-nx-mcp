@@ -13,7 +13,7 @@ equations' Jacobian (central differences, each connected cluster of curves on it
 own) gives the freedom left: total = parameters - rank; a curve's own DOF is the
 rank of the null space restricted to its parameters, i.e. how many independent ways
 the curve can still move (freedom shared by connected curves counts on each).
-Geometry outside the sketch (datum axes, other curves, points) is fixed.
+Geometry outside the sketch (its own axes, datum axes, other curves, points) is fixed.
 
 The result is checked against NX: as many curves must have DOF > 0 as NX counts as
 not fully constrained, else it is withheld (None), as it is for a curve or constraint
@@ -162,9 +162,9 @@ class Model:
         self.scale = max(extent)
         self.equations: list[tuple[object, list[int]]] = []  # (residual fn, curve tags)
         own = {int(c.Tag) for c in self.curves}
-        for con in ksketch.constraints(tx, s):
-            if not driving(tx, con):
-                continue
+        cons = [con for con in ksketch.constraints(tx, s) if driving(tx, con)]
+        self.joints = _joints(tx, cons)
+        for con in cons:
             try:
                 self._add(con)
             except (Unsupported, ZeroDivisionError, ValueError) as error:
@@ -208,6 +208,10 @@ class Model:
             o = geom.xyz(obj.Origin)
             d = geom.xyz(obj.Direction)
             s, e = self._local(o), self._local(geom.add(o, d))
+            return "line", [s[0], s[1], e[0], e[1]]
+        infinite = getattr(nx, "InfiniteLine", None)  # the sketch's own axes on NX 2406
+        if isinstance(infinite, type) and isinstance(obj, infinite):
+            s, e = self._local(geom.xyz(obj.StartPoint)), self._local(geom.xyz(obj.EndPoint))
             return "line", [s[0], s[1], e[0], e[1]]
         raise Unsupported(f"{kind} geometry")
 
@@ -281,6 +285,18 @@ class Model:
         fn(x0)  # evaluable at the current geometry, else Unsupported
         tags = [int(o.Tag) for o, _ in entries if self.entries[int(o.Tag)].offset is not None]
         self.equations.append((fn, tags))
+
+
+def _joints(tx, cons) -> list[set]:
+    """Curve ends held together by coincident constraints: sets of ``(tag, point)``."""
+    out: list[set] = []
+    for con in cons:
+        if ksketch.constraint_type(tx, con) != "coincident":
+            continue
+        new = {(int(o.Tag), w) for o, w in geometry(tx, con) or []}
+        new = new.union(*(j for j in out if j & new))
+        out = [j for j in out if not j & new] + [new]
+    return out
 
 
 # Each builder returns residual(x) -> list of floats; values at the current geometry
@@ -422,6 +438,22 @@ def _tangent(m, entries):
         raise Unsupported("tangent lines")
     if kb == "line":
         a, b, ka, kb = b, a, kb, ka
+    ends = ("start", "end")
+    for joint in m.joints:
+        end = next((w for w in ends if (int(a.Tag), w) in joint), None)
+        if end is None or not any((int(b.Tag), w) in joint for w in ends):
+            continue
+        # joined at the tangent point the distance below is at its extreme (no first-order
+        # change, so it would count as no equation): hold the radius square to a there
+
+        def joined(x, end=end):
+            p = m.point(x, a, end)
+            radius = geom.sub(p, m.round(x, b)[0])
+            if ka == "line":
+                return [geom.dot(_unit2d(m.line(x, a)[1]), radius)]
+            return [geom.cross2(_unit2d(geom.sub(p, m.round(x, a)[0])), radius)]
+
+        return joined
     if ka == "line":
         s0, d0 = m.line(m.x0, a)
         side = math.copysign(1.0, geom.cross2(_unit2d(d0), geom.sub(m.round(m.x0, b)[0], s0)))

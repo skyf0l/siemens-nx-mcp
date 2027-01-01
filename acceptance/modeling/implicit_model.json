@@ -1,0 +1,111 @@
+{
+ "covers": {
+  "nx_edit_implicit_model": []
+ },
+ "fixture": null,
+ "part": "new",
+ "steps": [
+  {
+   "call": "nx_create_part",
+   "setup": true,
+   "args": {
+    "path": "$part",
+    "units": "mm"
+   }
+  },
+  {
+   "call": "nx_create_implicit_body",
+   "setup": true,
+   "save": "a",
+   "args": {
+    "shapes": [
+     {
+      "shape": "sphere",
+      "diameter": 20
+     }
+    ],
+    "voxel_size": 1
+   }
+  },
+  {
+   "call": "nx_edit_implicit_model",
+   "args": {
+    "feature": "$a.data.feature.id",
+    "voxel_size": 0.5
+   },
+   "intent": "Acceptance: finer voxels keep the ball",
+   "expect": {
+    "mutation_outcome": "committed",
+    "data.volume": {
+     "close": 4188.8,
+     "tol": 85
+    },
+    "data.bodies": {
+     "count": 1
+    }
+   }
+  },
+  {
+   "call": "nx_edit_implicit_model",
+   "args": {
+    "feature": "$a.data.feature.id",
+    "facet_deviation": 0.1,
+    "facet_size": 4
+   },
+   "intent": "Acceptance: a coarse remesh keeps the ball within its deviation",
+   "expect": {
+    "data.volume": {
+     "close": 4188.8,
+     "tol": 250
+    }
+   }
+  },
+  {
+   "call": "nx_edit_implicit_model",
+   "args": {
+    "feature": "$a.data.feature.id"
+   },
+   "intent": "Acceptance: something must change",
+   "expect": {
+    "error.category": "invalid_argument",
+    "error.field": "/voxel_size",
+    "mutation_outcome": "not_started"
+   }
+  },
+  {
+   "call": "nx_create_primitive",
+   "setup": true,
+   "save": "p",
+   "args": {
+    "shape": "block",
+    "origin": [
+     50,
+     0,
+     0
+    ],
+    "length": 10,
+    "width": 10,
+    "height": 10
+   }
+  },
+  {
+   "call": "nx_edit_implicit_model",
+   "args": {
+    "feature": "$p.data.feature.id",
+    "voxel_size": 1
+   },
+   "intent": "Acceptance: a block is not an implicit model",
+   "expect": {
+    "error.code": "NX_WRONG_KIND",
+    "mutation_outcome": "not_started"
+   }
+  },
+  {
+   "call": "nx_check_model",
+   "args": {},
+   "expect": {
+    "data.healthy": true
+   }
+  }
+ ]
+}

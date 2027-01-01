@@ -721,12 +721,22 @@ def nx_create_sketch_constraints(
                 _not_created(tx, sk, kind, objs, field)
             residual, tol = _residual(tx, sk, kind, objs)
             if not residual <= tol:
-                fail(
+                unsolved = NXError(
                     "NX_CONSTRAINT_UNSATISFIED",
                     f"The {kind} constraint is not satisfied after the solve; rolled back",
                     field=field,
                     details={"residual": residual, "drag_status": row.get("drag_status")},
                 )
+                # NX 2606 creates a horizontal constraint on a line held vertical and leaves
+                # it unsolved (2406 refuses it): name what is in the way.
+                common.explain_conflict(tx, sk, unsolved, curves, before, field)
+                held = unsolved.details.get("relieving_constraints")
+                if held:
+                    unsolved.message = (
+                        f"The {kind} constraint is not satisfied after the solve: it contradicts "
+                        f"the {held[0].get('type')} constraint {held[0]['constraint']}; rolled back"
+                    )
+                raise unsolved
             row["constraints"] = [tx.ref(c, "sketch_constraint") for c in created]
             row["residual"] = residual
             applied.append((kind, objs, field))

@@ -1,0 +1,94 @@
+{
+ "covers": {
+  "nx_create_implicit_equation": []
+ },
+ "fixture": null,
+ "part": "new",
+ "steps": [
+  {
+   "call": "nx_create_part",
+   "setup": true,
+   "args": {
+    "path": "$part",
+    "units": "in"
+   }
+  },
+  {
+   "call": "nx_create_implicit_equation",
+   "intent": "Acceptance: x, y and z are inches: a ball of radius 0.4, 4/3 pi 0.4^3 = 0.26808",
+   "args": {
+    "equation": "x^2+y^2+z^2-0.16",
+    "size": 0.96,
+    "voxel_size": 0.032
+   },
+   "expect": {
+    "mutation_outcome": "committed",
+    "data.volume": {
+     "close": 0.26808,
+     "tol": 0.0109
+    },
+    "data.bounds.0": {
+     "close": [
+      -0.4,
+      -0.4,
+      -0.4
+     ],
+     "tol": 0.036
+    },
+    "data.bounds.1": {
+     "close": [
+      0.4,
+      0.4,
+      0.4
+     ],
+     "tol": 0.036
+    }
+   }
+  },
+  {
+   "call": "nx_create_implicit_equation",
+   "intent": "Acceptance: x, y and z are inches: a wall of 0.04 about that ball: 4/3 pi (0.42^3 - 0.38^3) = 0.080492, and thicker by a tenth of a voxel each side: 0.0869",
+   "args": {
+    "equation": "x^2+y^2+z^2-0.16",
+    "size": 0.96,
+    "thickness": 0.04,
+    "voxel_size": 0.016,
+    "origin": [
+     2,
+     0,
+     0
+    ]
+   },
+   "expect": {
+    "mutation_outcome": "committed",
+    "data.volume": {
+     "close": 0.0869,
+     "tol": 0.0016
+    },
+    "data.bounds.0": {
+     "close": [
+      1.58,
+      -0.42,
+      -0.42
+     ],
+     "tol": 0.02
+    },
+    "data.bounds.1": {
+     "close": [
+      2.42,
+      0.42,
+      0.42
+     ],
+     "tol": 0.02
+    }
+   }
+  },
+  {
+   "call": "nx_check_model",
+   "args": {},
+   "expect": {
+    "data.healthy": true
+   }
+  }
+ ]
+}

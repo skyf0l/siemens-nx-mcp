@@ -132,6 +132,7 @@ def test_every_sheet_symbol_kind_is_listed_as_an_annotation():
 def test_limits_text_loses_its_markup_and_tolerance_decimals_follow_the_format():
     assert dimension_text.plain("<T60.10!59.90>") == "60.10/59.90"
     assert dimension_text.plain("20") == "20"
+    assert dimension_text.plain("90<$s>") == "90 deg"
     assert dimensions.decimals_of(0.05) == 2 and dimensions.decimals_of(2) == 0
     tx = NS(nx=NS(Annotations=NS(ToleranceType=NS(LimitTwoLines=5, NotSet=0))))
     d = NS(ToleranceType=5, NominalDecimalPlaces=1, UpperMetricToleranceValue=0.1,

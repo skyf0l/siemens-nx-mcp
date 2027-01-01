@@ -1,0 +1,118 @@
+{
+  "format": 2,
+  "scenario": "acceptance/sheet_metal/flexible_cable.json",
+  "scenario_sha256": "15b5a9a04bb7f18b1a338b9f5aec863e834950fdaae2cbe011254bdc645b8706",
+  "domain": "sheet_metal",
+  "covers": {
+    "nx_create_flexible_cable": []
+  },
+  "nx_version": "v2406",
+  "nx_build": "2406.9160",
+  "sources": {
+    "nx_create_flexible_cable": "f283d6b1e66f21ea9b15c821189f44b7732313ab5a92a5d8cb04a31a78815ed7"
+  },
+  "recorded": "2026-12-31T17:06:44Z",
+  "passed": true,
+  "checks": 29,
+  "failed_checks": 0,
+  "steps": [
+    {
+      "index": 1,
+      "call": "nx_create_part",
+      "setup": true,
+      "passed": true,
+      "checks": 0
+    },
+    {
+      "index": 2,
+      "call": "nx_activate_application",
+      "setup": true,
+      "passed": true,
+      "checks": 0
+    },
+    {
+      "index": 3,
+      "call": "nx_set_sheet_metal_defaults",
+      "setup": true,
+      "passed": true,
+      "checks": 0
+    },
+    {
+      "index": 4,
+      "call": "nx_create_flexible_cable",
+      "setup": false,
+      "passed": true,
+      "checks": 6
+    },
+    {
+      "index": 5,
+      "call": "nx_measure_bounds",
+      "setup": false,
+      "passed": true,
+      "checks": 2
+    },
+    {
+      "index": 6,
+      "call": "nx_create_flexible_cable",
+      "setup": false,
+      "passed": true,
+      "checks": 5
+    },
+    {
+      "index": 7,
+      "call": "nx_measure_bounds",
+      "setup": false,
+      "passed": true,
+      "checks": 3
+    },
+    {
+      "index": 8,
+      "call": "nx_create_flexible_cable",
+      "setup": false,
+      "passed": true,
+      "checks": 1
+    },
+    {
+      "index": 9,
+      "call": "nx_measure_bounds",
+      "setup": false,
+      "passed": true,
+      "checks": 1
+    },
+    {
+      "index": 10,
+      "call": "nx_create_flexible_cable",
+      "setup": false,
+      "passed": true,
+      "checks": 1
+    },
+    {
+      "index": 11,
+      "call": "nx_measure_bounds",
+      "setup": false,
+      "passed": true,
+      "checks": 1
+    },
+    {
+      "index": 12,
+      "call": "nx_create_flexible_cable",
+      "setup": false,
+      "passed": true,
+      "checks": 3
+    },
+    {
+      "index": 13,
+      "call": "nx_create_flexible_cable",
+      "setup": false,
+      "passed": true,
+      "checks": 3
+    },
+    {
+      "index": 14,
+      "call": "nx_create_flexible_cable",
+      "setup": false,
+      "passed": true,
+      "checks": 3
+    }
+  ]
+}

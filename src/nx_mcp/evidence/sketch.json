@@ -3,10 +3,10 @@
     "v2406": {
       "checks": 55,
       "nx_build": "2406.9160",
-      "recorded": "2026-10-19T10:38:46Z",
+      "recorded": "2026-12-31T19:02:35Z",
       "scenario": "acceptance/sketch/sketch_natural_args.json",
       "scenario_sha256": "05cff6213c2fb50314f6b49a099b1d4306791a21eee6d1547df274b8ce88197c",
-      "source_sha256": "a80a4318a9dca7e3071c5e9084a93f69931cbc0f806adbc732204c4fb96a2efe",
+      "source_sha256": "639033db5662e7f05efceec7be9a650a023911bff15fe47ae6eb5ca5ac21582b",
       "variants": []
     }
   },
@@ -14,10 +14,10 @@
     "v2406": {
       "checks": 26,
       "nx_build": "2406.9160",
-      "recorded": "2026-10-19T10:38:57Z",
+      "recorded": "2026-12-31T19:03:06Z",
       "scenario": "acceptance/sketch/sketch_one_call.json",
       "scenario_sha256": "28aec7087dac04c4c4c1a36938f9c6a2fcaf4dc91e16a02d186545bb865e1d9e",
-      "source_sha256": "a80a4318a9dca7e3071c5e9084a93f69931cbc0f806adbc732204c4fb96a2efe",
+      "source_sha256": "639033db5662e7f05efceec7be9a650a023911bff15fe47ae6eb5ca5ac21582b",
       "variants": [
         "on",
         "path",
@@ -25,11 +25,42 @@
       ]
     }
   },
+  "nx_create_sketch_alignment": {
+    "v2406": {
+      "checks": 20,
+      "nx_build": "2406.9160",
+      "recorded": "2027-01-01T03:09:30Z",
+      "scenario": "acceptance/sketch/sketch_alignment.json",
+      "scenario_sha256": "bf8a1371bc86111dbfc432dbddb77fcd3e903521728a6a1865887081dd08846a",
+      "source_sha256": "3d424a7f927fa1df8402b93ed6b7ec7fd0a820c7f2513ede8306b2758d08cd6b",
+      "variants": [
+        "horizontal",
+        "origin",
+        "vertical",
+        "x_axis",
+        "y_axis"
+      ]
+    }
+  },
+  "nx_create_sketch_auto_constraints": {
+    "v2406": {
+      "checks": 18,
+      "nx_build": "2406.9160",
+      "recorded": "2026-12-31T17:20:20Z",
+      "scenario": "acceptance/sketch/sketch_auto_constraints.json",
+      "scenario_sha256": "b047803807ae61f899dd027e9ea1f24e3e9a01c0c6fc324fc87056036d492e4c",
+      "source_sha256": "bfd8822104ed6c99d4538d0cef0abe99d8a150124e8af569e4dac8bb5ee9302f",
+      "variants": [
+        "dimensions",
+        "relations"
+      ]
+    }
+  },
   "nx_create_sketch_constraints": {
     "v2406": {
       "checks": 88,
       "nx_build": "2406.9160",
-      "recorded": "2026-10-19T12:30:37Z",
+      "recorded": "2026-12-31T02:15:10Z",
       "scenario": "acceptance/sketch/sketch_safety.json",
       "scenario_sha256": "96c573c0609b15d5580fd6288465c0a75e55951d99c908a3dbcad2f6483921a8",
       "source_sha256": "a2cc3f7598e5bc9a984964b27b0ca5d31d2d6794f7b9bac05461ffd074af3234",
@@ -55,10 +86,10 @@
     "v2406": {
       "checks": 88,
       "nx_build": "2406.9160",
-      "recorded": "2026-10-19T12:30:37Z",
+      "recorded": "2026-12-31T02:15:10Z",
       "scenario": "acceptance/sketch/sketch_safety.json",
       "scenario_sha256": "96c573c0609b15d5580fd6288465c0a75e55951d99c908a3dbcad2f6483921a8",
-      "source_sha256": "c904cd0c54b554fb255c8177a15e44ecadc3388d8f76eaeafacd9be4540ba6f9",
+      "source_sha256": "12fbf0c60823215e2858a490ff4d702d3992533d8be9e7192acf44acc1b72cd4",
       "variants": [
         "mirror",
         "offset"
@@ -69,10 +100,10 @@
     "v2406": {
       "checks": 88,
       "nx_build": "2406.9160",
-      "recorded": "2026-10-19T12:30:37Z",
+      "recorded": "2026-12-31T02:15:10Z",
       "scenario": "acceptance/sketch/sketch_safety.json",
       "scenario_sha256": "96c573c0609b15d5580fd6288465c0a75e55951d99c908a3dbcad2f6483921a8",
-      "source_sha256": "c904cd0c54b554fb255c8177a15e44ecadc3388d8f76eaeafacd9be4540ba6f9",
+      "source_sha256": "12fbf0c60823215e2858a490ff4d702d3992533d8be9e7192acf44acc1b72cd4",
       "variants": [
         "chamfer",
         "fillet"
@@ -105,7 +136,7 @@
     "v2406": {
       "checks": 88,
       "nx_build": "2406.9160",
-      "recorded": "2026-10-19T12:30:37Z",
+      "recorded": "2026-12-31T02:15:10Z",
       "scenario": "acceptance/sketch/sketch_safety.json",
       "scenario_sha256": "96c573c0609b15d5580fd6288465c0a75e55951d99c908a3dbcad2f6483921a8",
       "source_sha256": "a2cc3f7598e5bc9a984964b27b0ca5d31d2d6794f7b9bac05461ffd074af3234",
@@ -122,17 +153,61 @@
       ]
     }
   },
+  "nx_create_sketch_pattern": {
+    "v2406": {
+      "checks": 34,
+      "nx_build": "2406.9160",
+      "recorded": "2026-12-31T17:15:56Z",
+      "scenario": "acceptance/sketch/sketch_pattern.json",
+      "scenario_sha256": "99df4854775934fba3919d720f3b2bde3a7e1c9fe833bfa9349a403163cc37d6",
+      "source_sha256": "a8506e2a281eb2efd9b5da83e8ac64f5c1f92eb514d8d249ea3aa14dadb9bfd2",
+      "variants": [
+        "circular",
+        "linear"
+      ]
+    }
+  },
   "nx_create_sketch_projection": {
     "v2406": {
       "checks": 88,
       "nx_build": "2406.9160",
-      "recorded": "2026-10-19T12:30:37Z",
+      "recorded": "2026-12-31T02:15:10Z",
       "scenario": "acceptance/sketch/sketch_safety.json",
       "scenario_sha256": "96c573c0609b15d5580fd6288465c0a75e55951d99c908a3dbcad2f6483921a8",
-      "source_sha256": "c904cd0c54b554fb255c8177a15e44ecadc3388d8f76eaeafacd9be4540ba6f9",
+      "source_sha256": "12fbf0c60823215e2858a490ff4d702d3992533d8be9e7192acf44acc1b72cd4",
       "variants": [
         "intersect",
         "project"
+      ]
+    }
+  },
+  "nx_create_sketch_reference": {
+    "v2406": {
+      "checks": 5,
+      "nx_build": "2406.9160",
+      "recorded": "2027-01-01T03:09:16Z",
+      "scenario": "acceptance/sketch/sketch_reference_turned_wcs.json",
+      "scenario_sha256": "ef83dbea961bab7b289304209df743ff3912f665b92feed53d36b85b41f449e5",
+      "source_sha256": "4fe8da13a77d5a20e66efe3ffd9da3bda3fc2cf6de46052955b1cafaaa530b7d",
+      "variants": [
+        "outline",
+        "piercing_point"
+      ]
+    }
+  },
+  "nx_create_sketch_shape": {
+    "v2406": {
+      "checks": 34,
+      "nx_build": "2406.9160",
+      "recorded": "2026-12-31T17:16:01Z",
+      "scenario": "acceptance/sketch/sketch_shape.json",
+      "scenario_sha256": "b66a6050c06d194b20de2832165797b8fef7a81eede5b90a01af8d428f6f2bab",
+      "source_sha256": "d218f737011c1cc71243156cf87a3fec6cb0adfe1ffe910eff7af03cf51052dd",
+      "variants": [
+        "arc_slot",
+        "conic",
+        "rectangle",
+        "slot"
       ]
     }
   },
@@ -140,7 +215,7 @@
     "v2406": {
       "checks": 52,
       "nx_build": "2406.9160",
-      "recorded": "2026-10-19T12:30:12Z",
+      "recorded": "2026-12-31T02:14:12Z",
       "scenario": "acceptance/sketch/sketch_natural_ops.json",
       "scenario_sha256": "737595a16ab5f0a25534434f6041746cd1ced10a9c5cca16d819c1644e920657",
       "source_sha256": "610671a01fd9348b8e5a77d9b81aa984a0bdb58bf1bac430cff0bd5040afe532",
@@ -154,14 +229,39 @@
       ]
     }
   },
+  "nx_edit_sketch_placement": {
+    "v2406": {
+      "checks": 25,
+      "nx_build": "2406.9160",
+      "recorded": "2026-12-30T23:50:02Z",
+      "scenario": "acceptance/sketch/sketch_placement.json",
+      "scenario_sha256": "4e87e6a381d18f375513b3ca9c2ac36dca9e4f53770c159dadb8280a25452a55",
+      "source_sha256": "2b56827ff79e9e0904d0d6f20e20f74ce6b3290ed14bfe7f29bae548de1a6b05",
+      "variants": [
+        "on",
+        "principal"
+      ]
+    }
+  },
+  "nx_edit_sketch_position": {
+    "v2406": {
+      "checks": 29,
+      "nx_build": "2406.9160",
+      "recorded": "2026-12-30T23:05:51Z",
+      "scenario": "acceptance/sketch/sketch_position.json",
+      "scenario_sha256": "42486dda1b6ef901d93259cb558704ae9df59ad1f608e33ddbd14eb8dd24f4ca",
+      "source_sha256": "dfded1e734629f1e3d7141f337a179e8af727d4da28250127388129ec48fb11c",
+      "variants": []
+    }
+  },
   "nx_finish_sketch": {
     "v2406": {
       "checks": 55,
       "nx_build": "2406.9160",
-      "recorded": "2026-10-19T10:38:46Z",
+      "recorded": "2026-12-31T19:02:35Z",
       "scenario": "acceptance/sketch/sketch_natural_args.json",
       "scenario_sha256": "05cff6213c2fb50314f6b49a099b1d4306791a21eee6d1547df274b8ce88197c",
-      "source_sha256": "a80a4318a9dca7e3071c5e9084a93f69931cbc0f806adbc732204c4fb96a2efe",
+      "source_sha256": "639033db5662e7f05efceec7be9a650a023911bff15fe47ae6eb5ca5ac21582b",
       "variants": []
     }
   },
@@ -169,10 +269,10 @@
     "v2406": {
       "checks": 55,
       "nx_build": "2406.9160",
-      "recorded": "2026-10-19T10:38:46Z",
+      "recorded": "2026-12-31T19:02:35Z",
       "scenario": "acceptance/sketch/sketch_natural_args.json",
       "scenario_sha256": "05cff6213c2fb50314f6b49a099b1d4306791a21eee6d1547df274b8ce88197c",
-      "source_sha256": "a80a4318a9dca7e3071c5e9084a93f69931cbc0f806adbc732204c4fb96a2efe",
+      "source_sha256": "639033db5662e7f05efceec7be9a650a023911bff15fe47ae6eb5ca5ac21582b",
       "variants": []
     }
   }
