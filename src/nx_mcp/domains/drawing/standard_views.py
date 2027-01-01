@@ -37,7 +37,7 @@ from nx_mcp.domains.drawing.common import (
     sheet_of,
 )
 from nx_mcp.domains.drawing.sheets import projection_of
-from nx_mcp.kit import args, display, drawing, measure, parts, readback, result, units
+from nx_mcp.kit import args, bodies, display, drawing, measure, parts, readback, result, units
 
 VIEW_MARGIN_MM = 6.35  # around a view's geometry in its border (a quarter inch)
 DEFAULT_GAP_MM = 20.0
@@ -140,7 +140,7 @@ def centers(plan: Layout, area: Box):
 
 def _model_box(tx):
     """The x, y, z extents of the shown bodies of the work part (part units)."""
-    shown = display.shown_bodies(tx)
+    shown = [b for b in display.shown_bodies(tx) if not bodies.is_flat_pattern(b)]
     if not shown:
         fail("NX_INVALID_ARGUMENT", "The part shows no body to draw", field="/sheet")
     low, high = measure.bounds(tx, shown)
@@ -149,7 +149,7 @@ def _model_box(tx):
 
 def _expect_one_body(part) -> None:
     """A base view of a part shows its only body (``nx_create_drawing_view``)."""
-    count = len(list(part.Bodies))
+    count = len(single.formed_bodies(part))
     if count > 1 and not parts.components(part):
         fail("NX_UNSUPPORTED_OPTION", f"Views of a part need exactly one body; this one has {count}",
              hint="Link one body into a new part with nx_create_wave_link and draw that part, or "
