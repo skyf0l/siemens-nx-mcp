@@ -206,9 +206,12 @@ class NXServices(Services):
         """The part a read is bound to (gate 4s), else NX's work part."""
         if self.bound is not None:
             return self.bound
-        if cae_shown(self) is not None:  # Parts.Work raises: there is no .prt work part
-            return None
-        return getattr(self.session.Parts, "Work", None)
+        try:
+            return getattr(self.session.Parts, "Work", None)
+        except Exception:
+            if cae_shown(self) is None:
+                raise
+            return None  # a FEM or SIM part in front: there is no .prt work part
 
     def switch(self, part, mode: str, *, application: str | None = None):
         """Gate 4s: make ``part`` the work part (``work``) or the displayed part

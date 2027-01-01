@@ -1309,7 +1309,14 @@ def run(spec, args, ctx: Context) -> dict:
     try:
         expires = targets.check_call_keys(part_text, keys.get("expires_at", ctx.expires_at))
         targets.check_expiry(spec, expires)  # the ghost guard: no receipt, not_started
-        _gate_cae(spec, services)  # 0
+        try:
+            _gate_cae(spec, services)  # 0
+        except NXError:  # a repeat of a finished call still replays
+            if spec.effect != "read" and ctx.operation_id:
+                replay = receipts.replay(spec.name, raw_args, operation_id, ANY_PART)
+                if replay is not None:
+                    return replay
+            raise
         try:
             checked = _gate_schema(
                 spec, args, where=getattr(services, "runs", "nx"), services=services

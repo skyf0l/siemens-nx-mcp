@@ -108,10 +108,14 @@ def cae_shown(services):
     parts = getattr(getattr(services, "session", None), "Parts", None)
     if parts is None:
         return None
-    try:
-        parts.Work, parts.Display  # noqa: B018
-    except Exception:
-        return getattr(parts, "BaseDisplay", None)
+    for plain, base in (("Work", "BaseWork"), ("Display", "BaseDisplay")):
+        try:
+            getattr(parts, plain)
+        except Exception:  # another NX failure with a .prt in front is not this case
+            with contextlib.suppress(Exception):
+                shown = getattr(parts, base, None)
+                if shown is not None and not file_name(shown).casefold().endswith(".prt"):
+                    return shown
     return None
 
 

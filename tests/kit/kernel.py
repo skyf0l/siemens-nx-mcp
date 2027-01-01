@@ -154,9 +154,12 @@ class KitServices(Services):
     def work_part(self):
         if self.bound is not None:  # gate 4s: a read bound to a part that is not work
             return self.bound
-        if cae_shown(self) is not None:
+        try:
+            return self.fake.session.Parts.Work
+        except Exception:
+            if cae_shown(self) is None:
+                raise
             return None
-        return self.fake.session.Parts.Work
 
     def switch(self, part, mode, *, application=None):
         """Gate 4s through the real ``kit.switching`` on the fake session."""
