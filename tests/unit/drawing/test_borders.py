@@ -45,7 +45,7 @@ def style(values):
     )
 
 
-def borders_nx(draw=True):
+def borders_nx(draw=True, outer_frame=True):
     """An A3 sheet; NX draws the frames at the margins and even zone counts (``draw``
     False: NX draws nothing)."""
     nx = drawing_nx()
@@ -80,8 +80,8 @@ def borders_nx(draw=True):
         outer = [m["LeftTrimmedMargin"], m["BottomTrimmedMargin"],
                  420 - m["RightTrimmedMargin"], 297 - m["TopTrimmedMargin"]]  # fmt: skip
         if values["border"]["CreateBorders"]:
-            shown.extend(frame(*outer) + frame(outer[0] + w, outer[1] + w, outer[2] - w,
-                                               outer[3] - w))  # fmt: skip
+            shown.extend(frame(*outer) if outer_frame else [])
+            shown.extend(frame(outer[0] + w, outer[1] + w, outer[2] - w, outer[3] - w))
         if values["zone"]["CreateZones"]:
             z = values["zone"]
             columns = 2 * round((outer[2] - outer[0]) / z["HorizontalSize"] / 2)
@@ -145,6 +145,19 @@ def test_a_frame_nx_did_not_draw_fails_the_read_back():
     nx.sheet_obj.Open()
     bad = run(nx, "nx_set_sheet_borders")
     assert bad.error["code"] == "NX_VERIFICATION_FAILED" and bad.mutation_outcome == "rolled_back"
+
+
+def test_an_inner_frame_alone_is_kept_and_said():
+    # The ASME standard draws only the inner frame, with centring marks.
+    nx = borders_nx(outer_frame=False)
+    nx.sheet_obj.Open()
+    ok = run(nx, "nx_set_sheet_borders")
+    assert ok.ok and ok.data["borders"] is True, ok
+    assert any("only the inner frame" in w["message"] for w in ok.warnings)
+    both = borders_nx()
+    both.sheet_obj.Open()
+    ok = run(both, "nx_set_sheet_borders")
+    assert ok.ok and not any("inner frame" in w["message"] for w in ok.warnings)
 
 
 def test_omitted_switches_keep_the_current_frame_on_a_replace():

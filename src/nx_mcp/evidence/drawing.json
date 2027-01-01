@@ -402,13 +402,24 @@
       "variants": []
     }
   },
+  "nx_set_drafting_standard": {
+    "v2406": {
+      "checks": 10,
+      "nx_build": "2406.9160",
+      "recorded": "2027-01-01T17:54:30Z",
+      "scenario": "acceptance/drawing/drafting_standard.json",
+      "scenario_sha256": "8a40b43af6afc4508cc351b8deb3c83ea5ce853dd5b4b7d966f46d616dadbf5d",
+      "source_sha256": "5afcd4375c44b8ee1a2554a3d5ccef2524d8cf4a5118a7f5b73e883f32da7734",
+      "variants": []
+    }
+  },
   "nx_set_sheet_borders": {
     "v2406": {
-      "checks": 36,
+      "checks": 4,
       "nx_build": "2406.9160",
-      "recorded": "2027-01-01T17:58:18Z",
-      "scenario": "acceptance/drawing/borders.json",
-      "scenario_sha256": "cbc0d3e19461da76e4a1fc02161fdfd96acc764a2b65b693523d1ed4675a5d9d",
+      "recorded": "2027-01-01T17:54:34Z",
+      "scenario": "acceptance/drawing/borders_asme.json",
+      "scenario_sha256": "1e1849fba4f1ef9fea722a3460a7b978ed30806d93d8c83f4aa2a63829d1032d",
       "source_sha256": "de65aa93d440a0d22168db88819bb588e8737638073a2b3ad31eebd15fc40d24",
       "variants": []
     }

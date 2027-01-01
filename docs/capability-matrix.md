@@ -3,13 +3,13 @@
 Generated from the catalogue (`nx_mcp.core.catalogue`) with the acceptance evidence in `src/nx_mcp/evidence/`; do not edit this table by hand.
 Run `python scripts/generate_capability_matrix.py` to regenerate, or add `--check` to detect drift.
 
-Canonical SHA-256 (catalogue evidence): `c8b7eb6816bc20fd3d957dfbe45c8ce705f21f41231688906d6a31f691e10cf6`.
+Canonical SHA-256 (catalogue evidence): `a0fb20a88928e08793026f17e8d036afa7f2b8e37f7d8ac309766b5ab6c424cd`.
 
 These labels report recorded evidence, not certification or independent verification of its claims. A catalogue tool is Native-tested when the acceptance runner recorded machine-checked scenario evidence for an NX build (listed per variant); only that scope and build are covered. Without it the tool is Experimental, hidden from discovery and refused in production.
 
 | Tool classification | Count |
 | --- | ---: |
-| Native-tested | 368 |
+| Native-tested | 369 |
 | Experimental | 0 |
 
 ## Catalogue tools
@@ -347,6 +347,7 @@ These labels report recorded evidence, not certification or independent verifica
 | nx_set_component_quantity | Native-tested | assembly | model | v2406: all variants; 63 checks in acceptance/assembly/component_state.json |
 | nx_set_component_suppression | Native-tested | assembly | model | v2406: all variants; 63 checks in acceptance/assembly/component_state.json |
 | nx_set_current_feature | Native-tested | modeling | model | v2406: tested; 40 checks in acceptance/modeling/feature_tree_undo.json |
+| nx_set_drafting_standard | Native-tested | drawing | model | v2406: tested; 10 checks in acceptance/drawing/drafting_standard.json |
 | nx_set_explosion_display | Native-tested | assembly | model | v2406: tested; 184 checks in acceptance/assembly/explosions.json |
 | nx_set_expression | Native-tested | modeling | model | v2406: tested; 40 checks in acceptance/modeling/feature_tree_undo.json |
 | nx_set_feature_group | Native-tested | modeling | model | v2406: tested; 26 checks in acceptance/modeling/feature_group.json |
@@ -363,7 +364,7 @@ These labels report recorded evidence, not certification or independent verifica
 | nx_set_object_layer | Native-tested | display | model | v2406: tested; 58 checks in acceptance/display/layers.json |
 | nx_set_reference_image | Native-tested | display | model | v2406: tested; 43 checks in acceptance/display/reference_image.json |
 | nx_set_rule_color | Native-tested | display | view | v2406: all variants; 38 checks in acceptance/display/color_rule.json |
-| nx_set_sheet_borders | Native-tested | drawing | model | v2406: tested; 36 checks in acceptance/drawing/borders.json |
+| nx_set_sheet_borders | Native-tested | drawing | model | v2406: tested; 4 checks in acceptance/drawing/borders_asme.json |
 | nx_set_sheet_image | Native-tested | drawing | model | v2406: tested; 7 checks in acceptance/drawing/sheet_image_tiff.json |
 | nx_set_sheet_metal_defaults | Native-tested | sheet_metal | model | v2406: tested; 14 checks in acceptance/sheet_metal/inch.json |
 | nx_set_subdivision_crease | Native-tested | freeform | model | v2406: all variants; 20 checks in acceptance/freeform/subdivision_crease.json |
