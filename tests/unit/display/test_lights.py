@@ -7,6 +7,7 @@ import pytest
 
 from nx_mcp.core import catalogue
 from tests.kit import NXException, run
+from tests.kit.kernel import services
 from tests.kit.objects import Object
 from tests.unit.display.fakes import STYLES, display_nx
 
@@ -274,6 +275,9 @@ def test_a_preset_nx_reads_back_as_user_defined_still_counts(monkeypatch):
         self.fake.preset = 5
 
     monkeypatch.setattr(Lighting, "Commit", commit_reads_user_defined)
+    bad = run(nx, "nx_set_lighting_preset", preset="lighting_2")  # NX 2406 reads it exactly
+    assert bad.error["details"]["check"] == "preset" and bad.mutation_outcome == "rolled_back"
+    services(nx).build = "2606.1000"
     two = run(nx, "nx_set_lighting_preset", preset="lighting_2")
     assert two.ok, two.error
     assert two.data["on"] == PRESET_LIGHTS[1]
