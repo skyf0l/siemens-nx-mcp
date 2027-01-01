@@ -12,10 +12,10 @@
   "nx_version": "v2406",
   "nx_build": "2406.9160",
   "sources": {
-    "nx_create_drawing_view": "427bcf89de9f2baeef97b5fd5f82f504a5ddcba003bf744f988038d12517107a",
-    "nx_list_view_edges": "ce634bb7086ee3a1b4770f69f0009f9fc125eb2229d3f5990fb8b756ebf3d8b1"
+    "nx_create_drawing_view": "a71456278efc73af11a494e731b294b5ce150691f528d8aae77d2d0207d46748",
+    "nx_list_view_edges": "e8288cf1901446a2ee4a7ce4560575ada38c90855c4c8835e3d095be48d2661d"
   },
-  "recorded": "2026-10-19T12:44:15Z",
+  "recorded": "2027-01-01T18:02:16Z",
   "passed": true,
   "checks": 10,
   "failed_checks": 0,

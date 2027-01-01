@@ -12,12 +12,12 @@
   "nx_version": "v2406",
   "nx_build": "2406.9160",
   "sources": {
-    "nx_create_deformable_definition": "2b12a187fd3b53e6d6d0232e85768842976dec5ae277dd552e2b5d9e70a901c0",
-    "nx_set_component_deformation": "2b12a187fd3b53e6d6d0232e85768842976dec5ae277dd552e2b5d9e70a901c0",
+    "nx_create_deformable_definition": "8267d970c590e6183490af04f2921327b249811ee4915e6521b631c4dc00fcd5",
+    "nx_set_component_deformation": "8267d970c590e6183490af04f2921327b249811ee4915e6521b631c4dc00fcd5",
     "nx_update_assembly": "38720c700e262936ca315f1fb199f69ff813a47e696b720a54a15c22f590a9b4",
     "nx_create_component_mirror": "93ac3f3e1212f4a3a4348930e968fcd974f201e78dfd1ae9abffa5fba578f760"
   },
-  "recorded": "2026-10-19T10:50:16Z",
+  "recorded": "2026-12-31T17:01:15Z",
   "passed": true,
   "checks": 83,
   "failed_checks": 0,

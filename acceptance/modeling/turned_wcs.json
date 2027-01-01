@@ -1,0 +1,244 @@
+{
+ "covers": {
+  "nx_create_bounding_body": [
+   "block",
+   "smallest_block",
+   "cylinder"
+  ],
+  "nx_create_gear": [
+   "external"
+  ]
+ },
+ "fixture": null,
+ "part": "new",
+ "steps": [
+  {
+   "call": "nx_create_part",
+   "setup": true,
+   "args": {
+    "path": "$part",
+    "units": "mm"
+   }
+  },
+  {
+   "call": "nx_create_primitive",
+   "setup": true,
+   "save": "a",
+   "args": {
+    "shape": "block",
+    "origin": [
+     0,
+     0,
+     0
+    ],
+    "length": 60,
+    "width": 40,
+    "height": 20
+   }
+  },
+  {
+   "call": "nx_create_primitive",
+   "setup": true,
+   "save": "s",
+   "args": {
+    "shape": "sphere",
+    "diameter": 20,
+    "origin": [
+     200,
+     0,
+     10
+    ]
+   }
+  },
+  {
+   "call": "nx_set_wcs",
+   "setup": true,
+   "args": {
+    "turn_about": "z",
+    "angle": 30
+   }
+  },
+  {
+   "call": "nx_create_bounding_body",
+   "intent": "Acceptance: NX's exact box lies along the WCS axes; the block stays along the absolute ones: 64 x 44 x 27",
+   "args": {
+    "bodies": [
+     "$a.data.bodies.0.id"
+    ],
+    "clearance": 2,
+    "offsets": {
+     "plus_z": 5
+    }
+   },
+   "expect": {
+    "mutation_outcome": "committed",
+    "data.volume": {
+     "close": 76032,
+     "tol": 0.1
+    },
+    "data.size": {
+     "close": [
+      64,
+      44,
+      27
+     ],
+     "tol": 0.001
+    },
+    "data.bounds.0": {
+     "close": [
+      -2,
+      -2,
+      -2
+     ],
+     "tol": 0.001
+    },
+    "data.bounds.1": {
+     "close": [
+      62,
+      42,
+      25
+     ],
+     "tol": 0.001
+    }
+   }
+  },
+  {
+   "call": "nx_create_bounding_body",
+   "intent": "Acceptance: a sphere has no edge to check the block against",
+   "args": {
+    "bodies": [
+     "$s.data.bodies.0.id"
+    ]
+   },
+   "expect": {
+    "data.volume": {
+     "close": 8000,
+     "tol": 130
+    },
+    "data.bounds.0": {
+     "close": [
+      190,
+      -10,
+      0
+     ],
+     "tol": 0.1
+    },
+    "data.bounds.1": {
+     "close": [
+      210,
+      10,
+      20
+     ],
+     "tol": 0.1
+    }
+   }
+  },
+  {
+   "call": "nx_create_bounding_body",
+   "args": {
+    "bodies": [
+     "$a.data.bodies.0.id"
+    ],
+    "shape": "smallest_block"
+   },
+   "expect": {
+    "data.volume": {
+     "close": 48000,
+     "tol": 50
+    }
+   }
+  },
+  {
+   "call": "nx_create_bounding_body",
+   "intent": "Acceptance: radius sqrt(30^2 + 20^2) + 1 = 37.0555 about (30, 20), from z -1 to 21",
+   "args": {
+    "bodies": [
+     "$a.data.bodies.0.id"
+    ],
+    "shape": "cylinder",
+    "clearance": 1
+   },
+   "expect": {
+    "data.diameter": {
+     "close": 74.11102550927978,
+     "tol": 0.01
+    },
+    "data.bounds.0": {
+     "close": [
+      -7.0555,
+      -17.0555,
+      -1
+     ],
+     "tol": 0.01
+    },
+    "data.bounds.1": {
+     "close": [
+      67.0555,
+      57.0555,
+      21
+     ],
+     "tol": 0.01
+    }
+   }
+  },
+  {
+   "call": "nx_create_gear",
+   "intent": "Acceptance: tip diameter 44 about (400, 0); the WCS-aligned box would reach 30 from the axis, not 22",
+   "args": {
+    "shape": "external",
+    "module": 2,
+    "teeth": 20,
+    "face_width": 15,
+    "axis": {
+     "origin": [
+      400,
+      0,
+      0
+     ],
+     "direction": [
+      0,
+      0,
+      1
+     ]
+    }
+   },
+   "expect": {
+    "data.tip_diameter": {
+     "close": 44,
+     "tol": 0.02
+    },
+    "data.bounds.0": {
+     "close": [
+      378,
+      -22,
+      0
+     ],
+     "tol": 2
+    },
+    "data.bounds.1": {
+     "close": [
+      422,
+      22,
+      15
+     ],
+     "tol": 2
+    },
+    "warnings.0.code": "NX_NOTE"
+   }
+  },
+  {
+   "call": "nx_set_wcs",
+   "setup": true,
+   "args": {
+    "to": "absolute"
+   }
+  },
+  {
+   "call": "nx_check_model",
+   "args": {},
+   "expect": {
+    "data.healthy": true
+   }
+  }
+ ]
+}

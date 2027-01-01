@@ -512,6 +512,7 @@ def nx_create_wave_link(
         else:
             work_component = common.in_assembly(tx, target, "/target")
             part = work_component.Prototype
+            tx.require_owned(part, field="/target")
         comp = None
         if component is not None:
             comp = select.resolve(tx, component, "component", field="/component")

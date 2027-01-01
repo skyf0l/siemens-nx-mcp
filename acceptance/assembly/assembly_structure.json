@@ -1,0 +1,32 @@
+{
+ "covers": {"nx_edit_assembly_structure": ["move", "copy", "reorder"]},
+ "part": "new",
+ "steps": [
+  {"call": "nx_create_part", "setup": true, "args": {"path": "$run/st/st_rod.prt", "units": "mm"}},
+  {"call": "nx_create_primitive", "setup": true, "args": {"part": "st_rod", "length": 10, "width": 10, "height": 40}},
+  {"call": "nx_save_part", "setup": true, "args": {"part": "st_rod"}},
+  {"call": "nx_create_part", "setup": true, "args": {"path": "$run/st/st_sub.prt", "units": "mm"}},
+  {"call": "nx_create_component", "setup": true, "save": "OWN", "args": {"part": "st_sub", "path": "$run/st/st_rod.prt", "name": "ROD", "pose": {"translation": [10, 0, 0]}}},
+  {"call": "nx_save_part", "setup": true, "args": {"part": "st_sub"}},
+  {"call": "nx_create_part", "setup": true, "args": {"path": "$run/st/st_blk.prt", "units": "mm"}},
+  {"call": "nx_create_primitive", "setup": true, "args": {"part": "st_blk", "length": 20, "width": 10, "height": 30}},
+  {"call": "nx_save_part", "setup": true, "args": {"part": "st_blk"}},
+  {"call": "nx_create_part", "setup": true, "args": {"path": "$part", "units": "mm"}},
+  {"call": "nx_create_component", "setup": true, "save": "A", "args": {"part": "$part", "path": "$run/st/st_blk.prt", "name": "A", "pose": {"translation": [5, 6, 7]}}},
+  {"call": "nx_create_component", "setup": true, "save": "SUB1", "args": {"part": "$part", "path": "$run/st/st_sub.prt", "name": "SUB1", "pose": {"translation": [100, 0, 0]}}},
+  {"call": "nx_create_component", "setup": true, "save": "SUB2", "args": {"part": "$part", "path": "$run/st/st_sub.prt", "name": "SUB2", "pose": {"translation": [0, 200, 0], "rotation": {"axis": "z", "angle": 90}}}},
+  {"call": "nx_list_components", "save": "rods", "args": {"part": "$part", "name_contains": "ROD", "include_poses": true}, "expect": {"data.items": {"count": 2}, "data.items.0.path": "SUB1/ROD", "data.items.0.translation": {"close": [110, 0, 0], "tol": 1e-06}, "data.items.1.translation": {"close": [0, 210, 0], "tol": 1e-06}}},
+  {"call": "nx_edit_assembly_structure", "args": {"action": "move", "components": ["$SUB1.data.component.id"], "parent": "$SUB2.data.component.id"}, "expect": {"error.code": "NX_INVALID_ARGUMENT", "error.field": "/components/0", "mutation_outcome": "not_started"}},
+  {"call": "nx_edit_assembly_structure", "args": {"action": "move", "components": ["$A.data.component.id"]}, "expect": {"error.code": "NX_INVALID_ARGUMENT", "error.field": "/components/0", "mutation_outcome": "not_started"}},
+  {"call": "nx_edit_assembly_structure", "save": "cp", "args": {"action": "copy", "components": ["$A.data.component.id"]}, "expect": {"mutation_outcome": "committed", "data.components": {"count": 1}, "data.components.0.component.name": "A_2", "data.components.0.component.translation": {"close": [5, 6, 7], "tol": 1e-06}, "data.components.0.source.id": "$A.data.component.id"}},
+  {"call": "nx_edit_assembly_structure", "args": {"action": "move", "components": ["$cp.data.components.0.component.id"], "parent": "$SUB1.data.component.id"}, "expect": {"mutation_outcome": "committed", "data.components.0.component.path": "SUB1/A_2", "data.components.0.component.translation": {"close": [5, 6, 7], "tol": 1e-06}, "data.parent.id": "$SUB1.data.component.id", "data.constraints_lost": 0}},
+  {"call": "nx_list_components", "args": {"part": "$part", "name_contains": "A_2", "include_poses": true}, "expect": {"data.items": {"count": 2}, "data.items.0.path": "SUB1/A_2", "data.items.0.translation": {"close": [5, 6, 7], "tol": 1e-06}, "data.items.1.path": "SUB2/A_2", "data.items.1.translation": {"close": [-6, 105, 7], "tol": 1e-06}, "data.items.1.rotation": {"close": [[0, -1, 0], [1, 0, 0], [0, 0, 1]], "tol": 1e-06}}},
+  {"call": "nx_edit_assembly_structure", "args": {"action": "move", "components": ["$rods.data.items.0.id"]}, "expect": {"mutation_outcome": "committed", "data.components.0.component.path": "ROD", "data.components.0.component.translation": {"close": [110, 0, 0], "tol": 1e-06}}},
+  {"call": "nx_list_components", "save": "after", "args": {"part": "$part", "name_contains": "ROD", "include_poses": true}, "expect": {"data.items": {"count": 1}, "data.items.0.path": "ROD"}},
+  {"call": "nx_edit_assembly_structure", "args": {"action": "copy", "components": ["$after.data.items.0.id"], "parent": "$SUB2.data.component.id"}, "expect": {"mutation_outcome": "committed", "data.components.0.component.path": "SUB2/ROD", "data.components.0.component.translation": {"close": [110, 0, 0], "tol": 1e-06}}},
+  {"call": "nx_list_components", "save": "three", "args": {"part": "$part", "name_contains": "ROD"}, "expect": {"data.items": {"count": 3}, "data.items.2.path": "SUB2/ROD"}},
+  {"call": "nx_edit_assembly_structure", "args": {"action": "copy", "components": ["$three.data.items.2.id"]}, "expect": {"mutation_outcome": "committed", "data.components.0.component.path": "SUB2/ROD_2", "data.components.0.component.translation": {"close": [110, 0, 0], "tol": 1e-06}}},
+  {"call": "nx_list_components", "args": {"part": "$part", "name_contains": "ROD_2", "include_poses": true}, "expect": {"data.items": {"count": 2}, "data.items.0.path": "SUB1/ROD_2", "data.items.0.translation": {"close": [-100, -110, 0], "tol": 1e-06}, "data.items.1.path": "SUB2/ROD_2", "data.items.1.translation": {"close": [110, 0, 0], "tol": 1e-06}}},
+  {"call": "nx_edit_assembly_structure", "args": {"action": "reorder", "components": ["$SUB2.data.component.id", "$A.data.component.id"]}, "expect": {"mutation_outcome": "committed", "data.order": {"count": 4}, "data.order.0.id": "$SUB2.data.component.id", "data.order.1.id": "$A.data.component.id"}}
+ ]
+}

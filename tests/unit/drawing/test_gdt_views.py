@@ -124,6 +124,29 @@ def test_frame_with_datum_letters_is_read_back_with_leader_and_origin():
     assert ok.data["origin"] == pytest.approx([150, 120]) and ok.data["text"] == "<&70>TEXT"
     assert ok.data["sheet"]["kind"] == "drawing_sheet"
     assert nx.made and attached.destroyed and nx.live_builders == 0
+    assert attached.Style.SymbolStyle.AnnotationSymbolValuePrecision == 1
+
+
+def test_a_frame_shows_every_place_of_its_tolerance():
+    """ASME metric shows one place by default: 0.05 would be drawn as 0.1."""
+    nx = gdt_nx()
+    frame = {"characteristic": "flatness", "tolerance": 0.05}
+    ok = run(nx, "nx_create_gdt", kind="view_fcf", frame=frame,
+             **view_args(nx, nx.hole, [150, 120]))  # fmt: skip
+    assert ok.ok, ok
+    made = next(b for b in nx.builders if b.kind == "DraftingFeatureControlFrameBuilder")
+    assert made.Style.SymbolStyle.AnnotationSymbolValuePrecision == 2
+
+
+def test_a_very_small_tolerance_is_shown_in_full():
+    """repr(0.00005) is 5e-05, which has no decimal point to count places after."""
+    nx = gdt_nx()
+    frame = {"characteristic": "flatness", "tolerance": 0.00005}
+    ok = run(nx, "nx_create_gdt", kind="view_fcf", frame=frame,
+             **view_args(nx, nx.hole, [150, 120]))  # fmt: skip
+    assert ok.ok, ok
+    made = next(b for b in nx.builders if b.kind == "DraftingFeatureControlFrameBuilder")
+    assert made.Style.SymbolStyle.AnnotationSymbolValuePrecision == 5
 
 
 def test_datum_target_sizes_on_an_inch_sheet():
@@ -202,6 +225,25 @@ def test_annotation_listing_includes_drafting_gdt_and_targets():
     assert {o.Tag for o in hooks._annotations(part)} == {frame.Tag, target.Tag}
 
 
+def test_annotation_listing_includes_pmi_finishes_and_datum_targets_once():
+    """NX derives a PMI datum target from the drafting one, so both collections may list it;
+    a collection NX cannot enumerate is left out."""
+
+    class Refuses:
+        def __iter__(self):
+            raise RuntimeError("not on this build")
+
+    finish, target, drafting = Object("FINISH"), Object("PMI TARGET"), Object("TARGET")
+    groups = NS(PmiSurfaceFinishSymbol=[finish], DatumTargets=[target],
+                DraftingDatumTargets=[drafting, target])  # fmt: skip
+    part = NS(Notes=[], Labels=[], Annotations=groups)
+    assert sorted(o.Tag for o in hooks._annotations(part)) == sorted(
+        [finish.Tag, target.Tag, drafting.Tag]
+    )
+    groups.PmiSurfaceFinishSymbol = Refuses()
+    assert {o.Tag for o in hooks._annotations(part)} == {target.Tag, drafting.Tag}
+
+
 def test_a_pmi_datum_license_refusal_is_not_remembered_for_the_whole_variant(monkeypatch):
     from nx_mcp.core import evidence
     from tests.kit.objects import NXException
@@ -230,3 +272,37 @@ def test_a_pmi_datum_license_refusal_is_not_remembered_for_the_whole_variant(mon
     finally:
         evidence.forget_licenses()
     assert nx.live_builders == 0
+
+
+@pytest.mark.parametrize(
+    ("values", "places"),
+    [({"tolerance": 0.05 / 25.4}, 7), ({"tolerance": 0.1, "projected_height": 5.25}, 2)],
+)
+def test_the_shown_places_cover_every_value_and_stay_few(values, places):
+    """0.05 mm in an inch part is 0.0019685...: 8 places at most; the height shows too."""
+    nx = gdt_nx()
+    ok = run(nx, "nx_create_gdt", kind="view_fcf",
+             frame={"characteristic": "position", **values},
+             **view_args(nx, nx.hole, [150, 120]))  # fmt: skip
+    assert ok.ok, ok
+    made = next(b for b in nx.builders if b.kind == "DraftingFeatureControlFrameBuilder")
+    assert made.Style.SymbolStyle.AnnotationSymbolValuePrecision == places
+
+
+def test_a_frame_is_made_where_nx_has_no_such_style():
+    """NX 2406: SymbolStyleBuilder has no AnnotationSymbolValuePrecision."""
+    nx = gdt_nx()
+    annotations = nx.part.Annotations
+    create = annotations.CreateDraftingFeatureControlFrameBuilder
+
+    def older(existing):
+        b = create(existing)
+        if existing is None:
+            b.Style = NS(SymbolStyle=NS())
+        return b
+
+    annotations.CreateDraftingFeatureControlFrameBuilder = older
+    frame = {"characteristic": "flatness", "tolerance": 0.05}
+    ok = run(nx, "nx_create_gdt", kind="view_fcf", frame=frame,
+             **view_args(nx, nx.hole, [150, 120]))  # fmt: skip
+    assert ok.ok, ok

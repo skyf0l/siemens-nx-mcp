@@ -1,7 +1,7 @@
 {
   "format": 2,
   "scenario": "acceptance/display/lights.json",
-  "scenario_sha256": "1602a6ecddd115b8e424a84676c58d4c907cc348c1acd3096110aaf1abbf75d0",
+  "scenario_sha256": "fd1a603d35873dedf849d3aa4579188110711844977311a893e5850894070c62",
   "domain": "display",
   "covers": {
     "nx_list_lights": [],
@@ -11,11 +11,11 @@
   "nx_version": "v2406",
   "nx_build": "2406.9160",
   "sources": {
-    "nx_list_lights": "e4d1fd71524675dd7b3e7b8681da3696d6da6861bedcd71e989c29bdfa30beee",
-    "nx_set_light": "e4d1fd71524675dd7b3e7b8681da3696d6da6861bedcd71e989c29bdfa30beee",
-    "nx_set_lighting_preset": "e4d1fd71524675dd7b3e7b8681da3696d6da6861bedcd71e989c29bdfa30beee"
+    "nx_list_lights": "9ad09925b9c8b55b3b90dd7fd6f70bffd3fc4c92c63a4cb79bedfbfea5751796",
+    "nx_set_light": "9ad09925b9c8b55b3b90dd7fd6f70bffd3fc4c92c63a4cb79bedfbfea5751796",
+    "nx_set_lighting_preset": "9ad09925b9c8b55b3b90dd7fd6f70bffd3fc4c92c63a4cb79bedfbfea5751796"
   },
-  "recorded": "2026-10-19T12:03:30Z",
+  "recorded": "2027-01-01T17:47:48Z",
   "passed": true,
   "checks": 88,
   "failed_checks": 0,

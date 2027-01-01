@@ -16,13 +16,13 @@
   "nx_version": "v2406",
   "nx_build": "2406.9160",
   "sources": {
-    "nx_create_component": "cb2c29339726a40325c11ee10b8712b747ea58fdd156d107381ed1761ddba088",
-    "nx_list_components": "cb2c29339726a40325c11ee10b8712b747ea58fdd156d107381ed1761ddba088",
-    "nx_set_component_pose": "cb2c29339726a40325c11ee10b8712b747ea58fdd156d107381ed1761ddba088",
-    "nx_edit_component": "cb2c29339726a40325c11ee10b8712b747ea58fdd156d107381ed1761ddba088",
-    "nx_create_reference_set": "9859472abc2e59ff6da221e5ae68d0d29967b243d48ab6ffea7d80914ab8dfbf"
+    "nx_create_component": "4ce3acac8d758728b0c7d0f16a727e2478049e3215ebad8f4370015577c532ed",
+    "nx_list_components": "4ce3acac8d758728b0c7d0f16a727e2478049e3215ebad8f4370015577c532ed",
+    "nx_set_component_pose": "4ce3acac8d758728b0c7d0f16a727e2478049e3215ebad8f4370015577c532ed",
+    "nx_edit_component": "4ce3acac8d758728b0c7d0f16a727e2478049e3215ebad8f4370015577c532ed",
+    "nx_create_reference_set": "156b02aafc4589caba64766095f73d23c41a674849686398f91d50b6d4e93e0f"
   },
-  "recorded": "2026-10-19T10:49:39Z",
+  "recorded": "2027-01-01T02:58:59Z",
   "passed": true,
   "checks": 163,
   "failed_checks": 0,

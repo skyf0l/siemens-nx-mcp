@@ -1,0 +1,347 @@
+{
+ "covers": {
+  "nx_set_view_alignment": [
+   "horizontal",
+   "vertical",
+   "overlay"
+  ]
+ },
+ "fixture": "fixtures/drawing_block_mm.prt",
+ "part": null,
+ "steps": [
+  {
+   "call": "nx_open_part",
+   "setup": true,
+   "save": "part",
+   "args": {
+    "path": "$fixture"
+   }
+  },
+  {
+   "call": "nx_create_drawing_sheet",
+   "setup": true,
+   "save": "sh",
+   "args": {
+    "name": "SHT1",
+    "size": "a3",
+    "projection": "third_angle"
+   }
+  },
+  {
+   "call": "nx_create_drawing_view",
+   "setup": true,
+   "save": "a",
+   "args": {
+    "type": "base",
+    "sheet": "$sh.data.sheet.id",
+    "orientation": "top",
+    "position": [
+     100,
+     220
+    ],
+    "scale": 1
+   }
+  },
+  {
+   "call": "nx_create_drawing_view",
+   "setup": true,
+   "save": "b",
+   "args": {
+    "type": "base",
+    "sheet": "$sh.data.sheet.id",
+    "orientation": "top",
+    "position": [
+     290,
+     90
+    ],
+    "scale": 2
+   }
+  },
+  {
+   "call": "nx_create_drawing_view",
+   "setup": true,
+   "save": "c",
+   "args": {
+    "type": "base",
+    "sheet": "$sh.data.sheet.id",
+    "orientation": "top",
+    "position": [
+     280,
+     90
+    ],
+    "scale": 2
+   }
+  },
+  {
+   "call": "nx_create_drawing_view",
+   "setup": true,
+   "save": "d",
+   "args": {
+    "type": "base",
+    "sheet": "$sh.data.sheet.id",
+    "orientation": "top",
+    "position": [
+     330,
+     60
+    ],
+    "scale": 1
+   }
+  },
+  {
+   "call": "nx_set_view_alignment",
+   "args": {
+    "view": "$b.data.view.id",
+    "to": "$a.data.view.id",
+    "direction": "horizontal"
+   },
+   "expect": {
+    "mutation_outcome": "committed",
+    "data.position": {
+     "close": [
+      290,
+      220
+     ],
+     "tol": 0.001
+    },
+    "data.previous_position": {
+     "close": [
+      290,
+      90
+     ],
+     "tol": 0.001
+    },
+    "data.associative": true
+   }
+  },
+  {
+   "call": "nx_get_drawing_view",
+   "args": {
+    "view": "$a.data.view.id"
+   },
+   "intent": "Acceptance: the view aligned to stays",
+   "expect": {
+    "data.position": {
+     "close": [
+      100,
+      220
+     ],
+     "tol": 0.001
+    }
+   }
+  },
+  {
+   "call": "nx_set_view_alignment",
+   "args": {
+    "view": "$c.data.view.id",
+    "to": "$a.data.view.id",
+    "direction": "vertical",
+    "point": [
+     60,
+     25,
+     20
+    ],
+    "associative": false
+   },
+   "intent": "Acceptance: x = 60 shows at 100 + 35 = 135 in the 1:1 view and 70 right of the 2:1 view's position: 135 - 70 = 65",
+   "expect": {
+    "data.position": {
+     "close": [
+      65,
+      90
+     ],
+     "tol": 0.001
+    },
+    "data.associative": false
+   }
+  },
+  {
+   "call": "nx_set_view_alignment",
+   "args": {
+    "view": "$d.data.view.id",
+    "to": "$a.data.view.id",
+    "direction": "overlay",
+    "associative": false
+   },
+   "expect": {
+    "data.position": {
+     "close": [
+      100,
+      220
+     ],
+     "tol": 0.001
+    },
+    "data.overlaps": {
+     "count": 1
+    },
+    "data.overlaps.0.id": "$a.data.view.id"
+   }
+  },
+  {
+   "call": "nx_set_view_alignment",
+   "args": {
+    "view": "$a.data.view.id",
+    "to": "$a.data.view.id",
+    "direction": "horizontal"
+   },
+   "expect": {
+    "error.code": "NX_INVALID_ARGUMENT",
+    "error.field": "/to",
+    "mutation_outcome": "not_started"
+   }
+  },
+  {
+   "call": "nx_find_geometry",
+   "setup": true,
+   "save": "hole",
+   "args": {
+    "kind": "edge",
+    "geometry_type": "circle",
+    "near": [
+     25,
+     25,
+     20
+    ],
+    "radius": 8,
+    "limit": 1
+   }
+  },
+  {
+   "call": "nx_create_drawing_view",
+   "setup": true,
+   "save": "e",
+   "args": {
+    "type": "detail",
+    "parent": "$a.data.view.id",
+    "center": [
+     25,
+     25,
+     20
+    ],
+    "radius": 10,
+    "position": [
+     250,
+     60
+    ],
+    "scale": 2
+   }
+  },
+  {
+   "call": "nx_set_view_alignment",
+   "args": {
+    "view": "$e.data.view.id",
+    "to": "$a.data.view.id",
+    "direction": "vertical",
+    "point": [
+     25,
+     25,
+     20
+    ]
+   },
+   "intent": "Acceptance: a detail view shows the hole axis under the hole of its parent",
+   "expect": {
+    "mutation_outcome": "committed",
+    "data.position": {
+     "close": [
+      100,
+      60
+     ],
+     "tol": 0.001
+    },
+    "data.aligned_by": "model_point"
+   }
+  },
+  {
+   "call": "nx_create_drawing_view",
+   "setup": true,
+   "save": "s",
+   "args": {
+    "type": "section",
+    "parent": "$a.data.view.id",
+    "cut": "$hole.data.items.0.id",
+    "cut_point": "center",
+    "step_direction": [
+     1,
+     0
+    ],
+    "arrow_direction": [
+     0,
+     1
+    ],
+    "position": [
+     350,
+     60
+    ]
+   }
+  },
+  {
+   "call": "nx_set_view_alignment",
+   "args": {
+    "view": "$s.data.view.id",
+    "to": "$c.data.view.id",
+    "direction": "horizontal",
+    "associative": false
+   },
+   "expect": {
+    "mutation_outcome": "committed",
+    "data.position.0": {
+     "close": 350,
+     "tol": 0.001
+    },
+    "data.aligned_by": "border_center"
+   }
+  },
+  {
+   "call": "nx_edit_drawing_view",
+   "args": {
+    "view": "$a.data.view.id",
+    "position": [
+     100,
+     225
+    ]
+   },
+   "expect": {
+    "mutation_outcome": "committed"
+   }
+  },
+  {
+   "call": "nx_get_drawing_view",
+   "args": {
+    "view": "$b.data.view.id"
+   },
+   "intent": "Acceptance: an associative alignment follows the other view's move",
+   "expect": {
+    "data.position": {
+     "close": [
+      290,
+      225
+     ],
+     "tol": 0.001
+    }
+   }
+  },
+  {
+   "call": "nx_get_drawing_view",
+   "args": {
+    "view": "$c.data.view.id"
+   },
+   "intent": "Acceptance: one that is not associative stays",
+   "expect": {
+    "data.position": {
+     "close": [
+      65,
+      90
+     ],
+     "tol": 0.001
+    }
+   }
+  },
+  {
+   "call": "nx_close_part",
+   "setup": true,
+   "args": {
+    "part": "$part.data.part.id",
+    "save": false
+   }
+  }
+ ]
+}

@@ -1,0 +1,19 @@
+{
+ "covers": {
+  "nx_check_overhang": []
+ },
+ "fixture": null,
+ "part": "new",
+ "steps": [
+  {"call": "nx_create_part", "setup": true, "args": {"path": "$part", "units": "mm"}},
+  {"call": "nx_create_primitive", "setup": true, "save": "stem", "args": {"shape": "block", "length": 10, "width": 10, "height": 20, "origin": [0, 0, 0]}},
+  {"call": "nx_create_primitive", "setup": true, "save": "t", "args": {"shape": "block", "length": 30, "width": 10, "height": 5, "origin": [-10, 0, 20], "combine": {"operation": "unite", "targets": ["$stem.data.bodies.0.id"]}}},
+  {"call": "nx_check_overhang", "intent": "T shape upright: two 10 x 10 arms hang 20 above the plate", "args": {"bodies": ["$t.data.bodies.0.id"]}, "expect": {"mutation_outcome": "not_applicable", "data.passed": false, "data.bodies.0.height": {"close": 25, "tol": 0.001}, "data.bodies.0.plate_area": {"close": 100, "tol": 0.001}, "data.bodies.0.overhang_area": {"close": 200, "tol": 0.001}, "data.bodies.0.support_volume": {"close": 4000, "tol": 0.01}, "data.bodies.0.face_count": 2, "data.bodies.0.faces.0.angle": {"close": 90, "tol": 0.001}, "data.bodies.0.faces.0.height": {"close": 20, "tol": 0.001}}},
+  {"call": "nx_check_overhang", "intent": "Upside down it needs none", "args": {"bodies": ["$t.data.bodies.0.id"], "build_direction": "-z"}, "expect": {"mutation_outcome": "not_applicable", "data.passed": true, "data.bodies.0.plate_area": {"close": 300, "tol": 0.001}, "data.bodies.0.overhang_area": 0}},
+  {"call": "nx_check_overhang", "intent": "On its side: the stem's 10 x 20 side hangs 10 above the plate", "args": {"bodies": ["$t.data.bodies.0.id"], "build_direction": "x"}, "expect": {"mutation_outcome": "not_applicable", "data.passed": false, "data.bodies.0.plate_area": {"close": 50, "tol": 0.001}, "data.bodies.0.overhang_area": {"close": 200, "tol": 0.001}, "data.bodies.0.support_volume": {"close": 2000, "tol": 0.01}}},
+  {"call": "nx_create_primitive", "setup": true, "save": "cone", "args": {"shape": "cone", "diameter": 10, "top_diameter": 30, "height": 5, "origin": [100, 0, 0]}},
+  {"call": "nx_check_overhang", "intent": "Cone r 5 to 15 over 5: atan(2) = 63.435 degrees, side pi 20 sqrt(125), support pi (3250/3 - 500)", "args": {"bodies": ["$cone.data.bodies.0.id"]}, "expect": {"mutation_outcome": "not_applicable", "data.passed": false, "data.bodies.0.overhang_area": {"close": 702.48, "tol": 2}, "data.bodies.0.faces.0.angle": {"close": 63.435, "tol": 0.3}, "data.bodies.0.support_volume": {"close": 1832.6, "tol": 10}, "data.bodies.0.plate_area": {"close": 78.54, "tol": 0.5}}},
+  {"call": "nx_check_overhang", "intent": "The same cone prints at a 70 degree limit", "args": {"bodies": ["$cone.data.bodies.0.id"], "max_angle": 70}, "expect": {"mutation_outcome": "not_applicable", "data.passed": true, "data.bodies.0.face_count": 0}},
+  {"call": "nx_check_overhang", "intent": "90 degrees allows everything", "args": {"max_angle": 90}, "expect": {"error.code": "NX_INVALID_ARGUMENT", "error.field": "/max_angle"}}
+ ]
+}

@@ -1,0 +1,336 @@
+{
+ "covers": {
+  "nx_create_tube_lattice": [],
+  "nx_measure_lattice": []
+ },
+ "fixture": null,
+ "part": "new",
+ "steps": [
+  {
+   "call": "nx_create_part",
+   "setup": true,
+   "args": {
+    "path": "$part",
+    "units": "mm"
+   }
+  },
+  {
+   "call": "nx_create_basic_curve",
+   "setup": true,
+   "save": "a",
+   "args": {
+    "shape": "line",
+    "start": [
+     0,
+     0,
+     0
+    ],
+    "end": [
+     50,
+     0,
+     0
+    ]
+   }
+  },
+  {
+   "call": "nx_create_tube_lattice",
+   "save": "r",
+   "args": {
+    "curves": [
+     "$a.data.curve.id"
+    ],
+    "rod_diameter": 2,
+    "ends": "flat",
+    "resolution": "extra_fine"
+   },
+   "intent": "Acceptance: one 2 mm rod of 50 with flat ends: 157.08",
+   "expect": {
+    "mutation_outcome": "committed",
+    "data.length": {
+     "close": 50,
+     "tol": 0.001
+    },
+    "data.rod_volume": {
+     "close": 157.08,
+     "tol": 0.01
+    },
+    "data.volume": {
+     "close": 157.08,
+     "tol": 14
+    }
+   }
+  },
+  {
+   "call": "nx_create_basic_curve",
+   "setup": true,
+   "save": "p",
+   "args": {
+    "shape": "line",
+    "start": [
+     0,
+     100,
+     0
+    ],
+    "end": [
+     20,
+     100,
+     0
+    ]
+   }
+  },
+  {
+   "call": "nx_create_basic_curve",
+   "setup": true,
+   "save": "q",
+   "args": {
+    "shape": "line",
+    "start": [
+     0,
+     100,
+     0
+    ],
+    "end": [
+     -20,
+     100,
+     0
+    ]
+   }
+  },
+  {
+   "call": "nx_create_basic_curve",
+   "setup": true,
+   "args": {
+    "shape": "line",
+    "start": [
+     0,
+     100,
+     0
+    ],
+    "end": [
+     0,
+     120,
+     0
+    ]
+   },
+   "save": "q3"
+  },
+  {
+   "call": "nx_create_tube_lattice",
+   "save": "t",
+   "args": {
+    "curves": [
+     "$p.data.curve.id",
+     "$q.data.curve.id",
+     "$q3.data.curve.id"
+    ],
+    "rod_diameter": 2,
+    "node_diameter": 6,
+    "resolution": "fine"
+   },
+   "intent": "Acceptance: two rods of 40 with three 6 mm balls: about 80 pi + 3 * 113.1 - 4 * 9 = 554.6",
+   "expect": {
+    "data.length": {
+     "close": 60,
+     "tol": 0.001
+    },
+    "data.volume": {
+     "close": 273,
+     "tol": 45
+    }
+   }
+  },
+  {
+   "call": "nx_measure_bounds",
+   "args": {
+    "bodies": [
+     "$t.data.bodies.0.id"
+    ]
+   },
+   "expect": {
+    "data.max.2": {
+     "close": 3,
+     "tol": 0.15
+    },
+    "data.min.2": {
+     "close": -3,
+     "tol": 0.15
+    },
+    "data.max.0": {
+     "close": 20,
+     "tol": 0.3
+    },
+    "data.min.0": {
+     "close": -20,
+     "tol": 0.3
+    }
+   }
+  },
+  {
+   "call": "nx_create_primitive",
+   "setup": true,
+   "save": "b",
+   "args": {
+    "shape": "block",
+    "origin": [
+     0,
+     200,
+     0
+    ],
+    "length": 20,
+    "width": 20,
+    "height": 20
+   }
+  },
+  {
+   "call": "nx_find_geometry",
+   "setup": true,
+   "save": "be",
+   "args": {
+    "owner": "$b.data.bodies.0.id",
+    "kind": "edge",
+    "near": [
+     10,
+     200,
+     0
+    ],
+    "limit": 1
+   }
+  },
+  {
+   "call": "nx_create_tube_lattice",
+   "intent": "Acceptance: NX makes no rod along an edge",
+   "args": {
+    "curves": [
+     "$be.data.items.0.id"
+    ],
+    "rod_diameter": 2
+   },
+   "expect": {
+    "error.code": "NX_WRONG_KIND",
+    "error.field": "/curves/0",
+    "mutation_outcome": "not_started"
+   }
+  },
+  {
+   "call": "nx_measure_lattice",
+   "args": {
+    "bodies": [
+     "$b.data.bodies.0.id"
+    ]
+   },
+   "intent": "Acceptance: a cube fills its box: density 1, area 2400",
+   "expect": {
+    "data.volume": {
+     "close": 8000,
+     "tol": 0.001
+    },
+    "data.area": {
+     "close": 2400,
+     "tol": 0.01
+    },
+    "data.relative_density": {
+     "close": 1,
+     "tol": 1e-06
+    },
+    "data.porosity": {
+     "close": 0,
+     "tol": 1e-06
+    },
+    "data.mean_wall": {
+     "close": 6.6667,
+     "tol": 0.001
+    }
+   }
+  },
+  {
+   "call": "nx_create_primitive",
+   "setup": true,
+   "save": "e",
+   "args": {
+    "shape": "block",
+    "origin": [
+     0,
+     300,
+     0
+    ],
+    "length": 10,
+    "width": 10,
+    "height": 10
+   }
+  },
+  {
+   "call": "nx_create_primitive",
+   "setup": true,
+   "save": "n",
+   "args": {
+    "shape": "block",
+    "origin": [
+     -5,
+     295,
+     -5
+    ],
+    "length": 20,
+    "width": 20,
+    "height": 20
+   }
+  },
+  {
+   "call": "nx_measure_lattice",
+   "args": {
+    "bodies": [
+     "$e.data.bodies.0.id"
+    ],
+    "envelope": "$n.data.bodies.0.id"
+   },
+   "intent": "Acceptance: 1000 in 8000 is 0.125",
+   "expect": {
+    "data.relative_density": {
+     "close": 0.125,
+     "tol": 1e-06
+    },
+    "data.surface_density": {
+     "close": 0.075,
+     "tol": 1e-06
+    }
+   }
+  },
+  {
+   "call": "nx_create_tube_lattice",
+   "args": {
+    "curves": [
+     "$a.data.curve.id"
+    ],
+    "rod_diameter": 2,
+    "node_diameter": 1
+   },
+   "intent": "Acceptance: balls thinner than the rods",
+   "expect": {
+    "error.category": "invalid_argument",
+    "error.field": "/node_diameter",
+    "mutation_outcome": "not_started"
+   }
+  },
+  {
+   "call": "nx_measure_lattice",
+   "args": {
+    "bodies": [
+     "$e.data.bodies.0.id"
+    ],
+    "envelope": "$e.data.bodies.0.id"
+   },
+   "intent": "Acceptance: a body is not its own envelope",
+   "expect": {
+    "error.category": "invalid_argument",
+    "error.field": "/envelope",
+    "mutation_outcome": "not_applicable"
+   }
+  },
+  {
+   "call": "nx_check_model",
+   "args": {},
+   "expect": {
+    "data.healthy": true
+   }
+  }
+ ]
+}

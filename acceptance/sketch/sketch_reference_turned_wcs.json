@@ -1,0 +1,15 @@
+{
+  "covers": {"nx_create_sketch_reference": ["outline"]},
+  "fixture": null,
+  "part": "new",
+  "steps": [
+    {"call": "nx_create_part", "setup": true, "args": {"path": "$part", "units": "mm"}},
+    {"call": "nx_create_primitive", "setup": true, "save": "blk", "args": {"length": 40, "width": 20, "height": 10, "origin": [0, 0, 5]}},
+    {"call": "nx_create_primitive", "setup": true, "save": "cyl", "args": {"shape": "cylinder", "diameter": 20, "height": 30, "origin": [0, 100, 20], "direction": [1, 0, 0]}},
+    {"call": "nx_create_sketch", "setup": true, "save": "sk", "args": {"placement": {"principal": "xy"}, "curves": [{"type": "line", "start": [0, -50], "end": [30, -50]}], "finish": true}},
+    {"call": "nx_set_wcs", "setup": true, "args": {"turn_about": "z", "angle": 30}},
+    {"call": "nx_create_sketch_reference", "intent": "Acceptance: NX's exact box lies along the WCS axes, the outline does not", "args": {"sketch": "$sk.data.sketch.id", "kind": "outline", "object": "$blk.data.bodies.0.id"}, "expect": {"mutation_outcome": "committed", "data.bounds.0": {"close": [0, 0], "tol": 0.001}, "data.bounds.1": {"close": [40, 20], "tol": 0.001}}},
+    {"call": "nx_create_sketch_reference", "intent": "Acceptance: a lying cylinder beside it", "args": {"sketch": "$sk.data.sketch.id", "kind": "outline", "object": "$cyl.data.bodies.0.id"}, "expect": {"data.bounds.0": {"close": [0, 90], "tol": 0.001}, "data.bounds.1": {"close": [30, 110], "tol": 0.001}}},
+    {"call": "nx_set_wcs", "setup": true, "args": {"to": "absolute"}}
+  ]
+}

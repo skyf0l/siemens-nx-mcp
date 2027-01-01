@@ -1,0 +1,452 @@
+{
+ "covers": {
+  "nx_create_implicit_body": []
+ },
+ "fixture": null,
+ "part": "new",
+ "steps": [
+  {
+   "call": "nx_create_part",
+   "setup": true,
+   "args": {
+    "path": "$part",
+    "units": "mm"
+   }
+  },
+  {
+   "call": "nx_create_implicit_body",
+   "args": {
+    "shapes": [
+     {
+      "shape": "block",
+      "size": [
+       20,
+       30,
+       10
+      ],
+      "origin": [
+       5,
+       0,
+       0
+      ]
+     }
+    ],
+    "voxel_size": 0.5
+   },
+   "intent": "Acceptance: a block stands on its corner",
+   "expect": {
+    "mutation_outcome": "committed",
+    "data.volume": {
+     "close": 6000,
+     "tol": 120
+    },
+    "data.bounds.0": {
+     "close": [
+      5,
+      0,
+      0
+     ],
+     "tol": 0.8
+    },
+    "data.bounds.1": {
+     "close": [
+      25,
+      30,
+      10
+     ],
+     "tol": 0.8
+    },
+    "data.bodies": {
+     "count": 1
+    }
+   }
+  },
+  {
+   "call": "nx_create_implicit_body",
+   "args": {
+    "shapes": [
+     {
+      "shape": "sphere",
+      "diameter": 20
+     },
+     {
+      "shape": "cylinder",
+      "operation": "subtract",
+      "diameter": 12,
+      "height": 40,
+      "origin": [
+       0,
+       0,
+       -20
+      ]
+     }
+    ],
+    "voxel_size": 0.4
+   },
+   "intent": "Acceptance: a 20 ball with a 12 through hole keeps pi/6 * 16^3",
+   "expect": {
+    "mutation_outcome": "committed",
+    "data.volume": {
+     "close": 2144.66,
+     "tol": 60
+    },
+    "data.bounds.0": {
+     "close": [
+      -10,
+      -10,
+      -8
+     ],
+     "tol": 0.8
+    },
+    "data.bounds.1": {
+     "close": [
+      10,
+      10,
+      8
+     ],
+     "tol": 0.8
+    },
+    "data.bodies": {
+     "count": 1
+    }
+   }
+  },
+  {
+   "call": "nx_create_implicit_body",
+   "args": {
+    "shapes": [
+     {
+      "shape": "torus",
+      "diameter": 100,
+      "second_diameter": 50
+     }
+    ],
+    "voxel_size": 1
+   },
+   "intent": "Acceptance: torus sizes are diameters: ring radius 37.5, tube radius 12.5",
+   "expect": {
+    "mutation_outcome": "committed",
+    "data.volume": {
+     "close": 115659.4,
+     "tol": 2400
+    },
+    "data.bounds.0": {
+     "close": [
+      -50,
+      -50,
+      -12.5
+     ],
+     "tol": 1.5
+    },
+    "data.bounds.1": {
+     "close": [
+      50,
+      50,
+      12.5
+     ],
+     "tol": 1.5
+    },
+    "data.bodies": {
+     "count": 1
+    }
+   }
+  },
+  {
+   "call": "nx_create_implicit_body",
+   "args": {
+    "shapes": [
+     {
+      "shape": "ellipsoid",
+      "size": [
+       10,
+       20,
+       30
+      ]
+     }
+    ],
+    "voxel_size": 0.4
+   },
+   "intent": "Acceptance: an ellipsoid takes full lengths",
+   "expect": {
+    "mutation_outcome": "committed",
+    "data.volume": {
+     "close": 3141.59,
+     "tol": 70
+    },
+    "data.bounds.0": {
+     "close": [
+      -5,
+      -10,
+      -15
+     ],
+     "tol": 0.8
+    },
+    "data.bounds.1": {
+     "close": [
+      5,
+      10,
+      15
+     ],
+     "tol": 0.8
+    },
+    "data.bodies": {
+     "count": 1
+    }
+   }
+  },
+  {
+   "call": "nx_create_implicit_body",
+   "args": {
+    "shapes": [
+     {
+      "shape": "cone",
+      "diameter": 20,
+      "second_diameter": 10,
+      "height": 30
+     }
+    ],
+    "voxel_size": 0.5
+   },
+   "intent": "Acceptance: a cone stands on its base",
+   "expect": {
+    "mutation_outcome": "committed",
+    "data.volume": {
+     "close": 5497.79,
+     "tol": 120
+    },
+    "data.bounds.0": {
+     "close": [
+      -10,
+      -10,
+      0
+     ],
+     "tol": 0.8
+    },
+    "data.bounds.1": {
+     "close": [
+      10,
+      10,
+      30
+     ],
+     "tol": 0.8
+    },
+    "data.bodies": {
+     "count": 1
+    }
+   }
+  },
+  {
+   "call": "nx_create_implicit_body",
+   "args": {
+    "shapes": [
+     {
+      "shape": "block",
+      "size": [
+       20,
+       20,
+       20
+      ]
+     },
+     {
+      "shape": "block",
+      "size": [
+       10,
+       40,
+       40
+      ],
+      "operation": "intersect"
+     }
+    ],
+    "voxel_size": 0.5
+   },
+   "intent": "Acceptance: an intersection keeps the common part",
+   "expect": {
+    "mutation_outcome": "committed",
+    "data.volume": {
+     "close": 4000,
+     "tol": 100
+    },
+    "data.bounds.0": {
+     "close": [
+      0,
+      0,
+      0
+     ],
+     "tol": 0.8
+    },
+    "data.bounds.1": {
+     "close": [
+      10,
+      20,
+      20
+     ],
+     "tol": 0.8
+    },
+    "data.bodies": {
+     "count": 1
+    }
+   }
+  },
+  {
+   "call": "nx_create_primitive",
+   "setup": true,
+   "save": "p",
+   "args": {
+    "shape": "block",
+    "origin": [
+     100,
+     0,
+     0
+    ],
+    "length": 20,
+    "width": 20,
+    "height": 20
+   }
+  },
+  {
+   "call": "nx_create_implicit_body",
+   "args": {
+    "shapes": [
+     {
+      "shape": "body",
+      "body": "$p.data.bodies.0.id"
+     }
+    ],
+    "voxel_size": 0.5
+   },
+   "intent": "Acceptance: a solid is copied",
+   "expect": {
+    "mutation_outcome": "committed",
+    "data.volume": {
+     "close": 8000,
+     "tol": 160
+    },
+    "data.bounds.0": {
+     "close": [
+      100,
+      0,
+      0
+     ],
+     "tol": 0.8
+    },
+    "data.bounds.1": {
+     "close": [
+      120,
+      20,
+      20
+     ],
+     "tol": 0.8
+    },
+    "data.bodies": {
+     "count": 1
+    }
+   }
+  },
+  {
+   "call": "nx_measure_bounds",
+   "args": {
+    "bodies": [
+     "$p.data.bodies.0.id"
+    ],
+    "precision": "exact"
+   },
+   "intent": "Acceptance: the copied solid stays",
+   "expect": {
+    "data.max": {
+     "close": [
+      120,
+      20,
+      20
+     ],
+     "tol": 0.001
+    }
+   }
+  },
+  {
+   "call": "nx_create_implicit_body",
+   "args": {
+    "shapes": [
+     {
+      "shape": "sphere",
+      "diameter": 30
+     },
+     {
+      "shape": "cylinder",
+      "diameter": 12,
+      "height": 40,
+      "blend": 30
+     }
+    ],
+    "voxel_size": 0.6
+   },
+   "intent": "Acceptance: a blended ball and post: 17034 without the blend",
+   "expect": {
+    "mutation_outcome": "committed",
+    "data.volume": {
+     "close": 17034,
+     "tol": 1700
+    },
+    "data.bounds.0": {
+     "close": [
+      -15,
+      -15,
+      -15
+     ],
+     "tol": 2
+    },
+    "data.bounds.1": {
+     "close": [
+      15,
+      15,
+      40
+     ],
+     "tol": 2
+    },
+    "data.bodies": {
+     "count": 1
+    }
+   }
+  },
+  {
+   "call": "nx_create_implicit_body",
+   "args": {
+    "shapes": [
+     {
+      "shape": "sphere"
+     }
+    ]
+   },
+   "intent": "Acceptance: a sphere needs its diameter",
+   "expect": {
+    "error.category": "invalid_argument",
+    "error.field": "/shapes/0/diameter",
+    "mutation_outcome": "not_started"
+   }
+  },
+  {
+   "call": "nx_create_implicit_body",
+   "args": {
+    "shapes": [
+     {
+      "shape": "sphere",
+      "diameter": 5,
+      "operation": "subtract"
+     }
+    ]
+   },
+   "intent": "Acceptance: the first shape has nothing to cut",
+   "expect": {
+    "error.category": "invalid_argument",
+    "error.field": "/shapes/0/operation",
+    "mutation_outcome": "not_started"
+   }
+  },
+  {
+   "call": "nx_check_model",
+   "args": {},
+   "expect": {
+    "data.healthy": true
+   }
+  }
+ ]
+}

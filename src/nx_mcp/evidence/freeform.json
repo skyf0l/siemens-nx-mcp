@@ -36,6 +36,17 @@
       ]
     }
   },
+  "nx_create_circular_blend_curve": {
+    "v2406": {
+      "checks": 19,
+      "nx_build": "2406.9160",
+      "recorded": "2026-12-31T15:46:38Z",
+      "scenario": "acceptance/freeform/curve_circular_blend.json",
+      "scenario_sha256": "e1c83d3845c93ebb1eebbecbcdd0c3a3de62c4ecb6748a7b1d79cfdbdc1a80f2",
+      "source_sha256": "7e9dd88e307174a7b0df1f00ef46d0f91a55904ac1bd13b68c3e501f5dea06b5",
+      "variants": []
+    }
+  },
   "nx_create_combined_projection": {
     "v2406": {
       "checks": 17,
@@ -47,6 +58,20 @@
       "variants": []
     }
   },
+  "nx_create_curve_length": {
+    "v2406": {
+      "checks": 31,
+      "nx_build": "2406.9160",
+      "recorded": "2026-12-31T03:42:57Z",
+      "scenario": "acceptance/freeform/curve_length.json",
+      "scenario_sha256": "fe0b24a7e1c7c690551ece26a5832d6a9cdf6c1250cc4939927322815dad4b90",
+      "source_sha256": "ed6e60efffa435efdcf67ba2e48d86a51e72a856acedba7110f66f2a58061ff6",
+      "variants": [
+        "increment",
+        "total"
+      ]
+    }
+  },
   "nx_create_curve_on_surface": {
     "v2406": {
       "checks": 64,
@@ -55,6 +80,63 @@
       "scenario": "acceptance/freeform/curve_surface.json",
       "scenario_sha256": "2179c75f735d337af661237f9caa8b094c92a7e478849e4e0933480c96463667",
       "source_sha256": "89958f0fdd4e4c008700c4c4505c02f4d9b8d0459272d6826a9e0d81a5ec3980",
+      "variants": []
+    }
+  },
+  "nx_create_enlarge": {
+    "v2406": {
+      "checks": 34,
+      "nx_build": "2406.9160",
+      "recorded": "2027-01-01T02:54:48Z",
+      "scenario": "acceptance/freeform/enlarge.json",
+      "scenario_sha256": "b6d7ec1a14ae13de019275cf470db1348242d338b7cf7928659a34aed72d0a30",
+      "source_sha256": "4fe4a25a1dd31ddbce0668c41101766ccac73bb8be44c16bb50c1ab1cc9163ed",
+      "variants": []
+    }
+  },
+  "nx_create_facet_body": {
+    "v2406": {
+      "checks": 36,
+      "nx_build": "2406.9160",
+      "recorded": "2026-12-31T15:46:07Z",
+      "scenario": "acceptance/freeform/facet_body.json",
+      "scenario_sha256": "7d693b7e38505ab50065e690b169bf2275a396e64d8e100d56d19e76e050285c",
+      "source_sha256": "ec88cd5357d08e123f2f4b4aeb36e5f50842da9b0f562314c52605ea211e2172",
+      "variants": []
+    }
+  },
+  "nx_create_facet_merge": {
+    "v2406": {
+      "checks": 7,
+      "nx_build": "2406.9160",
+      "recorded": "2026-12-31T17:11:58Z",
+      "scenario": "acceptance/freeform/facet_merge.json",
+      "scenario_sha256": "fefaa93efaed57bec26aef3696d20753e75fbe2074223df4d67753e050b2c79c",
+      "source_sha256": "f7441b4baef086aa646ef48b9717bd0340cd4cd7c24ca3adccaf07bcd9999c71",
+      "variants": [
+        "average"
+      ]
+    }
+  },
+  "nx_create_facet_offset": {
+    "v2406": {
+      "checks": 28,
+      "nx_build": "2406.9160",
+      "recorded": "2026-12-31T16:20:29Z",
+      "scenario": "acceptance/freeform/facet_offset.json",
+      "scenario_sha256": "8fb387a3bf772c28265d376ac3698d58233549fb8df9a26bea1291ef7c107729",
+      "source_sha256": "cf96badfbf8efa96514281eb81d58b4c82406207e89cd4a6fdd712bcdedee603",
+      "variants": []
+    }
+  },
+  "nx_create_facet_snip": {
+    "v2406": {
+      "checks": 35,
+      "nx_build": "2406.9160",
+      "recorded": "2027-01-01T03:06:43Z",
+      "scenario": "acceptance/freeform/facet_snip.json",
+      "scenario_sha256": "9c30a996170a1eb6b86c72205533649cbf643ba8e5e1cdaa7e7d9d1005cf479f",
+      "source_sha256": "aa64afed6ec6e0011796091d23c75aa58043c120935698a7dedb87ac51069c89",
       "variants": []
     }
   },
@@ -86,6 +168,28 @@
         "line",
         "spline"
       ]
+    }
+  },
+  "nx_create_fit_surface": {
+    "v2406": {
+      "checks": 32,
+      "nx_build": "2406.9160",
+      "recorded": "2026-12-31T16:48:20Z",
+      "scenario": "acceptance/freeform/fit_surface.json",
+      "scenario_sha256": "5b11430a681ac9c9d6f5727fab21efeccfef61dd986dc9dc47b233138c8c1c74",
+      "source_sha256": "b5d78d966e9e32aa3acb32eb7f13f60cfe34c66cd206a020443c2ed560ce9ad6",
+      "variants": []
+    }
+  },
+  "nx_create_four_point_surface": {
+    "v2406": {
+      "checks": 30,
+      "nx_build": "2406.9160",
+      "recorded": "2026-12-31T16:48:28Z",
+      "scenario": "acceptance/freeform/studio_surface.json",
+      "scenario_sha256": "3cdaa11f7656078e808e960582ff0a1c085c46d8c3613df045cc1d561e66e053",
+      "source_sha256": "24e45d3d3b70670195e05e11a3291f017cf6dd75ae491d3714e1b3d1144b6b0f",
+      "variants": []
     }
   },
   "nx_create_general_conic": {
@@ -335,6 +439,17 @@
       ]
     }
   },
+  "nx_create_spine_curve": {
+    "v2406": {
+      "checks": 22,
+      "nx_build": "2406.9160",
+      "recorded": "2026-12-31T16:20:20Z",
+      "scenario": "acceptance/freeform/curve_spine.json",
+      "scenario_sha256": "03b6312bd115b1fa1616e07f00e6becb9269f24201bee46ccada44c8d5389388",
+      "source_sha256": "8cbc95d831c409c5a4b0171e2885b01ea8092f5fd469d2ee950f123ff52d7d3f",
+      "variants": []
+    }
+  },
   "nx_create_spline": {
     "v2406": {
       "checks": 45,
@@ -346,6 +461,62 @@
       "variants": [
         "poles",
         "through_points"
+      ]
+    }
+  },
+  "nx_create_studio_surface": {
+    "v2406": {
+      "checks": 30,
+      "nx_build": "2406.9160",
+      "recorded": "2026-12-31T16:48:28Z",
+      "scenario": "acceptance/freeform/studio_surface.json",
+      "scenario_sha256": "3cdaa11f7656078e808e960582ff0a1c085c46d8c3613df045cc1d561e66e053",
+      "source_sha256": "24e45d3d3b70670195e05e11a3291f017cf6dd75ae491d3714e1b3d1144b6b0f",
+      "variants": []
+    }
+  },
+  "nx_create_subdivision_body": {
+    "v2406": {
+      "checks": 62,
+      "nx_build": "2406.9160",
+      "recorded": "2026-12-31T16:46:55Z",
+      "scenario": "acceptance/freeform/subdivision_create.json",
+      "scenario_sha256": "d44731039f089d1c1df04c65be56be1084db1cdfea3b0b096866bf2fe3a0c43f",
+      "source_sha256": "d7afc44695474f43447b71f7216129c73fbff695fbce1c8d0a3cbdf939c18180",
+      "variants": []
+    }
+  },
+  "nx_create_subdivision_primitive": {
+    "v2406": {
+      "checks": 62,
+      "nx_build": "2406.9160",
+      "recorded": "2026-12-31T16:46:55Z",
+      "scenario": "acceptance/freeform/subdivision_create.json",
+      "scenario_sha256": "d44731039f089d1c1df04c65be56be1084db1cdfea3b0b096866bf2fe3a0c43f",
+      "source_sha256": "d7afc44695474f43447b71f7216129c73fbff695fbce1c8d0a3cbdf939c18180",
+      "variants": [
+        "block",
+        "circle",
+        "cylinder",
+        "rectangle",
+        "sphere",
+        "torus"
+      ]
+    }
+  },
+  "nx_create_subdivision_sweep": {
+    "v2406": {
+      "checks": 40,
+      "nx_build": "2406.9160",
+      "recorded": "2026-12-31T16:20:37Z",
+      "scenario": "acceptance/freeform/subdivision_sweep.json",
+      "scenario_sha256": "1518049a4ffef06fdd848567cbe42247d2f88cdbdaf7f1137ccdcff5aff0a93f",
+      "source_sha256": "ea820fc049bb2ec7cd55c0031e8c677fc52eb4c54b17a35dd03274aff5488f5f",
+      "variants": [
+        "loft",
+        "revolve",
+        "sweep",
+        "tube"
       ]
     }
   },
@@ -407,6 +578,122 @@
       "variants": []
     }
   },
+  "nx_edit_facet_defects": {
+    "v2406": {
+      "checks": 34,
+      "nx_build": "2406.9160",
+      "recorded": "2026-12-31T01:48:57Z",
+      "scenario": "acceptance/freeform/facet_defects.json",
+      "scenario_sha256": "e6e3ace823a47932db9e80142ad1a98317e72c4da6bc9a104ffd7a2813389f7d",
+      "source_sha256": "1c6a561341cff90cebff14b7cacaa0813c61696eda252e790c077867708dcd1c",
+      "variants": [
+        "fill_holes",
+        "repair"
+      ]
+    }
+  },
+  "nx_edit_facet_faces": {
+    "v2406": {
+      "checks": 28,
+      "nx_build": "2406.9160",
+      "recorded": "2026-12-31T16:20:29Z",
+      "scenario": "acceptance/freeform/facet_offset.json",
+      "scenario_sha256": "8fb387a3bf772c28265d376ac3698d58233549fb8df9a26bea1291ef7c107729",
+      "source_sha256": "c7bf472ba2ae6e569ce4cadcd7de1a6dc1b7acafdba5034c1ef04c03eb0b503c",
+      "variants": [
+        "divide",
+        "merge"
+      ]
+    }
+  },
+  "nx_edit_facet_mesh": {
+    "v2406": {
+      "checks": 40,
+      "nx_build": "2406.9160",
+      "recorded": "2027-01-01T02:54:58Z",
+      "scenario": "acceptance/freeform/facet_mesh.json",
+      "scenario_sha256": "ee5eb11f407442ebaa9de0aad5c4520d79df47eca01d4589a2d5d8421bd6cb26",
+      "source_sha256": "44e2427ebfafc5388424a0fdeca3fac86e2cc63323cc853e9ff3f29fb884558a",
+      "variants": [
+        "decimate",
+        "remesh",
+        "smooth",
+        "subdivide"
+      ]
+    }
+  },
+  "nx_edit_subdivision_faces": {
+    "v2406": {
+      "checks": 76,
+      "nx_build": "2406.9160",
+      "recorded": "2026-12-31T16:46:36Z",
+      "scenario": "acceptance/freeform/subdivision_faces.json",
+      "scenario_sha256": "a0f8bbfe0df8470ab7ae28c47aad3231b1f6f8a734b6b0ca8fef0eddfc8702b2",
+      "source_sha256": "b41cc0b1c6eeacbfbca2ac6e91b9b7ae35167a680937e832ceeb5f78e8d079ab",
+      "variants": [
+        "delete",
+        "extrude",
+        "loop_cut",
+        "merge",
+        "subdivide"
+      ]
+    }
+  },
+  "nx_edit_subdivision_points": {
+    "v2406": {
+      "checks": 46,
+      "nx_build": "2406.9160",
+      "recorded": "2026-12-31T16:46:44Z",
+      "scenario": "acceptance/freeform/subdivision_points.json",
+      "scenario_sha256": "031041a4af1da9e7dddaf5c5cc0201f098d288dce9bc94bcf772b0b5ad8ffb2b",
+      "source_sha256": "c7c16df78a35901dcd0ecace5dbc27c7acdca98f0006e9c87b492d0f587cf556",
+      "variants": [
+        "place",
+        "project",
+        "rotate",
+        "scale",
+        "translate"
+      ]
+    }
+  },
+  "nx_edit_subdivision_shell": {
+    "v2406": {
+      "checks": 61,
+      "nx_build": "2406.9160",
+      "recorded": "2026-12-31T01:59:48Z",
+      "scenario": "acceptance/freeform/subdivision_shell.json",
+      "scenario_sha256": "7cc726f4143853d9f708055828cfa702912627bee60092cf455bf2ab5bd8aefc",
+      "source_sha256": "3c5eb0f170361c7c1793aae70cfda43e80251fb28494e1b93eb55267889aa0ac",
+      "variants": [
+        "bridge",
+        "fill",
+        "mirror",
+        "sew"
+      ]
+    }
+  },
+  "nx_get_subdivision_cage": {
+    "v2406": {
+      "checks": 62,
+      "nx_build": "2406.9160",
+      "recorded": "2026-12-31T16:46:55Z",
+      "scenario": "acceptance/freeform/subdivision_create.json",
+      "scenario_sha256": "d44731039f089d1c1df04c65be56be1084db1cdfea3b0b096866bf2fe3a0c43f",
+      "source_sha256": "b350713a56525a555747013eeeb5d9db8c1c5f203bb178efb36c6008d49e884e",
+      "variants": []
+    }
+  },
+  "nx_import_mesh": {
+    "v2406": {
+      "checks": 20,
+      "nx_build": "2406.9160",
+      "recorded": "2027-01-01T02:55:01Z",
+      "scenario": "acceptance/freeform/facet_import.json",
+      "scenario_sha256": "ebfba9fefa2e64ab38429f3ffbc0f69643039e24933bacb1666d6a5480fe6aff",
+      "source_sha256": "6223c1feee7a20358244ab2a47def23312859db76348e5828ca48c661105bdf4",
+      "variants": []
+    }
+  },
   "nx_import_points": {
     "v2406": {
       "checks": 46,
@@ -416,6 +703,32 @@
       "scenario_sha256": "f3837aed0c337e1b65931ba57e2fdbc1cee3b1cd9136252fea1a2960a47818bc",
       "source_sha256": "86a1136ccc43594f2be5742c23258062b9a948369efb9cde791c8174801e13c9",
       "variants": []
+    }
+  },
+  "nx_measure_facet_body": {
+    "v2406": {
+      "checks": 36,
+      "nx_build": "2406.9160",
+      "recorded": "2026-12-31T15:46:07Z",
+      "scenario": "acceptance/freeform/facet_body.json",
+      "scenario_sha256": "7d693b7e38505ab50065e690b169bf2275a396e64d8e100d56d19e76e050285c",
+      "source_sha256": "676cc637bc94879dd4c7e3ddcde87268b8db814c27966e78ec362a09c9cb11b7",
+      "variants": []
+    }
+  },
+  "nx_set_subdivision_crease": {
+    "v2406": {
+      "checks": 20,
+      "nx_build": "2406.9160",
+      "recorded": "2026-12-31T01:59:35Z",
+      "scenario": "acceptance/freeform/subdivision_crease.json",
+      "scenario_sha256": "66dc845570a6e123b17adbe3fd6496e9ecec0b083e8c924f2b927fedf5f58ec9",
+      "source_sha256": "89a9ed14223960efdf112b84382335e996a8003d14e8e5436a7fe3c8565f84f9",
+      "variants": [
+        "sharp",
+        "smooth",
+        "weight"
+      ]
     }
   }
 }

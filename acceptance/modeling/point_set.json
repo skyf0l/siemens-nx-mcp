@@ -1,0 +1,291 @@
+{
+ "covers": {
+  "nx_create_point_set": [
+   "count",
+   "spacing",
+   "chord",
+   "grid"
+  ]
+ },
+ "fixture": null,
+ "part": "new",
+ "steps": [
+  {
+   "call": "nx_create_part",
+   "setup": true,
+   "args": {
+    "path": "$part",
+    "units": "mm"
+   }
+  },
+  {
+   "call": "nx_create_primitive",
+   "setup": true,
+   "save": "a",
+   "args": {
+    "shape": "block",
+    "origin": [
+     0,
+     0,
+     0
+    ],
+    "length": 100,
+    "width": 40,
+    "height": 20
+   }
+  },
+  {
+   "call": "nx_find_geometry",
+   "setup": true,
+   "save": "e",
+   "args": {
+    "owner": "$a.data.bodies.0.id",
+    "limit": 1,
+    "kind": "edge",
+    "near": [
+     50,
+     0,
+     0
+    ]
+   }
+  },
+  {
+   "call": "nx_find_geometry",
+   "setup": true,
+   "save": "t",
+   "args": {
+    "owner": "$a.data.bodies.0.id",
+    "limit": 1,
+    "kind": "face",
+    "geometry_type": "plane",
+    "normal": [
+     0,
+     0,
+     1
+    ],
+    "order": "highest",
+    "axis": "z"
+   }
+  },
+  {
+   "call": "nx_create_point_set",
+   "save": "p",
+   "args": {
+    "on": "$e.data.items.0.id",
+    "method": "count",
+    "count": 5
+   },
+   "expect": {
+    "data.count": 5,
+    "data.spacing": {
+     "close": 25,
+     "tol": 0.001
+    },
+    "data.points.2.position": {
+     "close": [
+      50,
+      0,
+      0
+     ],
+     "tol": 0.001
+    }
+   }
+  },
+  {
+   "call": "nx_measure_distance",
+   "args": {
+    "first": "$p.data.points.0.point.id",
+    "second": "$p.data.points.4.point.id"
+   },
+   "expect": {
+    "data.distance": {
+     "close": 100,
+     "tol": 0.001
+    }
+   }
+  },
+  {
+   "call": "nx_create_point_set",
+   "args": {
+    "on": "$e.data.items.0.id",
+    "method": "count",
+    "count": 3,
+    "span": [
+     10,
+     90
+    ]
+   },
+   "expect": {
+    "data.count": 3,
+    "data.spacing": {
+     "close": 40,
+     "tol": 0.001
+    },
+    "data.points.1.position": {
+     "close": [
+      50,
+      0,
+      0
+     ],
+     "tol": 0.001
+    }
+   }
+  },
+  {
+   "call": "nx_create_point_set",
+   "args": {
+    "on": "$e.data.items.0.id",
+    "method": "spacing",
+    "spacing": 30
+   },
+   "expect": {
+    "data.count": 4,
+    "data.spacing": {
+     "close": 30,
+     "tol": 0.001
+    }
+   }
+  },
+  {
+   "call": "nx_create_basic_curve",
+   "setup": true,
+   "save": "ci",
+   "args": {
+    "shape": "circle",
+    "center": [
+     200,
+     0,
+     0
+    ],
+    "radius": 10
+   }
+  },
+  {
+   "call": "nx_create_point_set",
+   "intent": "A spacing as long as the edge gives its two ends",
+   "args": {
+    "on": "$e.data.items.0.id",
+    "method": "spacing",
+    "spacing": 100
+   },
+   "expect": {
+    "data.count": 2,
+    "data.spacing": {
+     "close": 100,
+     "tol": 0.001
+    }
+   }
+  },
+  {
+   "call": "nx_create_point_set",
+   "intent": "On a closed curve the last point falls on the first: 4 places 90 degrees apart",
+   "args": {
+    "on": "$ci.data.curve.id",
+    "method": "count",
+    "count": 5
+   },
+   "expect": {
+    "data.count": 5,
+    "data.spacing": {
+     "close": 15.70796,
+     "tol": 0.001
+    },
+    "warnings.0.code": "NX_NOTE"
+   }
+  },
+  {
+   "call": "nx_create_point_set",
+   "args": {
+    "on": "$ci.data.curve.id",
+    "method": "chord",
+    "tolerance": 0.1
+   },
+   "expect": {
+    "data.count": {
+     "matches": "^(2[3-9]|[3-9][0-9])$"
+    }
+   }
+  },
+  {
+   "call": "nx_create_point_set",
+   "save": "g",
+   "args": {
+    "on": "$t.data.items.0.id",
+    "method": "grid",
+    "grid": [
+     3,
+     3
+    ],
+    "u_span": [
+     25,
+     75
+    ],
+    "v_span": [
+     25,
+     75
+    ]
+   },
+   "expect": {
+    "data.count": 9,
+    "data.points.4.position": {
+     "close": [
+      50,
+      20,
+      20
+     ],
+     "tol": 0.001
+    }
+   }
+  },
+  {
+   "call": "nx_measure_distance",
+   "args": {
+    "first": "$g.data.points.0.point.id",
+    "second": "$g.data.points.8.point.id"
+   },
+   "expect": {
+    "data.distance": {
+     "close": 53.85164807134504,
+     "tol": 0.001
+    }
+   }
+  },
+  {
+   "call": "nx_create_point_set",
+   "args": {
+    "on": "$e.data.items.0.id",
+    "method": "spacing",
+    "spacing": 150
+   },
+   "expect": {
+    "error.category": "invalid_argument",
+    "error.field": "/spacing",
+    "mutation_outcome": "not_started"
+   }
+  },
+  {
+   "call": "nx_create_point_set",
+   "args": {
+    "on": "$e.data.items.0.id",
+    "method": "count",
+    "count": 3,
+    "span": [
+     90,
+     10
+    ]
+   },
+   "expect": {
+    "error.category": "invalid_argument",
+    "error.field": "/span",
+    "mutation_outcome": "not_started"
+   }
+  },
+  {
+   "call": "nx_check_model",
+   "args": {},
+   "expect": {
+    "data.healthy": true
+   }
+  }
+ ]
+}

@@ -68,6 +68,7 @@ import difflib
 import re
 from typing import Annotated, Literal, TypedDict
 
+from nx_mcp.core import evidence
 from nx_mcp.core.catalogue import restorer, tool
 from nx_mcp.core.errors import fail, native
 from nx_mcp.core.tx import Tx
@@ -526,7 +527,12 @@ def nx_set_lighting_preset(tx: Tx, *, preset: Preset) -> PresetData:
         with builders.build(tx, part.Views.CreateLighting, None) as b:
             b.LightsShadedViewsLightingCollection = wanted
             b.commit()
-        readback.expect(_preset(tx, part, view) == preset, "preset")
+        read = _preset(tx, part, view)
+        # NX 2606 applies lighting_1 to _3 but reads them back as user-defined; NX 2406 reads
+        # the preset itself, so anything else there means the commit did not take.
+        exact = evidence.build_key(tx.services.build) == "v2406"
+        readback.expect(read == preset or (read == "user_defined" and not exact), "preset",
+                        actual=read)  # fmt: skip
     else:
         with native(default="NX_BUILD_FAILED"):
             (view.UseSceneLights if preset == "scene" else view.UseDefaultLights)()

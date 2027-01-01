@@ -70,6 +70,7 @@ quote-style = "double"
 
 [tool.mypy]
 python_version = "3.10"
+platform = "win32"  # NX and the host run on Windows only
 warn_unreachable = true
 warn_redundant_casts = true
 warn_unused_ignores = true
@@ -78,6 +79,12 @@ warn_unused_ignores = true
 # NXOpen is injected at runtime inside NX; treat it as untyped rather than erroring.
 module = "NXOpen.*"
 ignore_missing_imports = true
+
+[[tool.mypy.overrides]]
+# A dependency of mcp whose stubs use Python 3.12 syntax, an error when checking for 3.10.
+module = ["rpds", "rpds.*"]
+follow_imports = "skip"
+follow_imports_for_stubs = true
 
 [[tool.mypy.overrides]]
 # core.tx.Services documents the NX-side seam with empty method stubs; each concrete

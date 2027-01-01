@@ -1,0 +1,272 @@
+{
+ "covers": {
+  "nx_set_view_pmi": [
+   "none",
+   "model_view",
+   "plane_from_model_view",
+   "plane_from_part"
+  ]
+ },
+ "fixture": "fixtures/drawing_block_mm.prt",
+ "part": null,
+ "steps": [
+  {
+   "call": "nx_open_part",
+   "setup": true,
+   "save": "part",
+   "args": {
+    "path": "$fixture"
+   }
+  },
+  {
+   "call": "nx_find_geometry",
+   "setup": true,
+   "save": "h2",
+   "args": {
+    "kind": "edge",
+    "geometry_type": "circle",
+    "near": [
+     60,
+     25,
+     20
+    ],
+    "limit": 1,
+    "radius": 5
+   }
+  },
+  {
+   "call": "nx_find_geometry",
+   "setup": true,
+   "save": "side",
+   "args": {
+    "kind": "face",
+    "geometry_type": "plane",
+    "near": [
+     40,
+     0,
+     10
+    ],
+    "limit": 1,
+    "normal": [
+     0,
+     -1,
+     0
+    ]
+   }
+  },
+  {
+   "call": "nx_create_pmi_dimension",
+   "setup": true,
+   "args": {
+    "kind": "diameter",
+    "first": "$h2.data.items.0.id",
+    "position": [
+     75,
+     70,
+     20
+    ]
+   }
+  },
+  {
+   "call": "nx_create_pmi_annotation",
+   "setup": true,
+   "args": {
+    "kind": "note",
+    "objects": [
+     "$side.data.items.0.id"
+    ],
+    "position": [
+     40,
+     -20,
+     10
+    ],
+    "text": "FRONT FACE"
+   }
+  },
+  {
+   "call": "nx_create_drawing_sheet",
+   "setup": true,
+   "save": "sh",
+   "args": {
+    "name": "SHT1",
+    "size": "a3",
+    "projection": "third_angle"
+   }
+  },
+  {
+   "call": "nx_create_drawing_view",
+   "setup": true,
+   "save": "top_view",
+   "args": {
+    "type": "base",
+    "sheet": "$sh.data.sheet.id",
+    "orientation": "top",
+    "position": [
+     120,
+     180
+    ]
+   }
+  },
+  {
+   "call": "nx_set_view_pmi",
+   "args": {
+    "views": [
+     "$top_view.data.view.id"
+    ],
+    "source": "plane_from_part"
+   },
+   "intent": "Acceptance: only the diameter lies parallel to the top view; the note faces the front",
+   "expect": {
+    "mutation_outcome": "committed",
+    "data.views.0.source": "plane_from_part",
+    "data.views.0.on_drawing": true,
+    "data.views.0.previous": "none",
+    "data.inherited": {
+     "count": 1
+    },
+    "data.inherited.0.kind": "dimension"
+   }
+  },
+  {
+   "call": "nx_create_drawing_view",
+   "setup": true,
+   "save": "right_view",
+   "args": {
+    "type": "base",
+    "sheet": "$sh.data.sheet.id",
+    "orientation": "right",
+    "position": [
+     300,
+     180
+    ]
+   }
+  },
+  {
+   "call": "nx_set_view_pmi",
+   "args": {
+    "views": [
+     "$right_view.data.view.id"
+    ],
+    "source": "plane_from_part"
+   },
+   "intent": "Acceptance: no PMI lies parallel to the right view; the call says so although the top view shows one",
+   "expect": {
+    "mutation_outcome": "committed",
+    "data.views.0.previous": "none",
+    "data.views.0.source": "plane_from_part",
+    "data.inherited": {
+     "count": 0
+    },
+    "data.removed": 0,
+    "warnings": {
+     "contains": {
+      "code": "NX_NOTE"
+     }
+    }
+   }
+  },
+  {
+   "call": "nx_set_view_pmi",
+   "args": {
+    "views": [
+     "$top_view.data.view.id"
+    ],
+    "source": "none"
+   },
+   "expect": {
+    "mutation_outcome": "committed",
+    "data.views.0.source": "none",
+    "data.views.0.previous": "plane_from_part",
+    "data.removed": 1,
+    "data.inherited": {
+     "count": 0
+    }
+   }
+  },
+  {
+   "call": "nx_undo_operation",
+   "args": {},
+   "intent": "Acceptance: the hide is undone",
+   "expect": {
+    "mutation_outcome": "committed"
+   }
+  },
+  {
+   "call": "nx_set_view_pmi",
+   "args": {
+    "views": [
+     "$top_view.data.view.id"
+    ],
+    "source": "plane_from_part",
+    "on_drawing": false
+   },
+   "intent": "Acceptance: the undo gave the view its source back",
+   "expect": {
+    "data.views.0.previous": "plane_from_part",
+    "data.views.0.on_drawing": false
+   }
+  },
+  {
+   "call": "nx_set_view_pmi",
+   "args": {
+    "views": [
+     "$top_view.data.view.id"
+    ],
+    "source": "none"
+   },
+   "expect": {
+    "data.views.0.previous": "plane_from_part",
+    "data.views.0.source": "none"
+   }
+  },
+  {
+   "call": "nx_set_view_pmi",
+   "args": {
+    "views": [
+     "$top_view.data.view.id"
+    ],
+    "source": "plane_from_model_view"
+   },
+   "expect": {
+    "mutation_outcome": "committed",
+    "data.views.0.source": "plane_from_model_view",
+    "data.views.0.previous": "none"
+   }
+  },
+  {
+   "call": "nx_set_view_pmi",
+   "args": {
+    "views": [
+     "$top_view.data.view.id"
+    ],
+    "source": "model_view"
+   },
+   "expect": {
+    "mutation_outcome": "committed",
+    "data.views.0.source": "model_view",
+    "data.views.0.previous": "plane_from_model_view"
+   }
+  },
+  {
+   "call": "nx_set_view_pmi",
+   "args": {
+    "views": [
+     "$sh.data.sheet.id"
+    ],
+    "source": "none"
+   },
+   "expect": {
+    "error.category": "wrong_kind",
+    "mutation_outcome": "not_started"
+   }
+  },
+  {
+   "call": "nx_close_part",
+   "setup": true,
+   "args": {
+    "part": "$part.data.part.id",
+    "save": false
+   }
+  }
+ ]
+}

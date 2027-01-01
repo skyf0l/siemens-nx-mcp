@@ -80,6 +80,50 @@ def test_only_one_of_many_takes_over_a_stale_lock(path):
     assert len(wins) == 1 and dev_lock.read(path)["owner"] == wins[0]
 
 
+def test_an_unreadable_lock_is_never_taken_for_free(path, monkeypatch):
+    dev_lock.try_acquire(path, "a")
+    monkeypatch.setattr(dev_lock, "RETRY_SECONDS", 0.05)
+
+    def denied(self):
+        raise PermissionError(13, "in use")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(type(path), "read_bytes", denied)
+        assert dev_lock.try_acquire(path, "b") == (False, None)
+        for action in (dev_lock.refresh, dev_lock.release):
+            with pytest.raises(dev_lock.LockUnreadable):
+                action(path, "a")
+        assert "unknown owner" in dev_lock.describe(dev_lock.read(path))
+    assert dev_lock.read(path)["owner"] == "a"
+
+
+def test_broken_content_counts_as_held_until_stale(path):
+    path.parent.mkdir(parents=True)
+    path.write_text("{half", encoding="utf-8")
+    assert dev_lock.try_acquire(path, "b") == (False, None)
+    old = time.time() - dev_lock.STALE_SECONDS - 5
+    os.utime(path, (old, old))
+    assert dev_lock.try_acquire(path, "b") == (True, "replaced an unreadable lock file")
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="Windows sharing violations")
+def test_a_lock_file_open_elsewhere_is_retried_then_kept(path, monkeypatch):
+    dev_lock.try_acquire(path, "a")
+    with open(path, "rb") as stream:  # opened without delete sharing: replace is refused
+        closer = threading.Timer(0.2, stream.close)
+        closer.start()
+        assert dev_lock.refresh(path, "a")  # succeeds once the reader is gone
+        closer.join()
+    before = path.read_bytes()
+    monkeypatch.setattr(dev_lock, "RETRY_SECONDS", 0.05)
+    with open(path, "rb"):
+        for action in (dev_lock.refresh, dev_lock.release):
+            with pytest.raises(PermissionError):
+                action(path, "a")
+    assert path.read_bytes() == before
+    assert not list(path.parent.glob("*.tmp"))
+
+
 def test_cli_status_acquire_refresh_release(tmp_path, capsys):
     args = ["--workspace", str(tmp_path)]
     assert dev_lock.main(["status", *args]) == 0

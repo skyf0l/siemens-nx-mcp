@@ -1,0 +1,397 @@
+{
+ "covers": {
+  "nx_create_flexible_cable": []
+ },
+ "part": "new",
+ "steps": [
+  {
+   "call": "nx_create_part",
+   "setup": true,
+   "args": {
+    "path": "$part",
+    "units": "mm"
+   }
+  },
+  {
+   "call": "nx_activate_application",
+   "setup": true,
+   "args": {
+    "application": "sheet_metal"
+   }
+  },
+  {
+   "call": "nx_set_sheet_metal_defaults",
+   "setup": true,
+   "args": {
+    "thickness": 2,
+    "bend_radius": 3,
+    "neutral_factor": 0.33
+   }
+  },
+  {
+   "call": "nx_create_flexible_cable",
+   "save": "a",
+   "args": {
+    "start": [
+     0,
+     0,
+     0
+    ],
+    "direction": [
+     1,
+     0,
+     0
+    ],
+    "normal": [
+     0,
+     0,
+     1
+    ],
+    "width": 20,
+    "thickness": 0.3,
+    "segments": [
+     {
+      "length": 30
+     },
+     {
+      "length": 20
+     }
+    ]
+   },
+   "expect": {
+    "mutation_outcome": "committed",
+    "data.segment_count": 2,
+    "data.bend_count": 0,
+    "data.developed_length": {
+     "close": 50,
+     "tol": 1e-06
+    },
+    "data.expected_volume": {
+     "close": 300,
+     "tol": 1e-06
+    },
+    "data.volume": {
+     "close": 300,
+     "tol": 0.001
+    }
+   }
+  },
+  {
+   "call": "nx_measure_bounds",
+   "args": {
+    "bodies": [
+     "$a.data.body.id"
+    ],
+    "precision": "exact"
+   },
+   "expect": {
+    "data.size.0": {
+     "close": 50,
+     "tol": 0.001
+    },
+    "data.size.1": {
+     "close": 20,
+     "tol": 0.001
+    }
+   }
+  },
+  {
+   "call": "nx_create_flexible_cable",
+   "save": "d",
+   "args": {
+    "start": [
+     0,
+     100,
+     0
+    ],
+    "direction": [
+     1,
+     0,
+     0
+    ],
+    "normal": [
+     0,
+     0,
+     1
+    ],
+    "width": 20,
+    "thickness": 0.3,
+    "segments": [
+     {
+      "length": 30
+     },
+     {
+      "angle": 90,
+      "radius": 2
+     },
+     {
+      "length": 15
+     }
+    ]
+   },
+   "expect": {
+    "mutation_outcome": "committed",
+    "data.bend_count": 1,
+    "data.developed_length": {
+     "close": 48.37721210260903,
+     "tol": 1e-06
+    },
+    "data.expected_volume": {
+     "close": 290.26327261565416,
+     "tol": 1e-06
+    },
+    "data.volume": {
+     "close": 290.26327261565416,
+     "tol": 0.001
+    }
+   }
+  },
+  {
+   "call": "nx_measure_bounds",
+   "args": {
+    "bodies": [
+     "$d.data.body.id"
+    ],
+    "precision": "exact"
+   },
+   "intent": "Acceptance: up bends towards the normal +Z: 0.3 + 2 + 15",
+   "expect": {
+    "data.min.2": {
+     "close": 0,
+     "tol": 0.001
+    },
+    "data.max.2": {
+     "close": 17.3,
+     "tol": 0.001
+    },
+    "data.max.0": {
+     "close": 32.3,
+     "tol": 0.001
+    }
+   }
+  },
+  {
+   "call": "nx_create_flexible_cable",
+   "save": "e",
+   "args": {
+    "start": [
+     0,
+     300,
+     0
+    ],
+    "direction": [
+     1,
+     0,
+     0
+    ],
+    "normal": [
+     0,
+     0,
+     1
+    ],
+    "width": 20,
+    "thickness": 0.3,
+    "segments": [
+     {
+      "length": 30
+     },
+     {
+      "angle": 90,
+      "radius": 2,
+      "side": "down"
+     },
+     {
+      "length": 15
+     }
+    ]
+   },
+   "expect": {
+    "mutation_outcome": "committed"
+   }
+  },
+  {
+   "call": "nx_measure_bounds",
+   "args": {
+    "bodies": [
+     "$e.data.body.id"
+    ],
+    "precision": "exact"
+   },
+   "intent": "Acceptance: side down about the normal [0, 0, 1]",
+   "expect": {
+    "data.min.2": {
+     "close": -17,
+     "tol": 0.001
+    }
+   }
+  },
+  {
+   "call": "nx_create_flexible_cable",
+   "save": "f",
+   "args": {
+    "start": [
+     0,
+     400,
+     0
+    ],
+    "direction": [
+     1,
+     0,
+     0
+    ],
+    "normal": [
+     0,
+     -1,
+     0
+    ],
+    "width": 20,
+    "thickness": 0.3,
+    "segments": [
+     {
+      "length": 30
+     },
+     {
+      "angle": 90,
+      "radius": 2,
+      "side": "up"
+     },
+     {
+      "length": 15
+     }
+    ]
+   },
+   "expect": {
+    "mutation_outcome": "committed"
+   }
+  },
+  {
+   "call": "nx_measure_bounds",
+   "args": {
+    "bodies": [
+     "$f.data.body.id"
+    ],
+    "precision": "exact"
+   },
+   "intent": "Acceptance: side up about the normal [0, -1, 0]",
+   "expect": {
+    "data.min.1": {
+     "close": 382.7,
+     "tol": 0.001
+    }
+   }
+  },
+  {
+   "call": "nx_create_flexible_cable",
+   "args": {
+    "start": [
+     0,
+     200,
+     0
+    ],
+    "direction": [
+     1,
+     0,
+     0
+    ],
+    "normal": [
+     0,
+     0,
+     1
+    ],
+    "width": 20,
+    "thickness": 0.3,
+    "conductors": {
+     "count": 6,
+     "width": 1.5,
+     "spacing": 0.5
+    },
+    "segments": [
+     {
+      "length": 40
+     },
+     {
+      "angle": 180,
+      "radius": 1,
+      "side": "down",
+      "skew": -45
+     },
+     {
+      "length": 40
+     }
+    ]
+   },
+   "expect": {
+    "mutation_outcome": "committed",
+    "data.bend_count": 1,
+    "data.developed_length": {
+     "close": 83.61283155162826,
+     "tol": 1e-06
+    }
+   }
+  },
+  {
+   "call": "nx_create_flexible_cable",
+   "args": {
+    "start": [
+     0,
+     0,
+     0
+    ],
+    "direction": [
+     1,
+     0,
+     0
+    ],
+    "normal": [
+     0,
+     0,
+     1
+    ],
+    "width": 10,
+    "thickness": 0.3,
+    "segments": [
+     {
+      "length": 30
+     }
+    ]
+   },
+   "expect": {
+    "error.category": "invalid_argument",
+    "error.field": "/width",
+    "mutation_outcome": "not_started"
+   }
+  },
+  {
+   "call": "nx_create_flexible_cable",
+   "args": {
+    "start": [
+     0,
+     0,
+     0
+    ],
+    "direction": [
+     1,
+     0,
+     0
+    ],
+    "normal": [
+     1,
+     0,
+     0
+    ],
+    "width": 20,
+    "thickness": 0.3,
+    "segments": [
+     {
+      "length": 30
+     }
+    ]
+   },
+   "expect": {
+    "error.category": "invalid_argument",
+    "error.field": "/normal",
+    "mutation_outcome": "not_started"
+   }
+  }
+ ]
+}

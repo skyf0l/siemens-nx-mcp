@@ -1,0 +1,302 @@
+{
+ "covers": {
+  "nx_create_sheet_metal_conversion": []
+ },
+ "part": "new",
+ "steps": [
+  {
+   "call": "nx_create_part",
+   "setup": true,
+   "args": {
+    "path": "$part",
+    "units": "mm"
+   }
+  },
+  {
+   "call": "nx_activate_application",
+   "setup": true,
+   "args": {
+    "application": "sheet_metal"
+   }
+  },
+  {
+   "call": "nx_set_sheet_metal_defaults",
+   "setup": true,
+   "args": {
+    "thickness": 2,
+    "bend_radius": 3,
+    "neutral_factor": 0.33
+   }
+  },
+  {
+   "call": "nx_create_sketch",
+   "setup": true,
+   "save": "s",
+   "args": {
+    "placement": {
+     "principal": "xy"
+    }
+   }
+  },
+  {
+   "call": "nx_create_sketch_curves",
+   "setup": true,
+   "args": {
+    "sketch": "$s.data.sketch.id",
+    "curves": [
+     {
+      "type": "rectangle",
+      "corner1": [
+       0,
+       0
+      ],
+      "corner2": [
+       100,
+       60
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "call": "nx_finish_sketch",
+   "setup": true,
+   "args": {
+    "sketch": "$s.data.sketch.id"
+   }
+  },
+  {
+   "call": "nx_create_extrude",
+   "setup": true,
+   "save": "x",
+   "args": {
+    "sketch": "$s.data.sketch.id",
+    "end": {
+     "type": "distance",
+     "value": 40
+    }
+   },
+   "expect": {
+    "data.volume": {
+     "close": 240000,
+     "tol": 1e-06
+    }
+   }
+  },
+  {
+   "call": "nx_find_geometry",
+   "setup": true,
+   "save": "top",
+   "args": {
+    "owner": "$x.data.bodies.0.id",
+    "kind": "face",
+    "near": [
+     50,
+     30,
+     40
+    ],
+    "limit": 1
+   }
+  },
+  {
+   "call": "nx_create_shell",
+   "setup": true,
+   "args": {
+    "body": "$x.data.bodies.0.id",
+    "thickness": 2,
+    "remove_faces": [
+     "$top.data.items.0.id"
+    ]
+   },
+   "expect": {
+    "data.volume": {
+     "close": 35712,
+     "tol": 1e-06
+    }
+   }
+  },
+  {
+   "call": "nx_find_geometry",
+   "setup": true,
+   "save": "r0",
+   "args": {
+    "owner": "$x.data.bodies.0.id",
+    "kind": "edge",
+    "near": [
+     0,
+     0,
+     20
+    ],
+    "limit": 1
+   }
+  },
+  {
+   "call": "nx_find_geometry",
+   "setup": true,
+   "save": "r1",
+   "args": {
+    "owner": "$x.data.bodies.0.id",
+    "kind": "edge",
+    "near": [
+     100,
+     0,
+     20
+    ],
+    "limit": 1
+   }
+  },
+  {
+   "call": "nx_find_geometry",
+   "setup": true,
+   "save": "r2",
+   "args": {
+    "owner": "$x.data.bodies.0.id",
+    "kind": "edge",
+    "near": [
+     100,
+     60,
+     20
+    ],
+    "limit": 1
+   }
+  },
+  {
+   "call": "nx_find_geometry",
+   "setup": true,
+   "save": "r3",
+   "args": {
+    "owner": "$x.data.bodies.0.id",
+    "kind": "edge",
+    "near": [
+     0,
+     60,
+     20
+    ],
+    "limit": 1
+   }
+  },
+  {
+   "call": "nx_find_geometry",
+   "setup": true,
+   "save": "base",
+   "args": {
+    "owner": "$x.data.bodies.0.id",
+    "kind": "face",
+    "near": [
+     50,
+     30,
+     0
+    ],
+    "limit": 1
+   }
+  },
+  {
+   "call": "nx_create_sheet_metal_conversion",
+   "args": {
+    "face": "$base.data.items.0.id"
+   },
+   "expect": {
+    "error.category": "invalid_argument",
+    "error.field": "/rip_edges",
+    "mutation_outcome": "not_started"
+   }
+  },
+  {
+   "call": "nx_create_sheet_metal_conversion",
+   "save": "cv",
+   "args": {
+    "face": "$base.data.items.0.id",
+    "rip_edges": [
+     "$r0.data.items.0.id",
+     "$r1.data.items.0.id",
+     "$r2.data.items.0.id",
+     "$r3.data.items.0.id"
+    ]
+   },
+   "expect": {
+    "mutation_outcome": "committed",
+    "data.bend_count": 4,
+    "data.thickness": {
+     "close": 2,
+     "tol": 1e-06
+    },
+    "data.volume_before": {
+     "close": 35712,
+     "tol": 1e-06
+    },
+    "data.bends.0.radius": {
+     "close": 3,
+     "tol": 1e-06
+    },
+    "data.bends.0.angle": {
+     "close": 90,
+     "tol": 1e-06
+    }
+   }
+  },
+  {
+   "call": "nx_find_geometry",
+   "setup": true,
+   "save": "up",
+   "args": {
+    "owner": "$x.data.bodies.0.id",
+    "kind": "face",
+    "near": [
+     50,
+     30,
+     0
+    ],
+    "limit": 1,
+    "geometry_type": "plane"
+   }
+  },
+  {
+   "call": "nx_find_geometry",
+   "setup": true,
+   "save": "xe",
+   "args": {
+    "owner": "$x.data.bodies.0.id",
+    "kind": "edge",
+    "near": [
+     50,
+     5,
+     0
+    ],
+    "limit": 1
+   }
+  },
+  {
+   "call": "nx_create_sheet_metal_feature",
+   "args": {
+    "operation": "flat_pattern",
+    "parameters": {
+     "face": "$up.data.items.0.id",
+     "edge": "$xe.data.items.0.id"
+    }
+   },
+   "expect": {
+    "data.flat_extents": {
+     "close": [
+      171.49822911213863,
+      131.49822911213863
+     ],
+     "tol": 0.001
+    }
+   }
+  },
+  {
+   "call": "nx_get_bend_list",
+   "save": "bl",
+   "args": {},
+   "expect": {
+    "data.items": {
+     "count": 4
+    },
+    "data.items.0.allowance": {
+     "close": 5.749114556069322,
+     "tol": 1e-06
+    }
+   }
+  }
+ ]
+}

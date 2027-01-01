@@ -1,0 +1,206 @@
+{
+ "covers": {
+  "nx_create_detailed_flange": [
+   "full"
+  ]
+ },
+ "part": "new",
+ "steps": [
+  {
+   "call": "nx_create_part",
+   "setup": true,
+   "args": {
+    "path": "$part",
+    "units": "mm"
+   }
+  },
+  {
+   "call": "nx_activate_application",
+   "setup": true,
+   "args": {
+    "application": "sheet_metal"
+   }
+  },
+  {
+   "call": "nx_set_sheet_metal_defaults",
+   "setup": true,
+   "args": {
+    "thickness": 2,
+    "bend_radius": 3,
+    "neutral_factor": 0.33
+   }
+  },
+  {
+   "call": "nx_create_sketch",
+   "setup": true,
+   "save": "s",
+   "args": {
+    "placement": {
+     "principal": "xy"
+    }
+   }
+  },
+  {
+   "call": "nx_create_sketch_curves",
+   "setup": true,
+   "args": {
+    "sketch": "$s.data.sketch.id",
+    "curves": [
+     {
+      "type": "rectangle",
+      "corner1": [
+       0,
+       0
+      ],
+      "corner2": [
+       100,
+       80
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "call": "nx_finish_sketch",
+   "setup": true,
+   "args": {
+    "sketch": "$s.data.sketch.id"
+   }
+  },
+  {
+   "call": "nx_create_sheet_metal_feature",
+   "setup": true,
+   "save": "tab",
+   "args": {
+    "operation": "tab",
+    "parameters": {
+     "section": "$s.data.sketch.id",
+     "thickness": 2
+    }
+   }
+  },
+  {
+   "call": "nx_find_geometry",
+   "setup": true,
+   "save": "e1",
+   "args": {
+    "owner": "$tab.data.body.id",
+    "kind": "edge",
+    "near": [
+     50,
+     0,
+     0
+    ],
+    "limit": 1
+   }
+  },
+  {
+   "call": "nx_create_detailed_flange",
+   "save": "f",
+   "args": {
+    "edge": "$e1.data.items.0.id",
+    "length": 20,
+    "inset": "material_outside"
+   },
+   "expect": {
+    "mutation_outcome": "committed",
+    "data.bend_count": 1,
+    "data.span": {
+     "close": [
+      0,
+      100
+     ],
+     "tol": 1e-06
+    },
+    "data.setback": {
+     "close": 3,
+     "tol": 1e-06
+    },
+    "data.flat_length": {
+     "close": 17,
+     "tol": 1e-06
+    },
+    "data.volume": {
+     "close": 20056.63706143592,
+     "tol": 1e-06
+    }
+   }
+  },
+  {
+   "call": "nx_measure_bounds",
+   "args": {
+    "bodies": [
+     "$tab.data.body.id"
+    ],
+    "precision": "exact"
+   },
+   "expect": {
+    "data.min": {
+     "close": [
+      0,
+      -2,
+      -2
+     ],
+     "tol": 1e-06
+    },
+    "data.max": {
+     "close": [
+      100,
+      80,
+      20
+     ],
+     "tol": 1e-06
+    }
+   }
+  },
+  {
+   "call": "nx_find_geometry",
+   "setup": true,
+   "save": "e2",
+   "args": {
+    "owner": "$tab.data.body.id",
+    "kind": "edge",
+    "near": [
+     50,
+     80,
+     0
+    ],
+    "limit": 1
+   }
+  },
+  {
+   "call": "nx_create_detailed_flange",
+   "intent": "Acceptance: above 90 degrees tangent measures from the line that touches the outer bend (r + t before the bend's end), and that line lies on the old edge: the bend starts r + t inside it",
+   "args": {
+    "edge": "$e2.data.items.0.id",
+    "length": 30,
+    "angle": 120,
+    "radius": 4,
+    "length_from": "tangent"
+   },
+   "expect": {
+    "mutation_outcome": "committed",
+    "data.bend_count": 2,
+    "data.span": {
+     "close": [
+      0,
+      100
+     ],
+     "tol": 1e-06
+    },
+    "data.flat_length": {
+     "close": 24,
+     "tol": 1e-06
+    },
+    "data.setback": {
+     "close": 6,
+     "tol": 1e-06
+    },
+    "data.bend.angle": {
+     "close": 120,
+     "tol": 1e-06
+    }
+   }
+  }
+ ]
+}

@@ -24,6 +24,7 @@ from nx_mcp.core import marks as undo_marks
 from nx_mcp.core.errors import fail
 from nx_mcp.core.receipts import OperationStore
 from nx_mcp.core.references import PREFIX, Counter, References, Row
+from nx_mcp.core.target import cae_shown
 from nx_mcp.core.tx import Services
 from nx_mcp.kit import bodies as kit_bodies
 from nx_mcp.kit import builders, display, drawing, expr, units
@@ -60,6 +61,7 @@ _ANNOTATION_GROUPS = (
     "Datums",
     "Fcfs",
     "DraftingDatumTargets",
+    "DatumTargets",  # PMI datum targets
     "DraftingImages",
     "IdSymbols",
     "PartsLists",
@@ -68,6 +70,7 @@ _ANNOTATION_GROUPS = (
     "TableSections",
     "Centerlines",
     "DraftingSurfaceFinishSymbol",
+    "PmiSurfaceFinishSymbol",
     "Welds",
     "Hatches",  # crosshatches and area fills
     "IntersectionSymbols",
@@ -114,8 +117,17 @@ def _table_tags(part, uf) -> tuple[set, set]:
     return owners | (sections - inner) | blocks, inner
 
 
+def _pmi_sections(part) -> list:
+    """The PMI (lightweight) sections of ``part``; [] when NX cannot enumerate them."""
+    with contextlib.suppress(Exception):
+        return list(
+            getattr(getattr(part, "PmiManager", None), "PmiLightweightSections", None) or []
+        )
+    return []
+
+
 def part_annotations(part) -> list:
-    """Notes, labels, GD&T, tables, title blocks... of ``part``, one per tag."""
+    """Notes, labels, GD&T, tables, title blocks, PMI sections... of ``part``, one per tag."""
     values = [*getattr(part, "Notes", []), *getattr(part, "Labels", [])]
     with contextlib.suppress(Exception):  # drafting GD&T frames and datum symbols (NX 2406)
         values.extend(getattr(part, "Gdts", None) or [])
@@ -125,6 +137,7 @@ def part_annotations(part) -> list:
             with contextlib.suppress(Exception):  # A collection this NX build cannot enumerate.
                 values.extend(getattr(group, name, None) or [])
     values.extend(getattr(getattr(part, "DraftingManager", None), "TitleBlocks", []))
+    values.extend(_pmi_sections(part))
     return list({int(obj.Tag): obj for obj in values}.values())
 
 
@@ -186,6 +199,7 @@ class NXServices(Services):
         self._retired: dict = {}
         # Registry handle -> (journal id, NX name) when registered (fast snapshots).
         self._names: dict[str, tuple[str, str]] = {}
+        self._refusals: dict[str, list[str]] = {}  # part key -> :meth:`note_refusal`
         state = Path(workspace.root) / ".nx-mcp" / "refs.json"
         live = Path(workspace.root) / ".nx-mcp" / "refs-live.json"  # across a host reload
         self.references = References(self, Counter(state), live_path=live)
@@ -205,7 +219,12 @@ class NXServices(Services):
         """The part a read is bound to (gate 4s), else NX's work part."""
         if self.bound is not None:
             return self.bound
-        return getattr(self.session.Parts, "Work", None)
+        try:
+            return getattr(self.session.Parts, "Work", None)
+        except Exception:
+            if cae_shown(self) is None:
+                raise
+            return None  # a FEM or SIM part in front: there is no .prt work part
 
     def switch(self, part, mode: str, *, application: str | None = None):
         """Gate 4s: make ``part`` the work part (``work``) or the displayed part
@@ -518,12 +537,16 @@ class NXServices(Services):
         with contextlib.suppress(Exception):
             uf = self.uf
         tables, inner = _table_tags(part, uf)
+        # NX derives a PMI section from its dynamic section: one object, an annotation.
+        pmi_sections = _tags(_pmi_sections(part))
         known = self._snapshot_rows(part)
         snap = {}
         for kind, values in groups:
             for v in values:
                 tag = int(v.Tag)
                 if kind == "annotation" and tag in inner:
+                    continue
+                if kind == "section" and tag in pmi_sections:
                     continue
                 snap[(kind, tag)] = known(v, kind, tag)
         for (kind, tag), entry in snap.items():
@@ -605,10 +628,15 @@ class NXServices(Services):
         sketch is active NX does not update features, so a sketch created right after a
         rolled-back call kept the old error and failed once: the sketch is then
         deactivated with a model update and activated again before the errors are read.
-        A real error survives the update and still fails the call.
+        A real error survives the update and still fails the call. The update itself can
+        fail and leave the old message (NX cannot recompute a lattice filter, refused call
+        before it or not): only then is an error with exactly the text of an earlier refused
+        call on this part (:meth:`note_refusal`) that message, and only a result warning
+        (``kernel.new_alerts``). NX shows it until the feature is made current again
+        while later ones exist.
         """
-        self._drop_inherited_errors(part, before, mark)
-        failed = self._new_feature_errors(part, before)
+        updated = self._drop_inherited_errors(part, before)
+        failed = self._new_feature_errors(part, before, updated)
         sketch = None
         with contextlib.suppress(Exception):
             sketch = self.session.ActiveSketch
@@ -619,8 +647,8 @@ class NXServices(Services):
             except Exception:
                 return failed  # the update itself failed: report the errors as they are
             try:
-                self._drop_inherited_errors(part, before, mark)
-                failed = self._new_feature_errors(part, before)
+                updated = self._drop_inherited_errors(part, before)
+                failed = self._new_feature_errors(part, before, updated)
             finally:
                 sketch.Activate(reorient)
         return failed
@@ -634,17 +662,20 @@ class NXServices(Services):
         except Exception:
             return False
 
-    def _drop_inherited_errors(self, part, before: dict, mark) -> None:
+    def _drop_inherited_errors(self, part, before: dict) -> bool:
         """Update new features that report errors once, dropping inherited messages.
 
         NX 2406 keeps the error of a rolled-back feature and attaches it to the next
         feature created under the same name (for example CHAMFER(3)), although that
         feature built fine. Updating the feature drops the stale message; a real error
-        remains.
+        remains. The update has its own mark: when it fails, NX undoes back to the mark
+        it was given ("Update undo happened"), which with the call's mark took away
+        everything the call had made. Returns whether NX made the update: a message left
+        after it is the feature's own.
         """
         manager = getattr(self.session, "UpdateManager", None)
         if manager is None or not hasattr(manager, "LogForUpdate"):
-            return
+            return False
         with contextlib.suppress(Exception):
             new = [
                 f
@@ -653,18 +684,39 @@ class NXServices(Services):
                 and list(getattr(f, "GetFeatureErrorMessages", list)())
             ]
             if new:
-                for feature in new:
-                    manager.LogForUpdate(feature)
-                manager.DoUpdate(mark)
+                own = self.set_mark("NX MCP: drop inherited errors", visible=False)
+                try:
+                    for feature in new:
+                        manager.LogForUpdate(feature)
+                    manager.DoUpdate(own)
+                finally:
+                    with contextlib.suppress(Exception):
+                        self.delete_mark(own)
+            return True
+        return False
 
-    def _new_feature_errors(self, part, before: dict) -> list:
+    _REFUSALS_KEPT = 20  # per part, the oldest dropped first
+
+    def note_refusal(self, part, message: str) -> None:
+        if part is not None and message:
+            with contextlib.suppress(Exception):
+                kept = self._refusals.setdefault(self.part_key(part), [])
+                kept.append(message.strip())
+                del kept[: -self._REFUSALS_KEPT]
+
+    def _new_feature_errors(self, part, before: dict, updated: bool) -> list:
         failed = []
+        refused: list = []
+        if not updated:
+            with contextlib.suppress(Exception):
+                refused = self._refusals.get(self.part_key(part), [])
         for feature in part.Features:
             if ("feature", int(feature.Tag)) in before:
                 continue
             messages = []
             with contextlib.suppress(Exception):
                 messages = [str(m) for m in feature.GetFeatureErrorMessages()]
+            messages = [m for m in messages if m.strip() not in refused]
             if messages:
                 failed.append(
                     {"feature": _name(feature, "Feature"), "message": "; ".join(messages)}
@@ -885,6 +937,7 @@ class NXServices(Services):
             self.objects.invalidate_part(key)
             self.owned_parts.pop(key, None)
             self.granted_parts.pop(key, None)
+            self._refusals.pop(key, None)
         for tag, generation in list(self._generations.items()):
             if any(key.endswith("_" + generation) for key in keys):
                 self._generations.pop(tag, None)

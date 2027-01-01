@@ -209,7 +209,12 @@ RETRY_VALUES = frozenset(
 # 949895 license feature not available).
 LICENSE_ERROR_CODES = frozenset({948801, 949895})
 # NX messages of a license refusal raised under another code (a module or token checkout).
-LICENSE_ERROR_TEXT = ("license error", "not enough tokens", "license feature is not available")
+LICENSE_ERROR_TEXT = (
+    "license error",
+    "not enough tokens",
+    "license feature is not available",
+    "nor nx motion license is available",
+)
 # A license feature NX names in a refusal ('feature "nx_sheet_metal"', "feature: drafting",
 # "feature nx_freeform_1"): quoted, after a colon, or an unquoted name with an underscore.
 # NX 2406's 948801 text names none ("its token feature does not exist").
@@ -243,13 +248,18 @@ KNOWN_NX_CODES: dict[int, tuple[str, str]] = {
         "NX_INVALID_ARGUMENT",
         "An expression name starts with a letter or '_' and holds letters, digits and '_'",
     ),
+    674132: (  # "Cannot create a closed curve."
+        "NX_INVALID_ARGUMENT",
+        "These inputs do not close into a loop: omit closed",
+    ),
     1720003: (  # "Sketch already exists with specified name"
         "NX_ALREADY_EXISTS",
         "Choose a name no sketch of the part has (nx_list_objects kind 'sketch')",
     ),
     1405072: (  # "The view is not located on the drawing."
         "NX_INVALID_ARGUMENT",
-        "Place the view on the sheet: a position from [0, 0] to the sheet size, sheet units",
+        "Place the view on the sheet, in the sheet's own units (an A size is in mm, also in an "
+        "inch part). A projected view lines up with its parent: move the parent onto the sheet",
     ),
     3270008: (  # "The specified string contains a syntax error"
         "NX_INVALID_FORMULA",
