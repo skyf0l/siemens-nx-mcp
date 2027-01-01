@@ -1,0 +1,326 @@
+{
+ "covers": {
+  "nx_create_standard_views": []
+ },
+ "fixture": null,
+ "part": "new",
+ "steps": [
+  {
+   "call": "nx_create_part",
+   "setup": true,
+   "args": {
+    "path": "$part",
+    "units": "mm"
+   }
+  },
+  {
+   "call": "nx_create_sketch",
+   "setup": true,
+   "save": "sk",
+   "args": {
+    "placement": {
+     "principal": "xy"
+    }
+   }
+  },
+  {
+   "call": "nx_create_sketch_curves",
+   "setup": true,
+   "args": {
+    "sketch": "$sk.data.sketch.id",
+    "curves": [
+     {
+      "type": "rectangle",
+      "corner1": [
+       0,
+       0
+      ],
+      "corner2": [
+       80,
+       50
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "call": "nx_finish_sketch",
+   "setup": true,
+   "args": {
+    "sketch": "$sk.data.sketch.id"
+   }
+  },
+  {
+   "call": "nx_create_extrude",
+   "setup": true,
+   "args": {
+    "sketch": "$sk.data.sketch.id",
+    "end": {
+     "type": "distance",
+     "value": 20
+    }
+   }
+  },
+  {
+   "call": "nx_create_drawing_sheet",
+   "setup": true,
+   "save": "s3",
+   "args": {
+    "name": "THIRD",
+    "size": "a3",
+    "projection": "third_angle"
+   }
+  },
+  {
+   "call": "nx_create_standard_views",
+   "args": {
+    "sheet": "$s3.data.sheet.id"
+   },
+   "intent": "Acceptance: 80 x 50 x 20 at 2:1 needs 389.25 x 224.20 of the 390 x 267 area; the next scale 5:1 does not fit",
+   "expect": {
+    "mutation_outcome": "committed",
+    "data.scale": {
+     "close": 2,
+     "tol": 1e-09
+    },
+    "data.scale_text": "2:1",
+    "data.views": {
+     "count": 4
+    },
+    "data.area": {
+     "close": [
+      15,
+      15,
+      405,
+      282
+     ],
+     "tol": 1e-06
+    },
+    "data.views.0.orientation": "front",
+    "data.views.0.bounds": {
+     "close": [
+      15.376118,
+      36.397791,
+      188.076118,
+      89.097791
+     ],
+     "tol": 0.001
+    },
+    "data.views.1.orientation": "top",
+    "data.views.1.bounds": {
+     "close": [
+      15.376118,
+      109.097791,
+      188.076118,
+      221.797791
+     ],
+     "tol": 0.001
+    },
+    "data.views.2.orientation": "right",
+    "data.views.2.bounds": {
+     "close": [
+      208.076118,
+      36.397791,
+      320.776118,
+      89.097791
+     ],
+     "tol": 0.001
+    },
+    "data.views.3.orientation": "isometric",
+    "data.views.3.bounds": {
+     "close": [
+      208.076118,
+      109.097791,
+      404.623882,
+      260.602209
+     ],
+     "tol": 0.001
+    },
+    "data.bounds": {
+     "close": [
+      15.376118,
+      36.397791,
+      404.623882,
+      260.602209
+     ],
+     "tol": 0.001
+    },
+    "warnings": {
+     "count": 0
+    }
+   }
+  },
+  {
+   "call": "nx_create_drawing_sheet",
+   "setup": true,
+   "save": "s1",
+   "args": {
+    "name": "FIRST",
+    "size": "a3",
+    "projection": "first_angle"
+   }
+  },
+  {
+   "call": "nx_create_standard_views",
+   "args": {
+    "sheet": "$s1.data.sheet.id",
+    "scale": "1:1",
+    "gap": 30,
+    "isometric": false
+   },
+   "intent": "Acceptance: first angle: the top view lies below the front view, the right view on its left",
+   "expect": {
+    "data.scale": {
+     "close": 1,
+     "tol": 1e-09
+    },
+    "data.views": {
+     "count": 3
+    },
+    "data.views.0.bounds": {
+     "close": [
+      210.0,
+      178.5,
+      302.7,
+      211.2
+     ],
+     "tol": 0.001
+    },
+    "data.views.1.orientation": "top",
+    "data.views.1.bounds": {
+     "close": [
+      210.0,
+      85.8,
+      302.7,
+      148.5
+     ],
+     "tol": 0.001
+    },
+    "data.views.2.orientation": "right",
+    "data.views.2.bounds": {
+     "close": [
+      117.3,
+      178.5,
+      180.0,
+      211.2
+     ],
+     "tol": 0.001
+    }
+   }
+  },
+  {
+   "call": "nx_create_standard_views",
+   "args": {
+    "sheet": "$s1.data.sheet.id",
+    "scale": "5:1"
+   },
+   "expect": {
+    "error.code": "NX_INVALID_ARGUMENT",
+    "error.field": "/scale",
+    "mutation_outcome": "not_started",
+    "error.details.largest": {
+     "close": 2,
+     "tol": 1e-09
+    },
+    "error.hint": {
+     "contains": "2:1"
+    }
+   }
+  },
+  {
+   "call": "nx_create_standard_views",
+   "args": {
+    "sheet": "$s1.data.sheet.id",
+    "area": [
+     0,
+     0,
+     500,
+     200
+    ]
+   },
+   "expect": {
+    "error.code": "NX_INVALID_ARGUMENT",
+    "error.field": "/area",
+    "mutation_outcome": "not_started"
+   }
+  },
+  {
+   "call": "nx_create_standard_views",
+   "args": {
+    "sheet": "$s1.data.sheet.id",
+    "projected": [
+     "top",
+     "top"
+    ]
+   },
+   "expect": {
+    "error.code": "NX_INVALID_ARGUMENT",
+    "mutation_outcome": "not_started"
+   }
+  },
+  {
+   "call": "nx_create_part",
+   "setup": true,
+   "args": {
+    "path": "$run/two_bodies.prt",
+    "units": "mm"
+   }
+  },
+  {
+   "call": "nx_create_primitive",
+   "setup": true,
+   "args": {
+    "shape": "block",
+    "origin": [
+     0,
+     0,
+     0
+    ],
+    "length": 20,
+    "width": 20,
+    "height": 20,
+    "part": "two_bodies"
+   }
+  },
+  {
+   "call": "nx_create_primitive",
+   "setup": true,
+   "args": {
+    "shape": "block",
+    "origin": [
+     50,
+     0,
+     0
+    ],
+    "length": 20,
+    "width": 20,
+    "height": 20,
+    "part": "two_bodies"
+   }
+  },
+  {
+   "call": "nx_create_drawing_sheet",
+   "setup": true,
+   "save": "two",
+   "args": {
+    "name": "TWO",
+    "size": "a3",
+    "projection": "third_angle",
+    "part": "two_bodies"
+   }
+  },
+  {
+   "call": "nx_create_standard_views",
+   "args": {
+    "sheet": "$two.data.sheet.id",
+    "part": "two_bodies"
+   },
+   "intent": "Acceptance: a part of two bodies is refused before NX makes a view",
+   "expect": {
+    "error.code": "NX_UNSUPPORTED_OPTION",
+    "error.details.bodies": 2,
+    "mutation_outcome": "not_started"
+   }
+  }
+ ]
+}

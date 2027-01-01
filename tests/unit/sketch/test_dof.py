@@ -151,6 +151,22 @@ def test_circle_relations(kind, dof_after):
     assert analysed(nx, sk)["dof"] == dof_after
 
 
+def test_a_tangent_at_a_joint_counts():
+    """A slot of joined tangent lines and arcs: 18 values, 4 joints of 2, 4 tangencies,
+    so two centers and two radii are left."""
+    nx = sketch_nx()
+    sk = nx.sketch()
+    low, high = nx.line(sk, (0, -5), (30, -5)), nx.line(sk, (30, 5), (0, 5))
+    right, left = nx.arc(sk, (30, 0), 5, 270, 450), nx.arc(sk, (0, 0), 5, 90, 270)
+    ring = [(low, right), (right, high), (high, left), (left, low)]
+    for a, b in ring:
+        con(sk, CT.Coincident, (a, "EndVertex"), (b, "StartVertex"))
+    assert analysed(nx, sk)["dof"] == 10
+    for a, b in ring:
+        con(sk, CT.Tangent, (a, "NotSet"), (b, "NotSet"))
+    assert analysed(nx, sk)["dof"] == 6
+
+
 def test_line_tangent_to_circle_and_angle_dimension():
     nx = sketch_nx()
     sk = nx.sketch()

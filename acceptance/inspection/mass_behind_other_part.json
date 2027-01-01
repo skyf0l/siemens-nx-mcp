@@ -1,0 +1,84 @@
+{
+ "covers": {
+  "nx_measure_mass": []
+ },
+ "part": null,
+ "fixture": null,
+ "steps": [
+  {
+   "call": "nx_create_part",
+   "setup": true,
+   "args": {
+    "path": "$run/wcs/shown.prt",
+    "units": "mm",
+    "display": true
+   }
+  },
+  {
+   "call": "nx_set_wcs",
+   "setup": true,
+   "args": {
+    "part": "shown",
+    "origin": [
+     50,
+     0,
+     0
+    ]
+   }
+  },
+  {
+   "call": "nx_create_part",
+   "setup": true,
+   "args": {
+    "path": "$run/wcs/behind.prt",
+    "units": "in",
+    "display": false
+   }
+  },
+  {
+   "call": "nx_create_primitive",
+   "save": "b",
+   "intent": "An inch block behind an mm part whose WCS lies at x = 50 mm: its read-back uses the centroid",
+   "args": {
+    "part": "behind",
+    "shape": "block",
+    "origin": [
+     0,
+     0,
+     0
+    ],
+    "length": 2,
+    "width": 2,
+    "height": 4
+   },
+   "expect": {
+    "mutation_outcome": "committed",
+    "part.file": "behind.prt",
+    "data.volume": {
+     "close": 16,
+     "tol": 1e-06
+    }
+   }
+  },
+  {
+   "call": "nx_measure_mass",
+   "intent": "Acceptance: the centre of gravity is absolute, in the block's own inches",
+   "args": {
+    "part": "behind",
+    "bodies": [
+     "$b.data.bodies.0.id"
+    ]
+   },
+   "expect": {
+    "data.center_of_gravity": {
+     "close": [
+      1,
+      1,
+      2
+     ],
+     "tol": 1e-05
+    }
+   }
+  }
+ ]
+}

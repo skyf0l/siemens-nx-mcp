@@ -1,0 +1,62 @@
+{
+  "format": 2,
+  "scenario": "acceptance/freeform/facet_import.json",
+  "scenario_sha256": "ebfba9fefa2e64ab38429f3ffbc0f69643039e24933bacb1666d6a5480fe6aff",
+  "domain": "freeform",
+  "covers": {
+    "nx_import_mesh": []
+  },
+  "nx_version": "v2406",
+  "nx_build": "2406.9160",
+  "sources": {
+    "nx_import_mesh": "6223c1feee7a20358244ab2a47def23312859db76348e5828ca48c661105bdf4"
+  },
+  "recorded": "2027-01-01T02:55:01Z",
+  "passed": true,
+  "checks": 20,
+  "failed_checks": 0,
+  "steps": [
+    {
+      "index": 1,
+      "call": "nx_create_part",
+      "setup": true,
+      "passed": true,
+      "checks": 0
+    },
+    {
+      "index": 2,
+      "call": "nx_upload_file",
+      "setup": true,
+      "passed": true,
+      "checks": 0
+    },
+    {
+      "index": 3,
+      "call": "nx_import_mesh",
+      "setup": false,
+      "passed": true,
+      "checks": 3
+    },
+    {
+      "index": 4,
+      "call": "nx_import_mesh",
+      "setup": false,
+      "passed": true,
+      "checks": 10
+    },
+    {
+      "index": 5,
+      "call": "nx_import_mesh",
+      "setup": false,
+      "passed": true,
+      "checks": 3
+    },
+    {
+      "index": 6,
+      "call": "nx_import_mesh",
+      "setup": false,
+      "passed": true,
+      "checks": 4
+    }
+  ]
+}

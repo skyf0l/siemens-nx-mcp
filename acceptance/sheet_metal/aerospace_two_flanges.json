@@ -1,0 +1,341 @@
+{
+ "covers": {
+  "nx_create_aerospace_flange": [
+   "flange",
+   "unform",
+   "reform"
+  ]
+ },
+ "part": "new",
+ "steps": [
+  {
+   "call": "nx_create_part",
+   "setup": true,
+   "args": {
+    "path": "$part",
+    "units": "mm"
+   }
+  },
+  {
+   "call": "nx_activate_application",
+   "setup": true,
+   "args": {
+    "application": "sheet_metal"
+   }
+  },
+  {
+   "call": "nx_set_sheet_metal_defaults",
+   "setup": true,
+   "args": {
+    "thickness": 2,
+    "bend_radius": 3,
+    "neutral_factor": 0.33
+   }
+  },
+  {
+   "call": "nx_create_sketch",
+   "setup": true,
+   "save": "s",
+   "args": {
+    "placement": {
+     "principal": "xy"
+    }
+   }
+  },
+  {
+   "call": "nx_create_sketch_curves",
+   "setup": true,
+   "args": {
+    "sketch": "$s.data.sketch.id",
+    "curves": [
+     {
+      "type": "rectangle",
+      "corner1": [
+       0,
+       0
+      ],
+      "corner2": [
+       100,
+       80
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "call": "nx_finish_sketch",
+   "setup": true,
+   "args": {
+    "sketch": "$s.data.sketch.id"
+   }
+  },
+  {
+   "call": "nx_create_sheet_metal_feature",
+   "setup": true,
+   "save": "tab",
+   "args": {
+    "operation": "tab",
+    "parameters": {
+     "section": "$s.data.sketch.id",
+     "thickness": 2
+    }
+   }
+  },
+  {
+   "call": "nx_find_geometry",
+   "setup": true,
+   "save": "w1",
+   "args": {
+    "owner": "$tab.data.body.id",
+    "kind": "face",
+    "near": [
+     50,
+     40,
+     0
+    ],
+    "limit": 1,
+    "geometry_type": "plane"
+   }
+  },
+  {
+   "call": "nx_find_geometry",
+   "setup": true,
+   "save": "e1",
+   "args": {
+    "owner": "$tab.data.body.id",
+    "kind": "edge",
+    "near": [
+     50,
+     0,
+     0
+    ],
+    "limit": 1
+   }
+  },
+  {
+   "call": "nx_create_aerospace_flange",
+   "args": {
+    "operation": "flange",
+    "base": "$w1.data.items.0.id",
+    "edges": [
+     "$e1.data.items.0.id"
+    ],
+    "length": 20,
+    "radius": 3
+   },
+   "expect": {
+    "mutation_outcome": "committed",
+    "data.height": {
+     "close": 22,
+     "tol": 1e-06
+    },
+    "data.volume": {
+     "close": 19656.63706143592,
+     "tol": 1e-06
+    },
+    "warnings": {
+     "count": 0
+    }
+   }
+  },
+  {
+   "call": "nx_find_geometry",
+   "setup": true,
+   "save": "w2",
+   "args": {
+    "owner": "$tab.data.body.id",
+    "kind": "face",
+    "near": [
+     50,
+     40,
+     0
+    ],
+    "limit": 1,
+    "geometry_type": "plane"
+   }
+  },
+  {
+   "call": "nx_find_geometry",
+   "setup": true,
+   "save": "e2",
+   "args": {
+    "owner": "$tab.data.body.id",
+    "kind": "edge",
+    "near": [
+     50,
+     80,
+     0
+    ],
+    "limit": 1
+   }
+  },
+  {
+   "call": "nx_create_aerospace_flange",
+   "args": {
+    "operation": "flange",
+    "base": "$w2.data.items.0.id",
+    "edges": [
+     "$e2.data.items.0.id"
+    ],
+    "length": 20,
+    "radius": 3
+   },
+   "expect": {
+    "mutation_outcome": "committed",
+    "data.height_before": {
+     "close": 22,
+     "tol": 1e-06
+    },
+    "data.height": {
+     "close": 22,
+     "tol": 1e-06
+    },
+    "data.volume": {
+     "close": 23313.274122871837,
+     "tol": 1e-06
+    },
+    "warnings": {
+     "count": 0
+    }
+   }
+  },
+  {
+   "call": "nx_find_geometry",
+   "setup": true,
+   "save": "w3",
+   "args": {
+    "owner": "$tab.data.body.id",
+    "kind": "face",
+    "near": [
+     50,
+     40,
+     0
+    ],
+    "limit": 1,
+    "geometry_type": "plane"
+   }
+  },
+  {
+   "call": "nx_find_geometry",
+   "setup": true,
+   "save": "b3",
+   "args": {
+    "owner": "$tab.data.body.id",
+    "kind": "face",
+    "near": [
+     50,
+     2.8786796564,
+     0.8786796564
+    ],
+    "limit": 1,
+    "geometry_type": "cylinder"
+   }
+  },
+  {
+   "call": "nx_create_aerospace_flange",
+   "intent": "Acceptance: the other flange keeps the body 22 high; the flat bend is pi/2 (3 + 0.33 x 2) long",
+   "args": {
+    "operation": "unform",
+    "base": "$w3.data.items.0.id",
+    "faces": [
+     "$b3.data.items.0.id"
+    ]
+   },
+   "expect": {
+    "mutation_outcome": "committed",
+    "data.height_before": {
+     "close": 22,
+     "tol": 1e-06
+    },
+    "data.height": {
+     "close": 22,
+     "tol": 1e-06
+    },
+    "data.flat": false,
+    "data.volume": {
+     "close": 23206.459972649784,
+     "tol": 0.01
+    }
+   }
+  },
+  {
+   "call": "nx_get_sheet_metal",
+   "args": {},
+   "expect": {
+    "data.items.0.bends": {
+     "count": 2,
+     "contains": {
+      "state": "flat"
+     }
+    }
+   }
+  },
+  {
+   "call": "nx_find_geometry",
+   "setup": true,
+   "save": "w4",
+   "args": {
+    "owner": "$tab.data.body.id",
+    "kind": "face",
+    "near": [
+     50,
+     40,
+     0
+    ],
+    "limit": 1,
+    "geometry_type": "plane"
+   }
+  },
+  {
+   "call": "nx_find_geometry",
+   "setup": true,
+   "save": "b4",
+   "args": {
+    "owner": "$tab.data.body.id",
+    "kind": "face",
+    "near": [
+     50,
+     2,
+     0
+    ],
+    "limit": 1,
+    "geometry_type": "plane"
+   }
+  },
+  {
+   "call": "nx_create_aerospace_flange",
+   "intent": "Acceptance: bent again beside the flange that stayed",
+   "args": {
+    "operation": "reform",
+    "base": "$w4.data.items.0.id",
+    "faces": [
+     "$b4.data.items.0.id"
+    ]
+   },
+   "expect": {
+    "mutation_outcome": "committed",
+    "data.height_before": {
+     "close": 22,
+     "tol": 1e-06
+    },
+    "data.height": {
+     "close": 22,
+     "tol": 1e-06
+    },
+    "data.flat": false,
+    "data.volume": {
+     "close": 23313.274122871837,
+     "tol": 0.01
+    }
+   }
+  },
+  {
+   "call": "nx_get_sheet_metal",
+   "args": {},
+   "expect": {
+    "data.items.0.bends.0.state": "bent",
+    "data.items.0.bends.1.state": "bent"
+   }
+  }
+ ]
+}

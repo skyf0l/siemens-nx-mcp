@@ -1,0 +1,621 @@
+{
+ "covers": {
+  "nx_edit_lattice": [
+   "trim",
+   "thickness",
+   "filter",
+   "connect",
+   "connect_dangling"
+  ]
+ },
+ "fixture": null,
+ "part": "new",
+ "steps": [
+  {
+   "call": "nx_create_part",
+   "setup": true,
+   "args": {
+    "path": "$part",
+    "units": "mm"
+   }
+  },
+  {
+   "call": "nx_create_primitive",
+   "setup": true,
+   "save": "ca",
+   "args": {
+    "shape": "block",
+    "origin": [
+     0,
+     0,
+     0
+    ],
+    "length": 40,
+    "width": 40,
+    "height": 40
+   }
+  },
+  {
+   "call": "nx_create_lattice",
+   "setup": true,
+   "save": "a",
+   "args": {
+    "kind": "fill",
+    "bodies": [
+     "$ca.data.bodies.0.id"
+    ],
+    "cell_size": 10,
+    "rod_diameter": 1.5,
+    "origin": [
+     0,
+     0,
+     0
+    ]
+   }
+  },
+  {
+   "call": "nx_create_primitive",
+   "setup": true,
+   "save": "x",
+   "args": {
+    "shape": "block",
+    "origin": [
+     -10,
+     -10,
+     -10
+    ],
+    "length": 30,
+    "width": 60,
+    "height": 60
+   }
+  },
+  {
+   "call": "nx_edit_lattice",
+   "save": "t",
+   "args": {
+    "lattices": [
+     "$a.data.bodies.0.id"
+    ],
+    "action": "trim",
+    "boundary": "$x.data.bodies.0.id",
+    "keep": "inside"
+   },
+   "intent": "Acceptance: half of the lattice is left inside the cutter",
+   "expect": {
+    "mutation_outcome": "committed",
+    "data.volume": {
+     "close": 4160,
+     "tol": 2560
+    },
+    "data.measured_rod_diameter": {
+     "close": 1.5,
+     "tol": 0.5
+    }
+   }
+  },
+  {
+   "call": "nx_measure_bounds",
+   "args": {
+    "bodies": [
+     "$t.data.bodies.0.id"
+    ]
+   },
+   "intent": "Acceptance: nothing past the cutter but a round rod end",
+   "expect": {
+    "data.min.0": {
+     "close": 0,
+     "tol": 0.8
+    },
+    "data.max.0": {
+     "close": 20,
+     "tol": 0.8
+    }
+   }
+  },
+  {
+   "call": "nx_create_primitive",
+   "setup": true,
+   "save": "ce",
+   "args": {
+    "shape": "block",
+    "origin": [
+     100,
+     0,
+     0
+    ],
+    "length": 40,
+    "width": 40,
+    "height": 40
+   }
+  },
+  {
+   "call": "nx_create_lattice",
+   "setup": true,
+   "save": "e",
+   "args": {
+    "kind": "fill",
+    "bodies": [
+     "$ce.data.bodies.0.id"
+    ],
+    "cell_size": 10,
+    "rod_diameter": 1.5,
+    "origin": [
+     100,
+     0,
+     0
+    ]
+   }
+  },
+  {
+   "call": "nx_edit_lattice",
+   "save": "th",
+   "args": {
+    "lattices": [
+     "$e.data.bodies.0.id"
+    ],
+    "action": "thickness",
+    "rod_diameter": 1
+   },
+   "intent": "Acceptance: rods of 1 instead of 1.5: at most (1/1.5)^2 and a little of the volume",
+   "expect": {
+    "data.measured_rod_diameter": {
+     "close": 1,
+     "tol": 0.35
+    },
+    "data.volume": {
+     "close": 3700,
+     "tol": 2300
+    }
+   }
+  },
+  {
+   "call": "nx_create_primitive",
+   "setup": true,
+   "save": "cf",
+   "args": {
+    "shape": "block",
+    "origin": [
+     200,
+     0,
+     0
+    ],
+    "length": 40,
+    "width": 40,
+    "height": 40
+   }
+  },
+  {
+   "call": "nx_create_lattice",
+   "setup": true,
+   "save": "f",
+   "args": {
+    "kind": "fill",
+    "bodies": [
+     "$cf.data.bodies.0.id"
+    ],
+    "cell_size": 10,
+    "rod_diameter": 1.5,
+    "origin": [
+     200,
+     0,
+     0
+    ]
+   }
+  },
+  {
+   "call": "nx_edit_lattice",
+   "save": "fl",
+   "args": {
+    "lattices": [
+     "$f.data.bodies.0.id"
+    ],
+    "action": "filter",
+    "min_angle": 40
+   },
+   "intent": "Acceptance: the cell's flattest rods, 35 degrees off the XY plane, go; those at 45 stay, as five separate layers",
+   "expect": {
+    "mutation_outcome": "committed",
+    "data.volume": {
+     "close": 3398,
+     "tol": 100
+    },
+    "data.bodies": {
+     "count": 5
+    }
+   }
+  },
+  {
+   "call": "nx_create_primitive",
+   "setup": true,
+   "save": "ci",
+   "args": {
+    "shape": "block",
+    "origin": [
+     200,
+     100,
+     0
+    ],
+    "length": 20,
+    "width": 20,
+    "height": 20
+   }
+  },
+  {
+   "call": "nx_create_lattice",
+   "setup": true,
+   "save": "i",
+   "args": {
+    "kind": "fill",
+    "bodies": [
+     "$ci.data.bodies.0.id"
+    ],
+    "cell_size": 10,
+    "rod_diameter": 1,
+    "origin": [
+     200,
+     100,
+     0
+    ]
+   }
+  },
+  {
+   "call": "nx_edit_lattice",
+   "save": "sh",
+   "args": {
+    "lattices": [
+     "$i.data.bodies.0.id"
+    ],
+    "action": "filter",
+    "max_length": 12
+   },
+   "intent": "Acceptance: the 14.1 long face diagonals go, the 8.7 long rods stay",
+   "expect": {
+    "mutation_outcome": "committed",
+    "data.volume": {
+     "close": 156.7,
+     "tol": 8
+    },
+    "data.bodies": {
+     "count": 1
+    }
+   }
+  },
+  {
+   "call": "nx_edit_lattice",
+   "args": {
+    "lattices": [
+     "$sh.data.bodies.0.id"
+    ],
+    "action": "connect_dangling",
+    "distance": 15
+   },
+   "intent": "Acceptance: rods left free are joined over at most 15",
+   "expect": {
+    "mutation_outcome": "committed",
+    "data.bodies": {
+     "count": 1
+    }
+   }
+  },
+  {
+   "call": "nx_create_primitive",
+   "setup": true,
+   "save": "cg",
+   "args": {
+    "shape": "block",
+    "origin": [
+     300,
+     0,
+     0
+    ],
+    "length": 40,
+    "width": 40,
+    "height": 40
+   }
+  },
+  {
+   "call": "nx_create_lattice",
+   "setup": true,
+   "save": "g",
+   "args": {
+    "kind": "fill",
+    "bodies": [
+     "$cg.data.bodies.0.id"
+    ],
+    "cell_size": 10,
+    "rod_diameter": 1.5,
+    "origin": [
+     300,
+     0,
+     0
+    ]
+   }
+  },
+  {
+   "call": "nx_create_primitive",
+   "setup": true,
+   "save": "ch",
+   "args": {
+    "shape": "block",
+    "origin": [
+     345,
+     0,
+     0
+    ],
+    "length": 40,
+    "width": 40,
+    "height": 40
+   }
+  },
+  {
+   "call": "nx_create_lattice",
+   "setup": true,
+   "save": "h",
+   "args": {
+    "kind": "fill",
+    "bodies": [
+     "$ch.data.bodies.0.id"
+    ],
+    "cell_size": 10,
+    "rod_diameter": 1.5,
+    "origin": [
+     345,
+     0,
+     0
+    ]
+   }
+  },
+  {
+   "call": "nx_edit_lattice",
+   "args": {
+    "lattices": [
+     "$g.data.bodies.0.id",
+     "$h.data.bodies.0.id"
+    ],
+    "action": "connect",
+    "distance": 8,
+    "rod_diameter": 1.5
+   },
+   "intent": "Acceptance: two lattices 5 apart become one of 85",
+   "expect": {
+    "mutation_outcome": "committed",
+    "data.volume": {
+     "close": 17000,
+     "tol": 10600
+    }
+   }
+  },
+  {
+   "call": "nx_edit_lattice",
+   "args": {
+    "lattices": [
+     "$e.data.bodies.0.id"
+    ],
+    "action": "filter"
+   },
+   "intent": "Acceptance: a filter needs a rule",
+   "expect": {
+    "error.category": "invalid_argument",
+    "error.field": "/dangling",
+    "mutation_outcome": "not_started"
+   }
+  },
+  {
+   "call": "nx_edit_lattice",
+   "args": {
+    "lattices": [
+     "$e.data.bodies.0.id"
+    ],
+    "action": "connect",
+    "distance": 8
+   },
+   "intent": "Acceptance: connect takes two",
+   "expect": {
+    "error.category": "invalid_argument",
+    "error.field": "/lattices",
+    "mutation_outcome": "not_started"
+   }
+  },
+  {
+   "call": "nx_edit_lattice",
+   "args": {
+    "lattices": [
+     "$f.data.bodies.0.id"
+    ],
+    "action": "filter",
+    "min_angle": 30
+   },
+   "intent": "Acceptance: no rod of this cell is within 30 degrees: NX says so",
+   "expect": {
+    "error.code": "NX_BUILD_FAILED",
+    "error.message": {
+     "contains": "no rods need to be removed"
+    },
+    "mutation_outcome": "rolled_back"
+   }
+  },
+  {
+   "call": "nx_check_model",
+   "args": {},
+   "expect": {
+    "data.errors": 0,
+    "data.warnings": 1,
+    "data.issues.0.message": {
+     "contains": "disconnected lattices"
+    }
+   },
+   "intent": "Acceptance: no error; NX itself warns of the five layers the angle filter left"
+  },
+  {
+   "call": "nx_create_primitive",
+   "setup": true,
+   "save": "cj",
+   "args": {
+    "shape": "block",
+    "origin": [
+     200,
+     200,
+     0
+    ],
+    "length": 40,
+    "width": 40,
+    "height": 40
+   }
+  },
+  {
+   "call": "nx_create_lattice",
+   "setup": true,
+   "save": "j",
+   "args": {
+    "kind": "fill",
+    "bodies": [
+     "$cj.data.bodies.0.id"
+    ],
+    "cell_size": 10,
+    "rod_diameter": 1.5,
+    "origin": [
+     200,
+     200,
+     0
+    ]
+   }
+  },
+  {
+   "call": "nx_edit_lattice",
+   "args": {
+    "lattices": [
+     "$j.data.bodies.0.id"
+    ],
+    "action": "filter",
+    "min_angle": 30
+   },
+   "intent": "Acceptance: a refused filter, rolled back",
+   "expect": {
+    "error.code": "NX_BUILD_FAILED",
+    "error.message": {
+     "contains": "no rods need to be removed"
+    },
+    "mutation_outcome": "rolled_back"
+   }
+  },
+  {
+   "call": "nx_edit_lattice",
+   "args": {
+    "lattices": [
+     "$j.data.bodies.0.id"
+    ],
+    "action": "filter",
+    "min_angle": 40
+   },
+   "intent": "Acceptance: the next filter works, although NX shows the refused one's message on it",
+   "expect": {
+    "mutation_outcome": "committed",
+    "data.volume": {
+     "close": 3398,
+     "tol": 100
+    },
+    "data.bodies": {
+     "count": 5
+    },
+    "warnings": {
+     "contains": {
+      "code": "NX_UPDATE_WARNING"
+     }
+    }
+   }
+  },
+  {
+   "call": "nx_create_primitive",
+   "setup": true,
+   "save": "ck",
+   "args": {
+    "shape": "block",
+    "origin": [
+     300,
+     200,
+     0
+    ],
+    "length": 40,
+    "width": 40,
+    "height": 40
+   }
+  },
+  {
+   "call": "nx_create_lattice",
+   "setup": true,
+   "save": "k",
+   "args": {
+    "kind": "fill",
+    "bodies": [
+     "$ck.data.bodies.0.id"
+    ],
+    "cell_size": 10,
+    "rod_diameter": 1.5,
+    "origin": [
+     300,
+     200,
+     0
+    ]
+   }
+  },
+  {
+   "call": "nx_create_primitive",
+   "setup": true,
+   "save": "y",
+   "args": {
+    "shape": "block",
+    "origin": [
+     290,
+     190,
+     -10
+    ],
+    "length": 80,
+    "width": 80,
+    "height": 80
+   }
+  },
+  {
+   "call": "nx_edit_lattice",
+   "save": "kt",
+   "args": {
+    "lattices": [
+     "$k.data.bodies.0.id"
+    ],
+    "action": "trim",
+    "boundary": "$y.data.bodies.0.id"
+   },
+   "intent": "Acceptance: a boundary around the whole lattice cuts nothing; the half rods on its faces become whole, and a note says so",
+   "expect": {
+    "mutation_outcome": "committed",
+    "data.volume_before": {
+     "close": 5731,
+     "tol": 30
+    },
+    "data.volume": {
+     "close": 6544,
+     "tol": 30
+    },
+    "warnings.0.code": "NX_NOTE"
+   }
+  },
+  {
+   "call": "nx_measure_bounds",
+   "args": {
+    "bodies": [
+     "$kt.data.bodies.0.id"
+    ],
+    "precision": "exact"
+   },
+   "expect": {
+    "data.min.0": {
+     "close": 299.25,
+     "tol": 0.02
+    },
+    "data.max.0": {
+     "close": 340.75,
+     "tol": 0.02
+    }
+   }
+  }
+ ]
+}

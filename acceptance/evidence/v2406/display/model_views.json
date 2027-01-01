@@ -1,0 +1,132 @@
+{
+  "format": 2,
+  "scenario": "acceptance/display/model_views.json",
+  "scenario_sha256": "2b2c81d2edf8b3ffb33268a07d033fa0c11be3d69aff43d2c00c7a94bda41f9a",
+  "domain": "display",
+  "covers": {
+    "nx_list_model_views": [],
+    "nx_edit_model_view": [
+      "save",
+      "show",
+      "rename",
+      "delete"
+    ]
+  },
+  "nx_version": "v2406",
+  "nx_build": "2406.9160",
+  "sources": {
+    "nx_list_model_views": "5d72a0e3e4fa0349747193d61d88a781006bbdd5a8a77eebd345027d542c03fd",
+    "nx_edit_model_view": "5d72a0e3e4fa0349747193d61d88a781006bbdd5a8a77eebd345027d542c03fd"
+  },
+  "recorded": "2026-12-31T15:45:57Z",
+  "passed": true,
+  "checks": 25,
+  "failed_checks": 0,
+  "steps": [
+    {
+      "index": 1,
+      "call": "nx_create_part",
+      "setup": true,
+      "passed": true,
+      "checks": 0
+    },
+    {
+      "index": 2,
+      "call": "nx_create_primitive",
+      "setup": true,
+      "passed": true,
+      "checks": 0
+    },
+    {
+      "index": 3,
+      "call": "nx_set_camera",
+      "setup": true,
+      "passed": true,
+      "checks": 0
+    },
+    {
+      "index": 4,
+      "call": "nx_edit_model_view",
+      "setup": false,
+      "passed": true,
+      "checks": 5
+    },
+    {
+      "index": 5,
+      "call": "nx_list_model_views",
+      "setup": false,
+      "passed": true,
+      "checks": 1
+    },
+    {
+      "index": 6,
+      "call": "nx_set_camera",
+      "setup": true,
+      "passed": true,
+      "checks": 0
+    },
+    {
+      "index": 7,
+      "call": "nx_edit_model_view",
+      "setup": false,
+      "passed": true,
+      "checks": 4
+    },
+    {
+      "index": 8,
+      "call": "nx_get_camera",
+      "setup": false,
+      "passed": true,
+      "checks": 1
+    },
+    {
+      "index": 9,
+      "call": "nx_edit_model_view",
+      "setup": false,
+      "passed": true,
+      "checks": 2
+    },
+    {
+      "index": 10,
+      "call": "nx_undo_operation",
+      "setup": false,
+      "passed": true,
+      "checks": 1
+    },
+    {
+      "index": 11,
+      "call": "nx_get_camera",
+      "setup": false,
+      "passed": true,
+      "checks": 1
+    },
+    {
+      "index": 12,
+      "call": "nx_edit_model_view",
+      "setup": false,
+      "passed": true,
+      "checks": 2
+    },
+    {
+      "index": 13,
+      "call": "nx_edit_model_view",
+      "setup": false,
+      "passed": true,
+      "checks": 3
+    },
+    {
+      "index": 14,
+      "call": "nx_edit_model_view",
+      "setup": false,
+      "passed": true,
+      "checks": 3
+    },
+    {
+      "index": 15,
+      "call": "nx_edit_model_view",
+      "setup": false,
+      "passed": true,
+      "checks": 2
+    }
+  ]
+}

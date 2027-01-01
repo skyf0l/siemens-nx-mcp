@@ -1,0 +1,316 @@
+{
+ "covers": {
+  "nx_analyze_nesting": []
+ },
+ "part": "new",
+ "steps": [
+  {
+   "call": "nx_create_part",
+   "setup": true,
+   "args": {
+    "path": "$part",
+    "units": "mm"
+   }
+  },
+  {
+   "call": "nx_activate_application",
+   "setup": true,
+   "args": {
+    "application": "sheet_metal"
+   }
+  },
+  {
+   "call": "nx_set_sheet_metal_defaults",
+   "setup": true,
+   "args": {
+    "thickness": 2,
+    "bend_radius": 3,
+    "neutral_factor": 0.33
+   }
+  },
+  {
+   "call": "nx_create_sketch",
+   "setup": true,
+   "save": "s",
+   "args": {
+    "placement": {
+     "principal": "xy"
+    }
+   }
+  },
+  {
+   "call": "nx_create_sketch_curves",
+   "setup": true,
+   "args": {
+    "sketch": "$s.data.sketch.id",
+    "curves": [
+     {
+      "type": "rectangle",
+      "corner1": [
+       0,
+       0
+      ],
+      "corner2": [
+       100,
+       50
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "call": "nx_finish_sketch",
+   "setup": true,
+   "args": {
+    "sketch": "$s.data.sketch.id"
+   }
+  },
+  {
+   "call": "nx_export_profile",
+   "setup": true,
+   "args": {
+    "source": "$s.data.sketch.id",
+    "path": "$run/blank.dxf"
+   }
+  },
+  {
+   "call": "nx_analyze_nesting",
+   "args": {
+    "parts": [
+     {
+      "path": "$run/blank.dxf",
+      "quantity": 4
+     }
+    ],
+    "sheets": [
+     {
+      "length": 500,
+      "width": 300
+     }
+    ],
+    "thickness": 2,
+    "spacing": 5,
+    "margin": 5
+   },
+   "expect": {
+    "data.requested": 4,
+    "data.best.nested": 4,
+    "data.best.unplaced": 0,
+    "data.best.sheets": 1,
+    "data.parts.0.quantity": 4,
+    "data.best.utilization": {
+     "close": 13.333333,
+     "tol": 0.0001
+    }
+   }
+  },
+  {
+   "call": "nx_analyze_nesting",
+   "intent": "Acceptance: one sheet of 110 x 60 holds one 100 x 50 blank",
+   "args": {
+    "parts": [
+     {
+      "path": "$run/blank.dxf",
+      "quantity": 4,
+      "rotation": "none"
+     }
+    ],
+    "sheets": [
+     {
+      "length": 110,
+      "width": 60
+     }
+    ],
+    "thickness": 2,
+    "spacing": 5,
+    "margin": 2
+   },
+   "expect": {
+    "data.best.nested": 1,
+    "data.best.unplaced": 3,
+    "data.best.sheets": 1,
+    "data.best.utilization": {
+     "close": 75.757576,
+     "tol": 0.0001
+    }
+   }
+  },
+  {
+   "call": "nx_create_sheet_metal_feature",
+   "setup": true,
+   "save": "tab",
+   "args": {
+    "operation": "tab",
+    "parameters": {
+     "section": "$s.data.sketch.id",
+     "thickness": 2
+    }
+   }
+  },
+  {
+   "call": "nx_find_geometry",
+   "setup": true,
+   "save": "e",
+   "args": {
+    "owner": "$tab.data.body.id",
+    "kind": "edge",
+    "near": [
+     50,
+     50,
+     0
+    ],
+    "limit": 1
+   }
+  },
+  {
+   "call": "nx_create_sheet_metal_feature",
+   "setup": true,
+   "args": {
+    "operation": "flange",
+    "parameters": {
+     "edges": [
+      "$e.data.items.0.id"
+     ],
+     "length": 20
+    }
+   }
+  },
+  {
+   "call": "nx_find_geometry",
+   "setup": true,
+   "save": "up",
+   "args": {
+    "owner": "$tab.data.body.id",
+    "kind": "face",
+    "near": [
+     50,
+     25,
+     0
+    ],
+    "limit": 1,
+    "geometry_type": "plane"
+   }
+  },
+  {
+   "call": "nx_find_geometry",
+   "setup": true,
+   "save": "x",
+   "args": {
+    "owner": "$tab.data.body.id",
+    "kind": "edge",
+    "near": [
+     50,
+     0,
+     0
+    ],
+    "limit": 1
+   }
+  },
+  {
+   "call": "nx_create_sheet_metal_feature",
+   "setup": true,
+   "save": "fp",
+   "args": {
+    "operation": "flat_pattern",
+    "parameters": {
+     "face": "$up.data.items.0.id",
+     "edge": "$x.data.items.0.id"
+    }
+   }
+  },
+  {
+   "call": "nx_export_flat_pattern",
+   "setup": true,
+   "args": {
+    "flat_pattern": "$fp.data.feature.id",
+    "path": "$run/bent.dxf"
+   }
+  },
+  {
+   "call": "nx_save_part",
+   "setup": true,
+   "args": {}
+  },
+  {
+   "call": "nx_analyze_nesting",
+   "intent": "A bent part by its Flat Pattern, and the same outline as NX exports it: 100 x 67.749115 each",
+   "args": {
+    "parts": [
+     {
+      "path": "$part",
+      "quantity": 3
+     },
+     {
+      "path": "$run/bent.dxf"
+     }
+    ],
+    "sheets": [
+     {
+      "length": 500,
+      "width": 300
+     }
+    ],
+    "thickness": 2,
+    "time_limit": 3
+   },
+   "expect": {
+    "ok": true,
+    "data.requested": 4,
+    "data.best.nested": 4,
+    "data.best.sheets": 1,
+    "data.best.utilization": {
+     "close": 18.066431,
+     "tol": 0.001
+    },
+    "data.parts": {
+     "count": 2
+    }
+   }
+  },
+  {
+   "call": "nx_analyze_nesting",
+   "args": {
+    "parts": [
+     {
+      "path": "$run/missing.dxf"
+     }
+    ],
+    "sheets": [
+     {
+      "length": 500,
+      "width": 300
+     }
+    ],
+    "thickness": 2
+   },
+   "expect": {
+    "error.field": "/parts/0/path"
+   }
+  },
+  {
+   "call": "nx_analyze_nesting",
+   "args": {
+    "parts": [
+     {
+      "path": "$run/blank.dxf",
+      "quantity": 4
+     }
+    ],
+    "sheets": [
+     {
+      "length": 500,
+      "width": 300
+     }
+    ],
+    "thickness": 2,
+    "spacing": 5,
+    "margin": 100000
+   },
+   "expect": {
+    "error.code": "NX_INVALID_ARGUMENT",
+    "error.field": "/margin"
+   },
+   "intent": "Acceptance: no sheet left inside the margins"
+  }
+ ]
+}

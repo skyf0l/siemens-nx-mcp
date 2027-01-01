@@ -731,8 +731,9 @@ def _create_projected(tx, parent_ref, direction, orientation, spacing, position)
         if position is None:
             readback.expect_close(measured, gap, "gap", 10 * tol)
         elif abs(float(position[1 - k]) - center[1 - k]) > tol:
+            kept = drawing.position(view)[1 - k]
             tx.warn("NX_UPDATE_WARNING", f"A {direction} projected view stays aligned with its "
-                    f"parent: {'yx'[k]} = {center[1 - k]:g}, not {position[1 - k]:g}")  # fmt: skip
+                    f"parent: {'yx'[k]} = {kept:g}, not {position[1 - k]:g}")  # fmt: skip
         if exploded:
             _set_explosion(tx, view, exploded)
         _construction(tx, view)

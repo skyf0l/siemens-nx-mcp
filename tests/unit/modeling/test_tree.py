@@ -170,6 +170,17 @@ def test_suppression_dependents_and_inactive_features():
     assert wrong.mutation_outcome == "not_started"
 
 
+def test_a_feature_its_expression_suppresses_is_not_unsuppressed():
+    nx = modeling_nx()
+    _, boss, _ = timeline(nx)
+    nx.suppress_codes[int(boss.Tag)] = 2
+    bad = run(
+        nx, "nx_set_feature_suppression", features=[nx.ref_of(boss, "feature")], suppressed=False
+    )
+    assert bad.error["field"] == "/features/0" and bad.mutation_outcome == "not_started"
+    assert "nx_set_expression" in bad.error["hint"]
+
+
 def test_suppression_that_does_not_stick_rolls_back():
     nx = modeling_nx()
     block, boss, hole = timeline(nx)

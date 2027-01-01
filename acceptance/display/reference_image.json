@@ -1,0 +1,285 @@
+{
+ "covers": {
+  "nx_set_reference_image": []
+ },
+ "fixture": "fixtures/drawing_logo.png",
+ "part": "new",
+ "steps": [
+  {
+   "call": "nx_create_part",
+   "setup": true,
+   "args": {
+    "path": "$part",
+    "units": "mm"
+   }
+  },
+  {
+   "call": "nx_set_reference_image",
+   "args": {
+    "name": "side",
+    "image": "$fixture",
+    "plane": "xz",
+    "width": 200,
+    "center": [
+     10,
+     7,
+     50
+    ],
+    "transparency": 40
+   },
+   "intent": "A 120x60 px picture 200 wide is 100 high; its centre moves onto the XZ plane (y 7 to 0)",
+   "expect": {
+    "mutation_outcome": "committed",
+    "data.created": true,
+    "data.image.name": {
+     "matches": "(?i)^side$"
+    },
+    "data.image.width": {
+     "close": 200,
+     "tol": 1e-06
+    },
+    "data.image.height": {
+     "close": 100,
+     "tol": 1e-06
+    },
+    "data.image.center": {
+     "close": [
+      10,
+      0,
+      50
+     ],
+     "tol": 1e-06
+    },
+    "data.image.up": {
+     "close": [
+      0,
+      0,
+      1
+     ],
+     "tol": 1e-06
+    },
+    "data.image.transparency": 40,
+    "data.images": {
+     "count": 1
+    }
+   }
+  },
+  {
+   "call": "nx_capture_view",
+   "args": {
+    "path": "$run/reference_image.png",
+    "view_from": [
+     0,
+     -1,
+     0
+    ],
+    "fit": true
+   },
+   "intent": "Look at it: the logo upright, not mirrored",
+   "expect": {
+    "ok": true
+   }
+  },
+  {
+   "call": "nx_set_reference_image",
+   "args": {
+    "name": "SIDE",
+    "width": 300,
+    "transparency": 0
+   },
+   "expect": {
+    "mutation_outcome": "committed",
+    "data.created": false,
+    "data.image.width": {
+     "close": 300,
+     "tol": 1e-06
+    },
+    "data.image.height": {
+     "close": 150,
+     "tol": 1e-06
+    },
+    "data.image.center": {
+     "close": [
+      10,
+      0,
+      50
+     ],
+     "tol": 1e-06
+    },
+    "data.image.transparency": 0,
+    "data.images": {
+     "count": 1
+    }
+   }
+  },
+  {
+   "call": "nx_undo_operation",
+   "args": {
+    "mode": "compensate"
+   },
+   "intent": "Compensating undo: 200 x 100 and 40 percent again",
+   "expect": {
+    "mutation_outcome": "committed"
+   }
+  },
+  {
+   "call": "nx_set_reference_image",
+   "args": {
+    "name": "side",
+    "plane": "xy",
+    "up": [
+     1,
+     0,
+     0
+    ]
+   },
+   "expect": {
+    "data.image.width": {
+     "close": 200,
+     "tol": 1e-06
+    },
+    "data.image.height": {
+     "close": 100,
+     "tol": 1e-06
+    },
+    "data.image.transparency": 40,
+    "data.image.center": {
+     "close": [
+      10,
+      0,
+      0
+     ],
+     "tol": 1e-06
+    },
+    "data.image.up": {
+     "close": [
+      1,
+      0,
+      0
+     ],
+     "tol": 1e-06
+    },
+    "data.image.normal": {
+     "close": [
+      0,
+      0,
+      1
+     ],
+     "tol": 1e-06
+    }
+   }
+  },
+  {
+   "call": "nx_set_reference_image",
+   "args": {
+    "name": "other",
+    "image": "$fixture",
+    "plane": "xy"
+   },
+   "expect": {
+    "error.code": "NX_INVALID_ARGUMENT",
+    "error.field": "/width",
+    "mutation_outcome": "not_started"
+   }
+  },
+  {
+   "call": "nx_set_reference_image",
+   "args": {
+    "name": "side",
+    "delete": true
+   },
+   "expect": {
+    "mutation_outcome": "committed",
+    "data.deleted": true,
+    "data.image": null,
+    "data.images": {
+     "count": 0
+    }
+   }
+  },
+  {
+   "call": "nx_set_reference_image",
+   "args": {
+    "name": "side",
+    "delete": true
+   },
+   "expect": {
+    "error.code": "NX_NOT_FOUND",
+    "mutation_outcome": "not_started"
+   }
+  },
+  {
+   "call": "nx_create_part",
+   "setup": true,
+   "args": {
+    "path": "$run/reference_inch.prt",
+    "units": "in"
+   }
+  },
+  {
+   "call": "nx_set_reference_image",
+   "args": {
+    "name": "side",
+    "image": "$fixture",
+    "plane": "xz",
+    "width": 8,
+    "center": [
+     1,
+     2,
+     3
+    ],
+    "part": "reference_inch"
+   },
+   "intent": "An inch part: 8 in wide is 4 in high; the centre moves onto the XZ plane",
+   "expect": {
+    "mutation_outcome": "committed",
+    "data.created": true,
+    "data.image.width": {
+     "close": 8,
+     "tol": 1e-06
+    },
+    "data.image.height": {
+     "close": 4,
+     "tol": 1e-06
+    },
+    "data.image.center": {
+     "close": [
+      1,
+      0,
+      3
+     ],
+     "tol": 1e-06
+    },
+    "units.length": "in"
+   }
+  },
+  {
+   "call": "nx_set_reference_image",
+   "args": {
+    "name": "side",
+    "width": "101.6 mm",
+    "part": "reference_inch"
+   },
+   "intent": "101.6 mm is 4 in",
+   "expect": {
+    "mutation_outcome": "committed",
+    "data.image.width": {
+     "close": 4,
+     "tol": 1e-06
+    },
+    "data.image.height": {
+     "close": 2,
+     "tol": 1e-06
+    },
+    "data.image.center": {
+     "close": [
+      1,
+      0,
+      3
+     ],
+     "tol": 1e-06
+    }
+   }
+  }
+ ]
+}

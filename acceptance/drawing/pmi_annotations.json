@@ -1,0 +1,567 @@
+{
+ "covers": {
+  "nx_create_pmi_annotation": [
+   "note",
+   "surface_finish",
+   "weld",
+   "datum_target",
+   "center_mark"
+  ],
+  "nx_list_pmi": []
+ },
+ "fixture": "fixtures/drawing_block_mm.prt",
+ "part": null,
+ "steps": [
+  {
+   "call": "nx_open_part",
+   "setup": true,
+   "save": "part",
+   "args": {
+    "path": "$fixture"
+   }
+  },
+  {
+   "call": "nx_find_geometry",
+   "setup": true,
+   "save": "h1",
+   "args": {
+    "kind": "edge",
+    "geometry_type": "circle",
+    "near": [
+     25,
+     25,
+     20
+    ],
+    "limit": 1,
+    "radius": 8
+   }
+  },
+  {
+   "call": "nx_find_geometry",
+   "setup": true,
+   "save": "h2",
+   "args": {
+    "kind": "edge",
+    "geometry_type": "circle",
+    "near": [
+     60,
+     25,
+     20
+    ],
+    "limit": 1,
+    "radius": 5
+   }
+  },
+  {
+   "call": "nx_find_geometry",
+   "setup": true,
+   "save": "front",
+   "args": {
+    "kind": "edge",
+    "geometry_type": "line",
+    "near": [
+     40,
+     0,
+     20
+    ],
+    "limit": 1
+   }
+  },
+  {
+   "call": "nx_find_geometry",
+   "setup": true,
+   "save": "top",
+   "args": {
+    "kind": "face",
+    "geometry_type": "plane",
+    "near": [
+     40,
+     10,
+     20
+    ],
+    "limit": 1,
+    "normal": [
+     0,
+     0,
+     1
+    ]
+   }
+  },
+  {
+   "call": "nx_find_geometry",
+   "setup": true,
+   "save": "side",
+   "args": {
+    "kind": "face",
+    "geometry_type": "plane",
+    "near": [
+     40,
+     0,
+     10
+    ],
+    "limit": 1,
+    "normal": [
+     0,
+     -1,
+     0
+    ]
+   }
+  },
+  {
+   "call": "nx_create_pmi_annotation",
+   "save": "note",
+   "args": {
+    "kind": "note",
+    "objects": [
+     "$top.data.items.0.id",
+     "$front.data.items.0.id"
+    ],
+    "text": "BREAK EDGES\nR0.5",
+    "position": [
+     40,
+     70,
+     20
+    ]
+   },
+   "expect": {
+    "mutation_outcome": "committed",
+    "data.annotation.kind": "annotation",
+    "data.text": [
+     "BREAK EDGES",
+     "R0.5"
+    ],
+    "data.position": {
+     "close": [
+      40,
+      70,
+      20
+     ],
+     "tol": 1e-06
+    },
+    "data.plane_normal": {
+     "close": [
+      0,
+      0,
+      1
+     ],
+     "tol": 1e-06
+    },
+    "data.objects": {
+     "count": 2
+    },
+    "data.leader_point": {
+     "count": 3
+    }
+   }
+  },
+  {
+   "call": "nx_create_pmi_annotation",
+   "save": "sf",
+   "args": {
+    "kind": "surface_finish",
+    "objects": [
+     "$side.data.items.0.id"
+    ],
+    "roughness_ra": "3.2 um",
+    "position": [
+     40,
+     -20,
+     10
+    ]
+   },
+   "intent": "Acceptance: the symbol lies in the plane of the front face",
+   "expect": {
+    "mutation_outcome": "committed",
+    "data.annotation.kind": "annotation",
+    "data.symbol": {
+     "finish": "required",
+     "text": "Ra 3.2"
+    },
+    "data.position": {
+     "close": [
+      40,
+      -20,
+      10
+     ],
+     "tol": 1e-06
+    },
+    "data.plane_normal": {
+     "close": [
+      0,
+      -1,
+      0
+     ],
+     "tol": 1e-06
+    }
+   }
+  },
+  {
+   "call": "nx_create_pmi_annotation",
+   "args": {
+    "kind": "weld",
+    "objects": [
+     "$front.data.items.0.id"
+    ],
+    "weld": "fillet",
+    "size": 5,
+    "side": "other",
+    "position": [
+     60,
+     -20,
+     20
+    ]
+   },
+   "expect": {
+    "mutation_outcome": "committed",
+    "data.annotation.kind": "annotation",
+    "data.symbol.arrow": null,
+    "data.symbol.other.weld": "fillet",
+    "data.symbol.other.size": "5",
+    "data.position": {
+     "close": [
+      60,
+      -20,
+      20
+     ],
+     "tol": 1e-06
+    }
+   }
+  },
+  {
+   "call": "nx_create_pmi_annotation",
+   "args": {
+    "kind": "datum_target",
+    "objects": [
+     "$top.data.items.0.id"
+    ],
+    "letter": "A",
+    "target": {
+     "type": "rectangular",
+     "index": 2,
+     "width": 12,
+     "height": 6
+    },
+    "position": [
+     -20,
+     20,
+     20
+    ]
+   },
+   "expect": {
+    "mutation_outcome": "committed",
+    "data.annotation.kind": "annotation",
+    "data.symbol.type": "rectangular",
+    "data.symbol.label": "A",
+    "data.symbol.index": 2,
+    "data.symbol.width": {
+     "close": 12,
+     "tol": 1e-06
+    },
+    "data.symbol.height": {
+     "close": 6,
+     "tol": 1e-06
+    }
+   }
+  },
+  {
+   "call": "nx_create_pmi_annotation",
+   "args": {
+    "kind": "center_mark",
+    "objects": [
+     "$h1.data.items.0.id",
+     "$h2.data.items.0.id"
+    ]
+   },
+   "expect": {
+    "mutation_outcome": "committed",
+    "data.annotations": {
+     "count": 2
+    },
+    "data.positions.0": {
+     "close": [
+      25,
+      25,
+      20
+     ],
+     "tol": 1e-06
+    },
+    "data.positions.1": {
+     "close": [
+      60,
+      25,
+      20
+     ],
+     "tol": 1e-06
+    },
+    "data.plane_normal": {
+     "close": [
+      0,
+      0,
+      1
+     ],
+     "tol": 1e-06
+    }
+   }
+  },
+  {
+   "call": "nx_list_pmi",
+   "args": {},
+   "expect": {
+    "mutation_outcome": "not_applicable",
+    "data.counts": {
+     "note": 1,
+     "surface_finish": 1,
+     "weld": 1,
+     "datum_target": 1,
+     "center_mark": 2
+    },
+    "data.units": "mm",
+    "page.total": 6
+   }
+  },
+  {
+   "call": "nx_list_pmi",
+   "args": {
+    "type": "note"
+   },
+   "expect": {
+    "data.items": {
+     "count": 1
+    },
+    "data.items.0.text": [
+     "BREAK EDGES",
+     "R0.5"
+    ],
+    "data.items.0.objects": {
+     "count": 2
+    },
+    "data.items.0.retained": false,
+    "data.items.0.position": {
+     "close": [
+      40,
+      70,
+      20
+     ],
+     "tol": 1e-06
+    }
+   }
+  },
+  {
+   "call": "nx_list_pmi",
+   "args": {
+    "object": "$side.data.items.0.id"
+   },
+   "expect": {
+    "data.items": {
+     "count": 1
+    },
+    "data.items.0.type": "surface_finish"
+   }
+  },
+  {
+   "call": "nx_list_pmi",
+   "args": {
+    "offset": 4,
+    "limit": 1
+   },
+   "expect": {
+    "data.items": {
+     "count": 1
+    },
+    "page.next_offset": 5
+   }
+  },
+  {
+   "call": "nx_create_pmi_annotation",
+   "args": {
+    "kind": "weld",
+    "objects": [
+     "$front.data.items.0.id"
+    ],
+    "weld": "fillet",
+    "position": [
+     0,
+     -20,
+     20
+    ]
+   },
+   "expect": {
+    "error.code": "NX_INVALID_ARGUMENT",
+    "error.field": "/size",
+    "mutation_outcome": "not_started"
+   }
+  },
+  {
+   "call": "nx_create_pmi_annotation",
+   "args": {
+    "kind": "note",
+    "objects": [
+     "$top.data.items.0.id"
+    ],
+    "text": "X",
+    "letter": "A",
+    "position": [
+     0,
+     70,
+     20
+    ]
+   },
+   "expect": {
+    "error.code": "NX_INVALID_ARGUMENT",
+    "error.field": "/letter",
+    "mutation_outcome": "not_started"
+   }
+  },
+  {
+   "call": "nx_create_pmi_annotation",
+   "args": {
+    "kind": "note",
+    "objects": [
+     "$top.data.items.0.id"
+    ],
+    "text": "X"
+   },
+   "expect": {
+    "error.code": "NX_INVALID_ARGUMENT",
+    "error.field": "/position",
+    "mutation_outcome": "not_started"
+   }
+  },
+  {
+   "call": "nx_create_pmi_annotation",
+   "args": {
+    "kind": "center_mark",
+    "objects": [
+     "$front.data.items.0.id"
+    ]
+   },
+   "expect": {
+    "error.code": "NX_WRONG_GEOMETRY",
+    "error.field": "/objects/0",
+    "mutation_outcome": "not_started"
+   }
+  },
+  {
+   "call": "nx_list_pmi",
+   "args": {
+    "type": "section",
+    "object": "$side.data.items.0.id"
+   },
+   "intent": "Acceptance: sections are not matched by geometry",
+   "expect": {
+    "error.code": "NX_INVALID_ARGUMENT",
+    "error.field": "/object"
+   }
+  },
+  {
+   "call": "nx_list_objects",
+   "setup": true,
+   "save": "body",
+   "args": {
+    "kind": "body"
+   }
+  },
+  {
+   "call": "nx_create_primitive",
+   "setup": true,
+   "args": {
+    "shape": "cylinder",
+    "diameter": 6,
+    "height": 20,
+    "origin": [
+     72,
+     0,
+     8
+    ],
+    "direction": "y",
+    "combine": {
+     "operation": "subtract",
+     "targets": [
+      "$body.data.items.0.id"
+     ]
+    }
+   }
+  },
+  {
+   "call": "nx_find_geometry",
+   "setup": true,
+   "save": "up",
+   "args": {
+    "kind": "edge",
+    "geometry_type": "circle",
+    "near": [
+     25,
+     25,
+     20
+    ],
+    "limit": 1,
+    "radius": 8
+   }
+  },
+  {
+   "call": "nx_find_geometry",
+   "setup": true,
+   "save": "front_hole",
+   "args": {
+    "kind": "edge",
+    "geometry_type": "circle",
+    "near": [
+     72,
+     0,
+     8
+    ],
+    "limit": 1,
+    "radius": 3
+   }
+  },
+  {
+   "call": "nx_create_pmi_annotation",
+   "args": {
+    "kind": "center_mark",
+    "objects": [
+     "$up.data.items.0.id",
+     "$front_hole.data.items.0.id"
+    ]
+   },
+   "intent": "Acceptance: each mark lies in its own circle's plane, and both are told",
+   "expect": {
+    "mutation_outcome": "committed",
+    "data.positions.1": {
+     "close": [
+      72,
+      0,
+      8
+     ],
+     "tol": 1e-06
+    },
+    "data.plane_normals": {
+     "count": 2
+    },
+    "data.plane_normals.0": {
+     "close": [
+      0,
+      0,
+      1
+     ],
+     "tol": 1e-06
+    },
+    "data.plane_normals.1": {
+     "close": [
+      0,
+      -1,
+      0
+     ],
+     "tol": 1e-06
+    }
+   }
+  },
+  {
+   "call": "nx_close_part",
+   "setup": true,
+   "args": {
+    "part": "$part.data.part.id",
+    "save": false
+   }
+  }
+ ]
+}

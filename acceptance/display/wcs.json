@@ -1,0 +1,384 @@
+{
+ "covers": {
+  "nx_set_wcs": []
+ },
+ "fixture": null,
+ "part": "new",
+ "steps": [
+  {
+   "call": "nx_create_part",
+   "setup": true,
+   "args": {
+    "path": "$part",
+    "units": "mm"
+   }
+  },
+  {
+   "call": "nx_create_primitive",
+   "setup": true,
+   "save": "a",
+   "args": {
+    "shape": "block",
+    "origin": [
+     0,
+     0,
+     0
+    ],
+    "length": 10,
+    "width": 20,
+    "height": 30
+   }
+  },
+  {
+   "call": "nx_set_wcs",
+   "args": {
+    "origin": [
+     50,
+     0,
+     20
+    ],
+    "turn_about": "z",
+    "angle": 90
+   },
+   "expect": {
+    "mutation_outcome": "committed",
+    "data.origin": {
+     "close": [
+      50,
+      0,
+      20
+     ],
+     "tol": 1e-06
+    },
+    "data.x_axis": {
+     "close": [
+      0,
+      1,
+      0
+     ],
+     "tol": 1e-06
+    },
+    "data.y_axis": {
+     "close": [
+      -1,
+      0,
+      0
+     ],
+     "tol": 1e-06
+    },
+    "data.z_axis": {
+     "close": [
+      0,
+      0,
+      1
+     ],
+     "tol": 1e-06
+    },
+    "data.absolute": false
+   }
+  },
+  {
+   "call": "nx_set_wcs",
+   "args": {
+    "turn_about": "x",
+    "angle": 90
+   },
+   "intent": "A turn about the WCS's own X (absolute Y) tips Y (-X) up to +Z",
+   "expect": {
+    "data.origin": {
+     "close": [
+      50,
+      0,
+      20
+     ],
+     "tol": 1e-06
+    },
+    "data.x_axis": {
+     "close": [
+      0,
+      1,
+      0
+     ],
+     "tol": 1e-06
+    },
+    "data.y_axis": {
+     "close": [
+      0,
+      0,
+      1
+     ],
+     "tol": 1e-06
+    },
+    "data.z_axis": {
+     "close": [
+      1,
+      0,
+      0
+     ],
+     "tol": 1e-06
+    }
+   }
+  },
+  {
+   "call": "nx_create_primitive",
+   "args": {
+    "shape": "block",
+    "origin": [
+     100,
+     0,
+     0
+    ],
+    "length": 10,
+    "width": 20,
+    "height": 30
+   },
+   "intent": "Acceptance: a moved and turned WCS changes neither the place of a block nor its centroid check",
+   "expect": {
+    "mutation_outcome": "committed",
+    "data.volume": {
+     "close": 6000,
+     "tol": 0.001
+    }
+   },
+   "save": "far"
+  },
+  {
+   "call": "nx_undo_operation",
+   "args": {},
+   "expect": {
+    "mutation_outcome": "committed"
+   }
+  },
+  {
+   "call": "nx_measure_bounds",
+   "args": {
+    "bodies": [
+     "$a.data.bodies.0.id"
+    ],
+    "precision": "exact"
+   },
+   "intent": "Turned axes leave no exact box",
+   "expect": {
+    "error.code": "NX_UNSUPPORTED_OPTION"
+   }
+  },
+  {
+   "call": "nx_undo_operation",
+   "args": {
+    "mode": "compensate"
+   },
+   "intent": "Compensating undo: back to the first turn",
+   "expect": {
+    "mutation_outcome": "committed"
+   }
+  },
+  {
+   "call": "nx_set_wcs",
+   "args": {
+    "visible": false
+   },
+   "intent": "Hidden, not moved: also proves the undo",
+   "expect": {
+    "data.visible": false,
+    "data.origin": {
+     "close": [
+      50,
+      0,
+      20
+     ],
+     "tol": 1e-06
+    },
+    "data.x_axis": {
+     "close": [
+      0,
+      1,
+      0
+     ],
+     "tol": 1e-06
+    }
+   }
+  },
+  {
+   "call": "nx_set_wcs",
+   "args": {
+    "x_axis": [
+     0,
+     0,
+     2
+    ],
+    "y_axis": [
+     1,
+     0,
+     5
+    ],
+    "origin": [
+     1,
+     2,
+     3
+    ],
+    "visible": true
+   },
+   "intent": "y_axis loses its part along x_axis: [1,0,5] becomes [1,0,0]",
+   "expect": {
+    "data.origin": {
+     "close": [
+      1,
+      2,
+      3
+     ],
+     "tol": 1e-06
+    },
+    "data.x_axis": {
+     "close": [
+      0,
+      0,
+      1
+     ],
+     "tol": 1e-06
+    },
+    "data.y_axis": {
+     "close": [
+      1,
+      0,
+      0
+     ],
+     "tol": 1e-06
+    },
+    "data.z_axis": {
+     "close": [
+      0,
+      1,
+      0
+     ],
+     "tol": 1e-06
+    },
+    "data.visible": true
+   }
+  },
+  {
+   "call": "nx_create_datum_csys",
+   "setup": true,
+   "save": "frame",
+   "args": {
+    "origin": [
+     5,
+     6,
+     7
+    ],
+    "x_axis": [
+     0,
+     1,
+     0
+    ],
+    "y_axis": [
+     0,
+     0,
+     1
+    ]
+   }
+  },
+  {
+   "call": "nx_set_wcs",
+   "args": {
+    "csys": "$frame.data.datum_csys.id"
+   },
+   "intent": "The datum CSYS's own frame: Z = Y x Z = X",
+   "expect": {
+    "mutation_outcome": "committed",
+    "data.origin": {
+     "close": [
+      5,
+      6,
+      7
+     ],
+     "tol": 1e-06
+    },
+    "data.x_axis": {
+     "close": [
+      0,
+      1,
+      0
+     ],
+     "tol": 1e-06
+    },
+    "data.y_axis": {
+     "close": [
+      0,
+      0,
+      1
+     ],
+     "tol": 1e-06
+    },
+    "data.z_axis": {
+     "close": [
+      1,
+      0,
+      0
+     ],
+     "tol": 1e-06
+    },
+    "data.absolute": false
+   }
+  },
+  {
+   "call": "nx_set_wcs",
+   "args": {
+    "to": "absolute"
+   },
+   "expect": {
+    "mutation_outcome": "committed",
+    "data.absolute": true,
+    "data.origin": {
+     "close": [
+      0,
+      0,
+      0
+     ],
+     "tol": 1e-06
+    }
+   }
+  },
+  {
+   "call": "nx_measure_bounds",
+   "args": {
+    "bodies": [
+     "$a.data.bodies.0.id"
+    ],
+    "precision": "exact"
+   },
+   "expect": {
+    "data.min": {
+     "close": [
+      0,
+      0,
+      0
+     ],
+     "tol": 0.0001
+    },
+    "data.max": {
+     "close": [
+      10,
+      20,
+      30
+     ],
+     "tol": 0.0001
+    }
+   }
+  },
+  {
+   "call": "nx_set_wcs",
+   "args": {
+    "to": "absolute",
+    "origin": [
+     1,
+     0,
+     0
+    ]
+   },
+   "expect": {
+    "error.code": "NX_INVALID_ARGUMENT",
+    "mutation_outcome": "not_started"
+   }
+  }
+ ]
+}

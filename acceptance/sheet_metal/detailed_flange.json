@@ -1,0 +1,377 @@
+{
+ "covers": {
+  "nx_create_detailed_flange": [
+   "center",
+   "at_end",
+   "from_end",
+   "both_ends"
+  ]
+ },
+ "part": "new",
+ "steps": [
+  {
+   "call": "nx_create_part",
+   "setup": true,
+   "args": {
+    "path": "$part",
+    "units": "mm"
+   }
+  },
+  {
+   "call": "nx_activate_application",
+   "setup": true,
+   "args": {
+    "application": "sheet_metal"
+   }
+  },
+  {
+   "call": "nx_set_sheet_metal_defaults",
+   "setup": true,
+   "args": {
+    "thickness": 2,
+    "bend_radius": 3,
+    "neutral_factor": 0.33
+   }
+  },
+  {
+   "call": "nx_create_sketch",
+   "setup": true,
+   "save": "s",
+   "args": {
+    "placement": {
+     "principal": "xy"
+    }
+   }
+  },
+  {
+   "call": "nx_create_sketch_curves",
+   "setup": true,
+   "args": {
+    "sketch": "$s.data.sketch.id",
+    "curves": [
+     {
+      "type": "rectangle",
+      "corner1": [
+       0,
+       0
+      ],
+      "corner2": [
+       100,
+       80
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "call": "nx_finish_sketch",
+   "setup": true,
+   "args": {
+    "sketch": "$s.data.sketch.id"
+   }
+  },
+  {
+   "call": "nx_create_sheet_metal_feature",
+   "setup": true,
+   "save": "tab",
+   "args": {
+    "operation": "tab",
+    "parameters": {
+     "section": "$s.data.sketch.id",
+     "thickness": 2
+    }
+   }
+  },
+  {
+   "call": "nx_find_geometry",
+   "setup": true,
+   "save": "e1",
+   "args": {
+    "owner": "$tab.data.body.id",
+    "kind": "edge",
+    "near": [
+     50,
+     0,
+     0
+    ],
+    "limit": 1
+   }
+  },
+  {
+   "call": "nx_create_detailed_flange",
+   "intent": "Acceptance: relief none still opens a 0.002 mm slit at each interior bend end (2 x setback x thickness x 0.002 of volume)",
+   "args": {
+    "edge": "$e1.data.items.0.id",
+    "length": 20,
+    "position": "center",
+    "width": 40,
+    "relief": {
+     "type": "none"
+    }
+   },
+   "expect": {
+    "mutation_outcome": "committed",
+    "data.bend_count": 1,
+    "data.span": {
+     "close": [
+      30,
+      70
+     ],
+     "tol": 1e-06
+    },
+    "data.setback": {
+     "close": 5,
+     "tol": 1e-06
+    },
+    "data.flat_length": {
+     "close": 17,
+     "tol": 1e-06
+    },
+    "data.volume": {
+     "close": 17462.61482457437,
+     "tol": 1e-06
+    },
+    "data.bend.radius": {
+     "close": 3,
+     "tol": 1e-06
+    },
+    "data.bend.angle": {
+     "close": 90,
+     "tol": 1e-06
+    }
+   }
+  },
+  {
+   "call": "nx_find_geometry",
+   "setup": true,
+   "save": "e2",
+   "args": {
+    "owner": "$tab.data.body.id",
+    "kind": "edge",
+    "near": [
+     50,
+     80,
+     0
+    ],
+    "limit": 1
+   }
+  },
+  {
+   "call": "nx_create_detailed_flange",
+   "args": {
+    "edge": "$e2.data.items.0.id",
+    "length": 20,
+    "position": "at_end",
+    "end": [
+     0,
+     80,
+     0
+    ],
+    "width": 30,
+    "inset": "bend_outside",
+    "relief": {
+     "type": "none"
+    }
+   },
+   "expect": {
+    "mutation_outcome": "committed",
+    "data.bend_count": 2,
+    "data.span": {
+     "close": [
+      0,
+      30
+     ],
+     "tol": 1e-06
+    },
+    "data.setback": {
+     "close": 0,
+     "tol": 1e-06
+    },
+    "data.flat_length": {
+     "close": 17,
+     "tol": 1e-06
+    },
+    "data.volume": {
+     "close": 18859.605943005144,
+     "tol": 1e-06
+    }
+   }
+  },
+  {
+   "call": "nx_find_geometry",
+   "setup": true,
+   "save": "e3",
+   "args": {
+    "owner": "$tab.data.body.id",
+    "kind": "edge",
+    "near": [
+     100,
+     40,
+     0
+    ],
+    "limit": 1
+   }
+  },
+  {
+   "call": "nx_create_detailed_flange",
+   "args": {
+    "edge": "$e3.data.items.0.id",
+    "length": 20,
+    "position": "from_end",
+    "end": [
+     100,
+     0,
+     0
+    ],
+    "distance": 20,
+    "width": 30,
+    "inset": "material_outside",
+    "length_from": "outside",
+    "relief": {
+     "type": "none"
+    }
+   },
+   "expect": {
+    "mutation_outcome": "committed",
+    "data.bend_count": 3,
+    "data.span": {
+     "close": [
+      20,
+      50
+     ],
+     "tol": 1e-06
+    },
+    "data.setback": {
+     "close": 3,
+     "tol": 1e-06
+    },
+    "data.flat_length": {
+     "close": 15,
+     "tol": 1e-06
+    },
+    "data.volume": {
+     "close": 19956.57306143592,
+     "tol": 1e-06
+    }
+   }
+  },
+  {
+   "call": "nx_find_geometry",
+   "setup": true,
+   "save": "e4",
+   "args": {
+    "owner": "$tab.data.body.id",
+    "kind": "edge",
+    "near": [
+     0,
+     40,
+     0
+    ],
+    "limit": 1
+   }
+  },
+  {
+   "call": "nx_create_detailed_flange",
+   "args": {
+    "edge": "$e4.data.items.0.id",
+    "length": 12,
+    "position": "both_ends",
+    "end": [
+     0,
+     80,
+     0
+    ],
+    "distance": 10,
+    "end_distance": 30,
+    "angle": 60,
+    "radius": 4,
+    "inset": "bend_outside",
+    "length_from": "tangent",
+    "relief": {
+     "type": "round",
+     "depth": 3,
+     "width": 2
+    }
+   },
+   "expect": {
+    "mutation_outcome": "committed",
+    "data.bend_count": 4,
+    "data.span": {
+     "close": [
+      10,
+      50
+     ],
+     "tol": 1e-06
+    },
+    "data.setback": {
+     "close": 0,
+     "tol": 1e-06
+    },
+    "data.flat_length": {
+     "close": 8.535898384862247,
+     "tol": 1e-06
+    },
+    "data.bend.angle": {
+     "close": 60,
+     "tol": 1e-06
+    },
+    "data.bend.radius": {
+     "close": 4,
+     "tol": 1e-06
+    }
+   }
+  },
+  {
+   "call": "nx_get_sheet_metal",
+   "args": {},
+   "expect": {
+    "data.items.0.thickness": {
+     "close": 2,
+     "tol": 1e-06
+    }
+   }
+  },
+  {
+   "call": "nx_find_geometry",
+   "setup": true,
+   "save": "e5",
+   "args": {
+    "owner": "$tab.data.body.id",
+    "kind": "edge",
+    "near": [
+     15,
+     0,
+     -2
+    ],
+    "limit": 1
+   }
+  },
+  {
+   "call": "nx_create_detailed_flange",
+   "args": {
+    "edge": "$e5.data.items.0.id",
+    "length": 20,
+    "position": "center",
+    "width": 200
+   },
+   "expect": {
+    "error.category": "invalid_argument",
+    "error.field": "/width",
+    "mutation_outcome": "not_started"
+   }
+  },
+  {
+   "call": "nx_create_detailed_flange",
+   "intent": "Acceptance: the plain flange is left to the feature tool",
+   "args": {
+    "edge": "$e5.data.items.0.id",
+    "length": 20
+   },
+   "expect": {
+    "error.category": "invalid_argument",
+    "error.field": "/position",
+    "mutation_outcome": "not_started"
+   }
+  }
+ ]
+}

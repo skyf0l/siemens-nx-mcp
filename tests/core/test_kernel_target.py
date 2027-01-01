@@ -8,6 +8,7 @@ written before target parts."""
 from __future__ import annotations
 
 import json
+import sys
 import time
 from pathlib import Path
 from types import SimpleNamespace as NS
@@ -251,7 +252,19 @@ def test_two_parts_and_no_hint_is_ambiguous_listing_the_files():
 
 
 @pytest.mark.parametrize(
-    "key", ["work", "work.prt", "WORK", "Work.PRT", "work.prt ", "./work.prt", ".\\work"]
+    "key",
+    [
+        "work",
+        "work.prt",
+        "WORK",
+        "Work.PRT",
+        "work.prt ",
+        "./work.prt",
+        pytest.param(
+            ".\\work",
+            marks=pytest.mark.skipif(sys.platform != "win32", reason="Windows path separator"),
+        ),
+    ],
 )
 def test_part_key_forms_name_the_part(key):
     nx = _block_nx()
@@ -298,6 +311,26 @@ def test_dotted_stem_alone_is_found():
     v2 = _second(nx, "kitA/bracket.v2.prt")
     found = target.part_from_text(services(nx), "bracket.v2")
     assert found is v2
+
+
+def test_a_motion_simulation_is_named_with_its_sim_suffix():
+    nx = _block_nx()
+    assembly = _second(nx, "hatch/hatch.prt")
+    simulation = _second(nx, "hatch/hatch.sim")
+    find = lambda text: target.part_from_text(services(nx), text)  # noqa: E731
+    assert find("hatch.sim") is simulation and find("HATCH.SIM") is simulation
+    assert find("hatch/hatch.sim") is simulation
+    assert find("hatch") is assembly and find("hatch.prt") is assembly
+    with pytest.raises(NXError) as error:
+        find("other.sim")
+    assert error.value.code == "NX_NOT_FOUND" and "other.sim.prt" not in str(error.value)
+
+
+def test_a_stem_ending_in_sim_still_finds_its_prt():
+    nx = _block_nx()
+    part = _second(nx, "kitA/bracket.sim.prt")
+    assert target.part_from_text(services(nx), "bracket.sim") is part
+    assert target.part_from_text(services(nx), "kitA/bracket.sim") is part
 
 
 def test_a_path_outside_the_workspace_is_refused_not_matched_by_stem():

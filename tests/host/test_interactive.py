@@ -1,5 +1,7 @@
+import sys
 import threading
 import time
+import types
 
 import pytest
 
@@ -190,6 +192,58 @@ def test_namespace_import_reports_missing():
     ]
 
 
+@pytest.mark.parametrize(
+    "lacking",
+    [
+        "NXOpen.Motion",
+        "NXOpen.Facet",
+        "NXOpen.Implicit",
+        "NXOpen.Layer",
+        "NXOpen.Features.Subdivision",
+    ],
+)
+def test_an_nx_without_a_namespace_still_starts(monkeypatch, lacking):
+    """Every namespace a tool uses is imported at host start; one this NX lacks is only
+    reported, and the ones after it are still imported."""
+    from nx_mcp import interactive
+
+    names = interactive.NXOPEN_NAMESPACES
+    for name in names:
+        monkeypatch.setitem(sys.modules, name, types.ModuleType(name))
+    assert lacking in names and interactive.import_nxopen_namespaces() == []
+    monkeypatch.setitem(sys.modules, lacking, None)  # import raises ImportError
+    missing = interactive.import_nxopen_namespaces()
+    assert len(missing) == 1 and missing[0].startswith(lacking + " (")
+
+
+# NXOpen's submodules, which are attributes only after their import (NXOpen.Face is a class).
+SUBMODULE = (
+    r"\bnx\.(Annotations|Assemblies|CAE|CAM|DesignSimulation|Diagramming|Die|Display|Drafting"
+    r"|Drawings|Facet|Features|Fields|Gateway|GeometricAnalysis|GeometricUtilities|Implicit"
+    r"|Issue|Layer|Layout2d|Markup|Mechatronics|MenuBar|Mfg|ModlDirect|ModlUtils|Motion"
+    r"|Optimization|Options|PDM|PartFamily|PhysMat|Placement|Positioning|Preferences|Report"
+    r"|Routing|Rule|SIM|Select|SheetMetal|Tooling|UF|UserDefinedObjects|Validate|Weld)\b"
+)
+
+
+def test_every_namespace_a_tool_names_is_imported_at_host_start():
+    import re
+    from pathlib import Path
+
+    import nx_mcp
+    from nx_mcp.interactive import NXOPEN_NAMESPACES
+
+    root = Path(nx_mcp.__file__).parent
+    used = {
+        "NXOpen." + name
+        for folder in ("domains", "kit", "host")
+        for path in (root / folder).rglob("*.py")
+        for name in re.findall(SUBMODULE, path.read_text(encoding="utf-8"))
+    }
+    assert {"NXOpen.Facet", "NXOpen.Implicit", "NXOpen.Layer"} <= used
+    assert used <= set(NXOPEN_NAMESPACES), sorted(used - set(NXOPEN_NAMESPACES))
+
+
 def test_unexpected_errors_keep_the_traceback_out_of_details(monkeypatch):
     from nx_mcp.core.errors import classify
 
@@ -257,6 +311,8 @@ def test_bridge_counts_connections_in_flight_and_parked_callers():
         dispatcher.drain()
         assert dispatcher.parked == 0  # settled on the UI thread, before the reply
         client.join(5)
+        while server.in_flight and time.monotonic() < deadline + 5:
+            time.sleep(0.005)  # the server thread counts down after it sent the reply
         assert results == [{"ran": "x"}] and server.in_flight == 0 and progress.is_set()
     finally:
         server.stop()

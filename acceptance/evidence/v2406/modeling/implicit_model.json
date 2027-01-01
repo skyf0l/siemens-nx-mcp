@@ -1,0 +1,76 @@
+{
+  "format": 2,
+  "scenario": "acceptance/modeling/implicit_model.json",
+  "scenario_sha256": "ff8ea5d676e9240887d8807a746fae22925879f675f5a1d8d848e7d369f7385d",
+  "domain": "modeling",
+  "covers": {
+    "nx_edit_implicit_model": []
+  },
+  "nx_version": "v2406",
+  "nx_build": "2406.9160",
+  "sources": {
+    "nx_edit_implicit_model": "b2a8a2851abb42fd8f10ba23dcb62454f0790bdd75acfa3e9f520bce16660fe2"
+  },
+  "recorded": "2026-12-31T17:01:01Z",
+  "passed": true,
+  "checks": 10,
+  "failed_checks": 0,
+  "steps": [
+    {
+      "index": 1,
+      "call": "nx_create_part",
+      "setup": true,
+      "passed": true,
+      "checks": 0
+    },
+    {
+      "index": 2,
+      "call": "nx_create_implicit_body",
+      "setup": true,
+      "passed": true,
+      "checks": 0
+    },
+    {
+      "index": 3,
+      "call": "nx_edit_implicit_model",
+      "setup": false,
+      "passed": true,
+      "checks": 3
+    },
+    {
+      "index": 4,
+      "call": "nx_edit_implicit_model",
+      "setup": false,
+      "passed": true,
+      "checks": 1
+    },
+    {
+      "index": 5,
+      "call": "nx_edit_implicit_model",
+      "setup": false,
+      "passed": true,
+      "checks": 3
+    },
+    {
+      "index": 6,
+      "call": "nx_create_primitive",
+      "setup": true,
+      "passed": true,
+      "checks": 0
+    },
+    {
+      "index": 7,
+      "call": "nx_edit_implicit_model",
+      "setup": false,
+      "passed": true,
+      "checks": 2
+    },
+    {
+      "index": 8,
+      "call": "nx_check_model",
+      "setup": false,
+      "passed": true,
+      "checks": 1
+    }
+  ]
+}

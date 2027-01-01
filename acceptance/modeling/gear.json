@@ -1,0 +1,254 @@
+{
+ "covers": {
+  "nx_create_gear": [
+   "external",
+   "internal",
+   "rack",
+   "bevel"
+  ]
+ },
+ "fixture": null,
+ "part": "new",
+ "steps": [
+  {
+   "call": "nx_create_part",
+   "setup": true,
+   "args": {
+    "path": "$part",
+    "units": "mm"
+   }
+  },
+  {
+   "call": "nx_create_gear",
+   "args": {
+    "shape": "external",
+    "module": 2,
+    "teeth": 20,
+    "face_width": 15
+   },
+   "expect": {
+    "data.pitch_diameter": {
+     "close": 40,
+     "tol": 1e-09
+    },
+    "data.tip_diameter": {
+     "close": 44,
+     "tol": 0.02
+    },
+    "data.bodies": {
+     "count": 1
+    }
+   }
+  },
+  {
+   "call": "nx_create_gear",
+   "args": {
+    "shape": "external",
+    "module": 2,
+    "teeth": 20,
+    "face_width": 15,
+    "helix_angle": 15,
+    "hand": "left",
+    "axis": {
+     "origin": [
+      100,
+      0,
+      0
+     ],
+     "direction": [
+      0,
+      0,
+      1
+     ]
+    }
+   },
+   "expect": {
+    "data.pitch_diameter": {
+     "close": 41.41104721640332,
+     "tol": 1e-06
+    },
+    "data.tip_diameter": {
+     "close": 45.41104721640332,
+     "tol": 0.05
+    }
+   }
+  },
+  {
+   "call": "nx_create_gear",
+   "args": {
+    "shape": "internal",
+    "module": 2,
+    "teeth": 40,
+    "face_width": 15,
+    "outside_diameter": 100,
+    "axis": {
+     "origin": [
+      0,
+      200,
+      0
+     ],
+     "direction": [
+      0,
+      0,
+      1
+     ]
+    }
+   },
+   "expect": {
+    "data.pitch_diameter": {
+     "close": 80,
+     "tol": 1e-09
+    },
+    "data.tip_diameter": {
+     "close": 76,
+     "tol": 0.05
+    }
+   }
+  },
+  {
+   "call": "nx_create_gear",
+   "args": {
+    "shape": "rack",
+    "module": 2,
+    "face_width": 15,
+    "length": 100,
+    "base_height": 20,
+    "axis": {
+     "origin": [
+      0,
+      400,
+      0
+     ],
+     "direction": [
+      0,
+      0,
+      1
+     ]
+    }
+   },
+   "expect": {
+    "data.pitch": {
+     "close": 6.283185307179586,
+     "tol": 1e-09
+    },
+    "data.bodies": {
+     "count": 1
+    }
+   }
+  },
+  {
+   "call": "nx_create_gear",
+   "args": {
+    "shape": "bevel",
+    "module": 3,
+    "teeth": 20,
+    "mate_teeth": 20,
+    "face_width": 14,
+    "axis": {
+     "origin": [
+      0,
+      600,
+      0
+     ],
+     "direction": [
+      0,
+      0,
+      1
+     ]
+    }
+   },
+   "expect": {
+    "data.pitch_diameter": {
+     "close": 60,
+     "tol": 1e-09
+    },
+    "data.pitch_angle": {
+     "close": 45,
+     "tol": 1e-09
+    },
+    "data.tip_diameter": {
+     "close": 64.24264068711929,
+     "tol": 0.1
+    }
+   }
+  },
+  {
+   "call": "nx_create_gear",
+   "args": {
+    "shape": "internal",
+    "module": 2,
+    "teeth": 40,
+    "face_width": 15,
+    "outside_diameter": 84
+   },
+   "expect": {
+    "error.category": "invalid_argument",
+    "error.field": "/outside_diameter",
+    "mutation_outcome": "not_started"
+   }
+  },
+  {
+   "call": "nx_create_gear",
+   "args": {
+    "shape": "bevel",
+    "module": 3,
+    "teeth": 20,
+    "mate_teeth": 20,
+    "face_width": 30
+   },
+   "expect": {
+    "error.category": "invalid_argument",
+    "error.field": "/face_width",
+    "mutation_outcome": "not_started"
+   }
+  },
+  {
+   "call": "nx_create_gear",
+   "args": {
+    "shape": "bevel",
+    "module": 3,
+    "teeth": 20,
+    "mate_teeth": 20,
+    "face_width": 10
+   },
+   "expect": {
+    "error.category": "invalid_argument",
+    "error.field": "/face_width",
+    "mutation_outcome": "not_started"
+   },
+   "intent": "Under a quarter of the cone distance (42.426): NX refuses it too"
+  },
+  {
+   "call": "nx_create_gear",
+   "args": {
+    "shape": "rack",
+    "module": 2,
+    "face_width": 15,
+    "length": 100,
+    "base_height": 20,
+    "teeth": 20
+   },
+   "expect": {
+    "error.category": "invalid_argument",
+    "error.field": "/teeth",
+    "mutation_outcome": "not_started"
+   }
+  },
+  {
+   "call": "nx_list_objects",
+   "args": {
+    "kind": "body"
+   },
+   "expect": {
+    "page.total": 5
+   }
+  },
+  {
+   "call": "nx_check_model",
+   "args": {},
+   "expect": {
+    "data.healthy": true
+   }
+  }
+ ]
+}

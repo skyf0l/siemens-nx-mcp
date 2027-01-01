@@ -208,9 +208,11 @@ def _annotations(part):
         "Datums",
         "Fcfs",
         "DraftingDatumTargets",
+        "DatumTargets",  # PMI datum targets (nx_create_pmi_annotation)
         "IdSymbols",
         "Centerlines",
         "DraftingSurfaceFinishSymbol",
+        "PmiSurfaceFinishSymbol",
         "Welds",
         "DraftingImages",  # sheet images (nx_set_sheet_image)
         "Hatches",  # crosshatches and area fills (nx_create_hatch)

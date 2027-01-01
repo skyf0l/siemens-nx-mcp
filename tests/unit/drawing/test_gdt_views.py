@@ -202,6 +202,25 @@ def test_annotation_listing_includes_drafting_gdt_and_targets():
     assert {o.Tag for o in hooks._annotations(part)} == {frame.Tag, target.Tag}
 
 
+def test_annotation_listing_includes_pmi_finishes_and_datum_targets_once():
+    """NX derives a PMI datum target from the drafting one, so both collections may list it;
+    a collection NX cannot enumerate is left out."""
+
+    class Refuses:
+        def __iter__(self):
+            raise RuntimeError("not on this build")
+
+    finish, target, drafting = Object("FINISH"), Object("PMI TARGET"), Object("TARGET")
+    groups = NS(PmiSurfaceFinishSymbol=[finish], DatumTargets=[target],
+                DraftingDatumTargets=[drafting, target])  # fmt: skip
+    part = NS(Notes=[], Labels=[], Annotations=groups)
+    assert sorted(o.Tag for o in hooks._annotations(part)) == sorted(
+        [finish.Tag, target.Tag, drafting.Tag]
+    )
+    groups.PmiSurfaceFinishSymbol = Refuses()
+    assert {o.Tag for o in hooks._annotations(part)} == {target.Tag, drafting.Tag}
+
+
 def test_a_pmi_datum_license_refusal_is_not_remembered_for_the_whole_variant(monkeypatch):
     from nx_mcp.core import evidence
     from tests.kit.objects import NXException

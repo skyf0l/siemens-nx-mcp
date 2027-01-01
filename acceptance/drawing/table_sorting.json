@@ -1,0 +1,615 @@
+{
+ "covers": {
+  "nx_set_table_sorting": []
+ },
+ "fixture": "fixtures/drawing_block_mm.prt",
+ "part": null,
+ "steps": [
+  {
+   "call": "nx_open_part",
+   "setup": true,
+   "save": "part",
+   "args": {
+    "path": "$fixture"
+   }
+  },
+  {
+   "call": "nx_create_drawing_sheet",
+   "setup": true,
+   "save": "sh",
+   "args": {
+    "name": "SHT1",
+    "size": "a3",
+    "projection": "third_angle"
+   }
+  },
+  {
+   "call": "nx_create_drawing_table",
+   "setup": true,
+   "save": "rev",
+   "args": {
+    "kind": "revision",
+    "sheet": "$sh.data.sheet.id",
+    "position": [
+     250,
+     280
+    ],
+    "rows": [
+     [
+      "A10",
+      "Bolt",
+      "4"
+     ],
+     [
+      "A2",
+      "Plate",
+      "1"
+     ],
+     [
+      "A1",
+      "Bolt",
+      "12"
+     ]
+    ],
+    "widths": [
+     20,
+     60,
+     20
+    ]
+   }
+  },
+  {
+   "call": "nx_set_table_sorting",
+   "args": {
+    "table": "$rev.data.table.id",
+    "by": [
+     {
+      "column": 0
+     }
+    ]
+   },
+   "intent": "Acceptance: numbers sort by value: A1, A2, A10",
+   "expect": {
+    "mutation_outcome": "committed",
+    "data.kind": "revision",
+    "data.rows": [
+     [
+      "A1",
+      "Bolt",
+      "12"
+     ],
+     [
+      "A2",
+      "Plate",
+      "1"
+     ],
+     [
+      "A10",
+      "Bolt",
+      "4"
+     ]
+    ],
+    "data.in_order": true
+   }
+  },
+  {
+   "call": "nx_set_table_sorting",
+   "args": {
+    "table": "$rev.data.table.id",
+    "by": [
+     {
+      "column": 0
+     }
+    ],
+    "method": "alphabetic"
+   },
+   "intent": "Acceptance: as text A10 comes before A2",
+   "expect": {
+    "data.rows": [
+     [
+      "A1",
+      "Bolt",
+      "12"
+     ],
+     [
+      "A10",
+      "Bolt",
+      "4"
+     ],
+     [
+      "A2",
+      "Plate",
+      "1"
+     ]
+    ],
+    "data.in_order": true
+   }
+  },
+  {
+   "call": "nx_set_table_sorting",
+   "args": {
+    "table": "$rev.data.table.id",
+    "by": [
+     {
+      "column": 0,
+      "descending": true
+     }
+    ]
+   },
+   "expect": {
+    "data.rows": [
+     [
+      "A10",
+      "Bolt",
+      "4"
+     ],
+     [
+      "A2",
+      "Plate",
+      "1"
+     ],
+     [
+      "A1",
+      "Bolt",
+      "12"
+     ]
+    ],
+    "data.by.0.descending": true
+   }
+  },
+  {
+   "call": "nx_set_table_sorting",
+   "args": {
+    "table": "$rev.data.table.id",
+    "by": [
+     {
+      "column": 1
+     },
+     {
+      "column": 2,
+      "descending": true
+     }
+    ]
+   },
+   "intent": "Acceptance: Bolt 12, Bolt 4, Plate 1",
+   "expect": {
+    "data.rows": [
+     [
+      "A1",
+      "Bolt",
+      "12"
+     ],
+     [
+      "A10",
+      "Bolt",
+      "4"
+     ],
+     [
+      "A2",
+      "Plate",
+      "1"
+     ]
+    ],
+    "data.in_order": true
+   }
+  },
+  {
+   "call": "nx_get_drawing_table",
+   "args": {
+    "table": "$rev.data.table.id"
+   },
+   "expect": {
+    "data.rows": [
+     [
+      "A1",
+      "Bolt",
+      "12"
+     ],
+     [
+      "A10",
+      "Bolt",
+      "4"
+     ],
+     [
+      "A2",
+      "Plate",
+      "1"
+     ]
+    ]
+   }
+  },
+  {
+   "call": "nx_set_table_sorting",
+   "args": {
+    "table": "$rev.data.table.id",
+    "by": [
+     {
+      "column": 3
+     }
+    ]
+   },
+   "expect": {
+    "error.code": "NX_INVALID_ARGUMENT",
+    "error.field": "/by/0/column",
+    "mutation_outcome": "not_started"
+   }
+  },
+  {
+   "call": "nx_set_table_sorting",
+   "args": {
+    "table": "$rev.data.table.id",
+    "by": [
+     {
+      "column": 0
+     },
+     {
+      "column": 0
+     }
+    ]
+   },
+   "expect": {
+    "error.code": "NX_INVALID_ARGUMENT",
+    "error.field": "/by",
+    "mutation_outcome": "not_started"
+   }
+  },
+  {
+   "call": "nx_create_drawing_table",
+   "save": "neg",
+   "args": {
+    "kind": "revision",
+    "sheet": "$sh.data.sheet.id",
+    "position": [
+     250,
+     200
+    ],
+    "rows": [
+     [
+      "10",
+      "a"
+     ],
+     [
+      "-3",
+      "b"
+     ],
+     [
+      "1.5",
+      "c"
+     ],
+     [
+      "-5",
+      "d"
+     ],
+     [
+      "2",
+      "e"
+     ]
+    ],
+    "widths": [
+     20,
+     60
+    ]
+   },
+   "setup": true
+  },
+  {
+   "call": "nx_set_table_sorting",
+   "args": {
+    "table": "$neg.data.table.id",
+    "by": [
+     {
+      "column": 0
+     }
+    ]
+   },
+   "intent": "Acceptance: a leading minus is a sign: -5, -3, 1.5, 2, 10",
+   "expect": {
+    "mutation_outcome": "committed",
+    "data.rows": [
+     [
+      "-5",
+      "d"
+     ],
+     [
+      "-3",
+      "b"
+     ],
+     [
+      "1.5",
+      "c"
+     ],
+     [
+      "2",
+      "e"
+     ],
+     [
+      "10",
+      "a"
+     ]
+    ],
+    "data.in_order": true
+   }
+  },
+  {
+   "call": "nx_set_table_sorting",
+   "args": {
+    "table": "$neg.data.table.id",
+    "by": [
+     {
+      "column": 0,
+      "descending": true
+     }
+    ]
+   },
+   "expect": {
+    "data.rows": [
+     [
+      "10",
+      "a"
+     ],
+     [
+      "2",
+      "e"
+     ],
+     [
+      "1.5",
+      "c"
+     ],
+     [
+      "-3",
+      "b"
+     ],
+     [
+      "-5",
+      "d"
+     ]
+    ],
+    "data.in_order": true
+   }
+  },
+  {
+   "call": "nx_close_part",
+   "setup": true,
+   "args": {
+    "part": "$part.data.part.id",
+    "save": false
+   }
+  },
+  {
+   "call": "nx_create_part",
+   "setup": true,
+   "args": {
+    "path": "$run/sort_k2.prt",
+    "units": "mm"
+   }
+  },
+  {
+   "call": "nx_create_primitive",
+   "setup": true,
+   "args": {
+    "shape": "block",
+    "origin": [
+     0,
+     0,
+     0
+    ],
+    "length": 40,
+    "width": 30,
+    "height": 20
+   }
+  },
+  {
+   "call": "nx_save_part",
+   "setup": true,
+   "args": {
+    "part": "$run/sort_k2.prt"
+   }
+  },
+  {
+   "call": "nx_close_part",
+   "setup": true,
+   "args": {
+    "part": "$run/sort_k2.prt",
+    "save": false
+   }
+  },
+  {
+   "call": "nx_create_part",
+   "setup": true,
+   "args": {
+    "path": "$run/sort_k10.prt",
+    "units": "mm"
+   }
+  },
+  {
+   "call": "nx_create_primitive",
+   "setup": true,
+   "args": {
+    "shape": "block",
+    "origin": [
+     0,
+     0,
+     0
+    ],
+    "length": 40,
+    "width": 30,
+    "height": 20
+   }
+  },
+  {
+   "call": "nx_save_part",
+   "setup": true,
+   "args": {
+    "part": "$run/sort_k10.prt"
+   }
+  },
+  {
+   "call": "nx_close_part",
+   "setup": true,
+   "args": {
+    "part": "$run/sort_k10.prt",
+    "save": false
+   }
+  },
+  {
+   "call": "nx_create_part",
+   "setup": true,
+   "save": "asm",
+   "args": {
+    "path": "$run/sort_asm.prt",
+    "units": "mm"
+   }
+  },
+  {
+   "call": "nx_create_component",
+   "setup": true,
+   "args": {
+    "part": "$run/sort_asm.prt",
+    "path": "$run/sort_k2.prt",
+    "pose": {
+     "translation": [
+      0,
+      0,
+      0
+     ]
+    }
+   }
+  },
+  {
+   "call": "nx_create_component",
+   "setup": true,
+   "args": {
+    "part": "$run/sort_asm.prt",
+    "path": "$run/sort_k10.prt",
+    "pose": {
+     "translation": [
+      0,
+      80,
+      0
+     ]
+    }
+   }
+  },
+  {
+   "call": "nx_create_drawing_sheet",
+   "setup": true,
+   "save": "sh2",
+   "args": {
+    "part": "$run/sort_asm.prt",
+    "name": "SHT1",
+    "size": "a3",
+    "projection": "third_angle"
+   }
+  },
+  {
+   "call": "nx_create_drawing_table",
+   "setup": true,
+   "save": "pl",
+   "args": {
+    "kind": "parts_list",
+    "sheet": "$sh2.data.sheet.id",
+    "position": [
+     250,
+     200
+    ]
+   }
+  },
+  {
+   "call": "nx_set_table_sorting",
+   "args": {
+    "table": "$pl.data.table.id",
+    "by": [
+     {
+      "column": 1
+     }
+    ]
+   },
+   "intent": "Acceptance: a parts list grows up, its first row is item 1: K2 before K10",
+   "expect": {
+    "mutation_outcome": "committed",
+    "data.kind": "parts_list",
+    "data.rows": [
+     [
+      "1",
+      "SORT_K2",
+      "1"
+     ],
+     [
+      "2",
+      "SORT_K10",
+      "1"
+     ]
+    ],
+    "data.in_order": true
+   }
+  },
+  {
+   "call": "nx_set_table_sorting",
+   "args": {
+    "table": "$pl.data.table.id",
+    "by": [
+     {
+      "column": 1
+     }
+    ],
+    "method": "alphabetic"
+   },
+   "intent": "Acceptance: as text K10 comes before K2; the items are numbered again",
+   "expect": {
+    "mutation_outcome": "committed",
+    "data.kind": "parts_list",
+    "data.rows": [
+     [
+      "1",
+      "SORT_K10",
+      "1"
+     ],
+     [
+      "2",
+      "SORT_K2",
+      "1"
+     ]
+    ],
+    "data.in_order": true
+   }
+  },
+  {
+   "call": "nx_set_table_sorting",
+   "args": {
+    "table": "$pl.data.table.id",
+    "by": [
+     {
+      "column": 1,
+      "descending": true
+     }
+    ]
+   },
+   "intent": "Acceptance: largest number first",
+   "expect": {
+    "mutation_outcome": "committed",
+    "data.kind": "parts_list",
+    "data.rows": [
+     [
+      "1",
+      "SORT_K10",
+      "1"
+     ],
+     [
+      "2",
+      "SORT_K2",
+      "1"
+     ]
+    ],
+    "data.in_order": true
+   }
+  },
+  {
+   "call": "nx_close_part",
+   "setup": true,
+   "args": {
+    "part": "$asm.data.part.id",
+    "save": false
+   }
+  }
+ ]
+}
