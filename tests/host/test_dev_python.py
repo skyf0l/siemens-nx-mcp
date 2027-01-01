@@ -17,6 +17,14 @@ from nx_mcp.host import dispatch, watchdog
 from tests.host.test_quiet import services
 
 
+@pytest.fixture(autouse=True)
+def _same_trace_after():
+    """A stopped snippet can take the coverage run's trace with it: give it back."""
+    before = sys.gettrace()
+    yield
+    sys.settrace(before)
+
+
 def _snippet_host(s):
     host = NS(nx=s.nx, session=s.session, services=s)
     s.dev_tools["nx_dev_python"] = lambda code, timeout=None, allow_no_part=False: (
