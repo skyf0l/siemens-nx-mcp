@@ -58,7 +58,7 @@ from pathlib import Path
 from typing import Annotated, Any, Literal, TypedDict
 
 from nx_mcp.core.catalogue import restorer, tool
-from nx_mcp.core.errors import fail, native
+from nx_mcp.core.errors import NXError, fail, native
 from nx_mcp.core.tx import Tx
 from nx_mcp.core.types import Doc, Items, Offset, PageLimit, RefTo, Text
 from nx_mcp.domains.display.common import kind_of, targets
@@ -402,8 +402,6 @@ def nx_set_visual_material(
     with tx.checks():
         values = _visual_targets(tx, objects)
         name, category = resolve_material(tx, material) if material is not None else (None, None)
-        if name is not None:
-            require_render_kit("/material")
         before = [
             {"object": tx.ref(obj, kind_of(tx, obj))["id"], "material": own_material(tx, obj)}
             for obj in values
@@ -412,8 +410,13 @@ def nx_set_visual_material(
         with native(default="NX_ERROR"):
             collection.RemoveMaterial(values)
     else:
+        try:
+            with native(default="NX_BUILD_FAILED"):
+                created = collection.CreateMaterial(name)[0]
+        except NXError:
+            require_render_kit("/material")  # NX's own text says only "load library"
+            raise
         with native(default="NX_BUILD_FAILED"):
-            created = collection.CreateMaterial(name)[0]
             collection.AssignMaterial(created, values)
     for obj in values:
         got = own_material(tx, obj)

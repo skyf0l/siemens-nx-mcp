@@ -245,7 +245,6 @@ def nx_create_decal(
             hint="Upload the image again or convert it to PNG",
             retry="after_fix",
         )
-    require_render_kit("/image")
     with tx.checks():
         display.shown_part(tx, work=True)
         target = select.resolve(tx, face, "face", field="/face")
@@ -318,6 +317,8 @@ def _place(tx, target, image, point, rows, *, name, projection, width, height):
     decal = next(
         (m for m, n in part_materials(tx) if int(m.Tag) not in before and n == chosen), None
     ) or _find(tx, chosen)
+    if decal is None:
+        require_render_kit("/image")  # without the kit NX commits and makes nothing
     readback.expect(decal is not None, "decal", name=chosen)
     return decal, chosen
 
