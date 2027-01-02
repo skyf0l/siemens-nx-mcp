@@ -1617,7 +1617,7 @@ def _run(spec, args, ctx: Context) -> dict:
             tx.warn(
                 "NX_PARTIAL_PAGE",
                 f"Showing {page.get('returned')} of {page.get('total')}: "
-                f"pass offset {page['next_offset']} (or a larger limit) for the rest",
+                f"pass offset {page['next_offset']} for the next page",
             )
         envelope["data"] = data
         if changes is not None:

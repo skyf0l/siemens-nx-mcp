@@ -13,7 +13,7 @@ def test_faces_of_a_body_with_type_filter_and_page():
     assert top["details"]["point"][2] == 10 and top["type"] == "plane" and top["kind"] == "face"
     # A cut page says so where it is read (20 rows read as all the instances).
     (cut,) = [w["message"] for w in ok.warnings if w["code"] == "NX_PARTIAL_PAGE"]
-    assert cut.startswith("Showing 4 of 6: pass offset 4"), cut
+    assert cut == "Showing 4 of 6: pass offset 4 for the next page"
     rest = run(nx, "nx_list_objects", kind="face", owner=body.ref, offset=4, limit=4)
     assert rest.page["returned"] == 2 and rest.page["next_offset"] is None
     assert not [w for w in rest.warnings if w["code"] == "NX_PARTIAL_PAGE"]
