@@ -1,5 +1,6 @@
 """Acceptance runner: expect operators, resolution, a scenario run on a fake bridge, fold."""
 
+import asyncio
 import json
 import re
 from pathlib import Path
@@ -16,7 +17,13 @@ from nx_mcp.workspace import Workspace
 RESULT = {
     "ok": True,
     "mutation_outcome": "committed",
-    "data": {"origin": [0, 0, 25.0000001], "normal": [0, 0, 1], "name": "MID_PLANE", "on": True},
+    "data": {
+        "origin": [0, 0, 25.0000001],
+        "normal": [0, 0, 1],
+        "name": "MID_PLANE",
+        "on": True,
+        "empty": [],
+    },
     "changes": {"created": [{"kind": "feature"}, {"kind": "datum_plane"}]},
     "page": {"total": 5},
 }
@@ -37,6 +44,9 @@ RESULT = {
         ("data.on", True),
         ("page.total", {"equals": 5}),
         ("page.total", {"matches": r"^[1-9]\d*$"}),  # a number matches as its text
+        ("data.name", {"not_matches": "^x"}),
+        ("changes.created.*.kind", {"not_matches": "^body$"}),  # every text of a list
+        ("data.empty", {"not_matches": "."}),  # an empty list passes
     ],
 )
 def test_operators_pass(path, rule):
@@ -56,6 +66,8 @@ def test_operators_pass(path, rule):
         ("data.on", {"matches": "True"}),  # booleans are not text
         ("error.code", "NX_ERROR"),  # missing path
         ("data.origin.7", 0),
+        ("changes.created.*.kind", {"not_matches": "^datum"}),  # one item matches
+        ("data.on", {"not_matches": "x"}),  # not text
     ],
 )
 def test_operators_fail_with_a_message(path, rule):
@@ -74,6 +86,19 @@ def test_resolve_specials_and_saved_pointers():
     for bad in ("$nope.x", "$top.items.3"):
         with pytest.raises(KeyError):
             runner.resolve(bad, saved, special)
+
+
+def test_wildcard_takes_every_item_and_splices_into_lists():
+    saved = {"f": {"data": {"items": [{"id": "e1"}, {"id": "e2"}, {"id": "e3"}]}}, "g": {"id": "x"}}
+    assert runner.resolve("$f.data.items.*.id", saved, {}) == ["e1", "e2", "e3"]
+    args = {"edges": ["$f.data.items.*.id", "$g.id"], "one": {"all": "$f.data.items.*.id"}}
+    assert runner.resolve(args, saved, {}) == {
+        "edges": ["e1", "e2", "e3", "x"],
+        "one": {"all": ["e1", "e2", "e3"]},
+    }
+    assert runner.resolve("$f.data.*", {"f": {"data": []}}, {}) == []
+    with pytest.raises(KeyError):  # an item without the field
+        runner.resolve("$f.data.items.*.name", saved, {})
 
 
 def test_double_dollar_passes_a_literal_batch_reference():
@@ -362,7 +387,7 @@ async def test_cleanup_keep_leaves_parts_loaded(tmp_path, scenario_dir):
         record, details = await runner.run_scenario(
             session, scenario_dir, workspace=tmp_path, run_id="r4", build=("v2406", "")
         )
-    assert details["cleanup"] == {"mode": "keep", "closed": [], "failed": []}
+    assert details["cleanup"] == {"mode": "keep", "closed": [], "failed": [], "left": []}
     assert len(nx.parts) == 2
 
 
@@ -436,6 +461,55 @@ def test_the_run_log_keeps_the_run_details_outside_the_repository(tmp_path):
     assert json.loads(path.read_text(encoding="utf-8")) == log
 
 
+async def test_a_watched_step_stops_only_at_a_lasting_blocker_or_its_limit(monkeypatch):
+    monkeypatch.setattr(runner, "CHECK_SECONDS", 0.01)
+    assert await runner.watched(asyncio.sleep(0, result=7), label="s", look=list) == 7
+    with pytest.raises(runner.Stalled, match="cad/x step 3 .* blocked by “Save”"):
+        await runner.watched(asyncio.sleep(5), label="cad/x step 3", look=lambda: ["“Save”"])
+    answered = iter([["“Save”"]])  # shown on one look, then answered: the step goes on
+    done = await runner.watched(
+        asyncio.sleep(0.1, result="ok"), label="s", look=lambda: next(answered, [])
+    )
+    assert done == "ok"
+    with pytest.raises(runner.Stalled, match="limit"):
+        await runner.watched(asyncio.sleep(5), label="s", limit=0.02, look=list)
+
+    async def broken():
+        raise RuntimeError("bridge gone")
+
+    with pytest.raises(RuntimeError, match="bridge gone"):  # a step's own error passes
+        await runner.watched(broken(), label="s", look=list)
+
+
+def test_the_step_limit_outlasts_the_bridge_timeout_of_every_tool():
+    from nx_mcp import bridge
+
+    for tool in catalogue.load():
+        assert runner.step_limit(tool) >= max(600.0, bridge.client_timeout(tool) + 1)
+    assert runner.step_limit(runner.ENGINEER) >= 600.0
+
+
+def test_the_blockers_are_the_connected_nx_dialogs_and_windows_error_boxes(tmp_path, monkeypatch):
+    from nx_mcp.bridge import BridgeDescriptor
+    from nx_mcp.host import dialogs
+
+    asked = []
+
+    def scan(pid, *, host_disabled):
+        asked.append((pid, host_disabled))
+        return [dialogs.Dialog(1, "Edit Sketch", "The edit  deletes curves.")]
+
+    monkeypatch.setattr(dialogs, "scan", scan)
+    monkeypatch.setattr(dialogs, "error_boxes", lambda: ["ugraf.exe - Bad Image"])
+    path = tmp_path / "bridge.json"
+    monkeypatch.setenv("NX_MCP_BRIDGE_DESCRIPTOR", str(path))
+    box = "“ugraf.exe - Bad Image” (a Windows error box)"
+    assert runner.nx_blockers() == [box]  # no descriptor: no NX to scan
+    BridgeDescriptor.create(4711, "v2406", pid=4242).write(path)
+    assert runner.nx_blockers() == ["“Edit Sketch”: The edit deletes curves.", box]
+    assert asked == [(4242, dialogs.ANY_OWNER)]
+
+
 def test_repository_scenarios_cover_every_catalogue_tool_and_variant():
     covered = runner.coverage()
     for spec in catalogue.load().values():
@@ -462,6 +536,25 @@ def test_refusal_probes_credit_no_variant():
                     e.get("error.code") in REFUSALS or e.get("error.category") == "unavailable"
                     for e in checked
                 ), f"{path.name}: {tool} {variants} only expect refusals"
+
+
+def test_repository_scenarios_expect_no_particular_nx_build():
+    """A volunteer runs them on another build (``verify``): a check that names one fails
+    there although the tool works."""
+
+    def strings(value):
+        if isinstance(value, dict):
+            value = list(value.values())
+        if isinstance(value, list):
+            return [s for v in value for s in strings(v)]
+        return [value] if isinstance(value, str) else []
+
+    for path in runner.scenario_files():
+        for step in runner.load_scenario(path)["steps"]:
+            named = [
+                s for s in strings(step.get("expect")) if re.search(r"(?<!\d)2[0-9]06(?!\d)", s)
+            ]
+            assert not named, f"{path.name}: {step['call']} expects {named}"
 
 
 def test_repository_scenarios_parse_and_live_in_domain_folders():
@@ -775,3 +868,46 @@ async def test_a_direct_step_calls_the_listed_core_tool_itself():
     assert calls == [("nx_check_model", {"part": "cover"})] and out["ok"]
     await runner.call_tool(Session(), "nx_check_model", {}, intent=None)
     assert calls[-1][0] == "nx_invoke_read"
+
+
+def test_a_result_the_bridge_cut_to_a_preview_is_read_whole(tmp_path):
+    """A script's results file holds every pair of a large interference check: the
+    bridge cut it to 5 (over 512 KB, ``full_result``); the stored one is read back."""
+    from nx_mcp.result_transport import bound_result
+
+    store = tmp_path / ".nx-mcp" / "bridge-results"
+    pairs = [{"classification": "contact", "note": "x" * 600} for _ in range(1310)]
+    whole = {"ok": True, "tool": "nx_check_interference", "data": {"pairs": pairs}}
+    preview = bound_result(whole, store)
+    assert len(preview["data"]["pairs"]) == 5 and preview["full_result"]["id"]
+    got = runner.expand_overflow(preview, tmp_path)
+    assert len(got["data"]["pairs"]) == 1310 and "omitted" not in got
+    assert got["full_result"] == preview["full_result"]
+    assert runner.expand_overflow(preview, None) is preview  # no workspace: as it came
+    (store / (preview["full_result"]["id"] + ".json")).write_text("{}", encoding="utf-8")
+    assert runner.expand_overflow(preview, tmp_path) is preview  # sha256 differs
+    small = {"ok": True, "data": {"pairs": pairs[:3]}}
+    assert runner.expand_overflow(small, tmp_path) is small
+
+
+def test_call_takes_several_step_files_on_the_command_line(tmp_path, monkeypatch):
+    got = {}
+
+    async def call(steps, **kw):
+        got.update(steps=steps, **kw)
+        return 0
+
+    monkeypatch.setattr(runner, "call", call)
+    a, b = tmp_path / "a.json", tmp_path / "b.json"
+    a.write_text('[{"call": "nx_list_parts"}]', encoding="utf-8-sig")  # a BOM is fine
+    b.write_text('[{"call": "nx_get_status"}]', encoding="utf-8")
+    out = tmp_path / "out.json"
+    argv = ["call", str(a), str(b), "--owner", "t", "--limit", "0", "--out", str(out)]
+    assert runner.main([*argv, "--keep-going"]) == 0
+    assert list(got["steps"]) == [str(a), str(b)]
+    assert got["steps"][str(a)] == [{"call": "nx_list_parts"}]
+    assert got["limit"] == 0 and got["out"] == out.resolve() and got["keep_going"] is True
+    assert runner.main(["call", str(a), "--owner", "t"]) == 0
+    assert got["steps"] == [{"call": "nx_list_parts"}] and got["out"] is None
+    with pytest.raises(SystemExit):
+        runner.main(["call", str(a), str(a), "--owner", "t"])

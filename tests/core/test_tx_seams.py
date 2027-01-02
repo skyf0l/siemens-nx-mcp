@@ -1,6 +1,7 @@
 """Core seams the session tools use: the Arguments (Json) type, tx.preview outcomes,
 tx.scratch's mark and receipt progress totals."""
 
+import gc
 from types import SimpleNamespace as NS
 
 import pytest
@@ -92,6 +93,19 @@ def test_progress_keeps_the_announced_total(tmp_path):
     receipts.progress(record, 0, 5)
     receipts.progress(record, 2)
     assert store.get("op_progress1")["progress"]["total"] == 5
+
+
+def test_the_kit_keeps_its_folder_while_a_test_holds_only_the_store():
+    """The folder went with the services, so a garbage collection in the middle of a test
+    that kept only the store deleted it under the next receipt."""
+    store = services(fake_nx()).store
+    gc.collect()
+    Receipts(store, "s").begin("nx_test", {}, "op_kit_folder1", None)
+    assert store.get("op_kit_folder1")["state"] == "running"
+    folder = store.root
+    del store
+    gc.collect()
+    assert not folder.exists()
 
 
 def test_a_replace_waits_while_windows_holds_the_earlier_file(tmp_path, monkeypatch):

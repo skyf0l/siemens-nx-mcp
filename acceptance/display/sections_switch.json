@@ -134,8 +134,8 @@
    "intent": "Acceptance: deleting a section raises no note that an undo reverted it (live: a false NX_NOTE)",
    "expect": {
     "ok": true,
-    "warnings": {
-     "count": 0
+    "warnings.*.message": {
+     "not_matches": "^(?!nx_undo_operation reverts this delete only until another part changes)"
     }
    }
   },
@@ -148,8 +148,8 @@
    },
    "expect": {
     "ok": true,
-    "warnings": {
-     "count": 0
+    "warnings.*.message": {
+     "not_matches": "^(?!nx_undo_operation reverts this delete only until another part changes)"
     }
    }
   },
@@ -162,8 +162,8 @@
     "data.items": {
      "count": 0
     },
-    "warnings": {
-     "count": 0
+    "warnings.*.message": {
+     "not_matches": "^(?!nx_undo_operation reverts this delete only until another part changes)"
     }
    }
   }

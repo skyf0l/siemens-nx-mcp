@@ -15,8 +15,8 @@
    "expect": {
     "mutation_outcome": "not_applicable",
     "data.bridge.state": "connected",
-    "data.bridge.nx_version": "v2406",
-    "data.bridge.nx_build": {"matches": "2406"},
+    "data.bridge.nx_version": {"matches": "^v[0-9]{4}$"},
+    "data.bridge.nx_build": {"matches": "[0-9]{4}"},
     "data.bridge.interactive": true,
     "data.bridge.answered_from": "nx",
     "data.control.mode": "auto",

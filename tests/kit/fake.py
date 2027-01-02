@@ -11,7 +11,9 @@ from __future__ import annotations
 
 import itertools
 import math
+import shutil
 import tempfile
+import weakref
 from pathlib import Path
 from types import SimpleNamespace as NS
 
@@ -238,7 +240,10 @@ class FakeNX:
     def __init__(self, units="mm", root=None):
         self.session = Session()
         # A fake save writes the file: keep it out of the repository working tree.
-        root = Path(root) if root else Path(tempfile.mkdtemp(prefix="nx_mcp_fake_")).resolve()
+        if not root:  # a folder of its own, removed with this fake (or at exit)
+            root = tempfile.mkdtemp(prefix="nx_mcp_fake_")
+            weakref.finalize(self, shutil.rmtree, root, ignore_errors=True)
+        root = Path(root).resolve()
         self.part = Part(self.session, root / "work.prt", units)
         self.builders: list[FakeBuilder] = []
         self.hooks = {}

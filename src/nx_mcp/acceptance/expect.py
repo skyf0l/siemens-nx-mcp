@@ -8,7 +8,9 @@ An ``expect`` maps a dotted path into the step result (``data.origin.2``,
 - ``{"count": n}``: length of a list, dict or string;
 - ``{"count_kind": {"feature": 1}}``: rows of a list counted by their ``kind``;
 - ``{"contains": v}``: list member, substring, or a dict subset;
-- ``{"matches": "regex"}``: ``re.search`` on the text (a number matches as its text).
+- ``{"matches": "regex"}``: ``re.search`` on the text (a number matches as its text);
+- ``{"not_matches": "regex"}``: no text matches: the text, or every text of a list
+  (``warnings.*.message``: no warning but the expected ones; an empty list passes).
 
 Every path is one check.
 """
@@ -19,14 +21,30 @@ import math
 import re
 from typing import Any
 
-OPERATORS = ("equals", "close", "approx", "count", "count_kind", "contains", "matches")
+OPERATORS = (
+    "equals",
+    "close",
+    "approx",
+    "count",
+    "count_kind",
+    "contains",
+    "matches",
+    "not_matches",
+)
 _MISSING = object()
 
 
 def lookup(payload: Any, path: str):
-    """The value at a dotted ``path`` (list indices are numbers), or ``_MISSING``."""
+    """The value at a dotted ``path`` (list indices are numbers), or ``_MISSING``. A ``*``
+    on a list takes every item: ``data.items.*.id`` is the list of every item's ``id``
+    (``_MISSING`` when one item lacks it)."""
     current = payload
-    for key in path.split(".") if path else []:
+    keys = path.split(".") if path else []
+    for at, key in enumerate(keys):
+        if key == "*" and isinstance(current, list):
+            rest = ".".join(keys[at + 1 :])
+            found = [lookup(item, rest) for item in current]
+            return _MISSING if any(v is _MISSING for v in found) else found
         if isinstance(current, list) and key.lstrip("-").isdigit():
             index = int(key)
             if not -len(current) <= index < len(current):
@@ -116,6 +134,9 @@ def check(payload: Any, path: str, rule: Any) -> str | None:
             if isinstance(actual, (int, float)) and not isinstance(actual, bool):
                 actual = str(actual)
             ok = isinstance(actual, str) and re.search(wanted, actual) is not None
+        elif op == "not_matches":
+            texts = actual if isinstance(actual, list) else [actual]
+            ok = all(isinstance(v, str) and re.search(wanted, v) is None for v in texts)
         else:  # pragma: no cover - is_operator() admits only known operators
             ok = False
         if not ok:

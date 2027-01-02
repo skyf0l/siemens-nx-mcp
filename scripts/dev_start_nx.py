@@ -4,8 +4,13 @@ Development helper for fully automatic live testing: NX loads applications
 from <UGII_USER_DIR>/startup at launch, so no journal has to be played by hand.
 
     python scripts/dev_start_nx.py --user-dir C:\path\to\nx_user_dir
-    python scripts/dev_start_nx.py --wait 120   # wait until NX shows its main window
+    python scripts/dev_start_nx.py --user-dir nx_app --wait 240  # until the bridge answers
     python scripts/dev_start_nx.py --nx-root "C:\Program Files\Siemens\NX2406"
+
+With --user-dir the script returns only when the NX MCP host in the new NX answers a
+real call (exit 0), or exit 3 when it does not within --wait seconds (default 180);
+--no-bridge returns as soon as the NX process runs. Exit 1: NX already runs, 2: NX not
+found or did not start.
 
 Which NX: --nx-root, else UGII_BASE_DIR, else the installations Windows knows
 (HKLM\SOFTWARE\Siemens\NX*, Siemens NX uninstall entries, <Program Files>\Siemens\NX*
@@ -22,6 +27,7 @@ then stay out of the checkout.
 """
 
 import argparse
+import asyncio
 import os
 import re
 import subprocess
@@ -198,17 +204,50 @@ def nx_pids() -> list[int]:
     return [int(line.split(",")[1].strip('"')) for line in out.splitlines() if "ugraf.exe" in line]
 
 
+STARTUP_APP = Path("startup") / "nx_mcp_startup.py"
+
+
+def user_dir_problem(user_dir: Path) -> str | None:
+    """Why NX started with ``user_dir`` would load no NX MCP host, or None. Checked before
+    NX starts: otherwise NX runs without a bridge and the wait only ends at --wait."""
+    if (user_dir / STARTUP_APP).is_file():
+        return None
+    text = str(user_dir)
+    # "D:\work\repo\nx_app" through Git Bash arrives as "D:workreponx_app".
+    mangled = len(text) > 2 and text[1] == ":" and not any(c in text[2:] for c in "\\/")
+    return (
+        f"--user-dir {text} has no {STARTUP_APP.as_posix()}: NX would start without the NX MCP "
+        "host. Pass the repository's nx_app folder"
+        + (
+            " (the path lost its backslashes: a POSIX shell such as Git Bash removes them; "
+            "write it with forward slashes, C:/.../nx_app, or quote it)"
+            if mangled
+            else ""
+        )
+    )
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )
     parser.add_argument("--user-dir", type=Path, help="UGII_USER_DIR for this NX session")
     parser.add_argument("--env", action="append", default=[], help="extra NAME=VALUE")
-    parser.add_argument("--wait", type=float, default=90, help="seconds to wait for the NX process")
+    parser.add_argument(
+        "--wait",
+        type=float,
+        default=180,
+        help="seconds to wait for NX and, with --user-dir, for its bridge to answer",
+    )
+    parser.add_argument("--no-bridge", action="store_true", help="return once the NX process runs")
     parser.add_argument(
         "--nx-root", type=Path, help="NX installation folder (default: found automatically)"
     )
     args = parser.parse_args()
+    problem = user_dir_problem(args.user_dir) if args.user_dir else None
+    if problem:
+        print(problem)
+        return 2
     if nx_pids():
         print(f"NX is already running: {nx_pids()}")
         return 1
@@ -236,17 +275,56 @@ def main() -> int:
         creationflags=flags,
         close_fds=True,
     )
+    launched = time.time()
     deadline = time.monotonic() + args.wait
-    while time.monotonic() < deadline:
-        if nx_pids():
-            print(
-                f"NX started: pid {nx_pids()[0]}"
-                + (f", UGII_USER_DIR={env['UGII_USER_DIR']}" if args.user_dir else "")
-            )
-            return 0
+    while not nx_pids():
+        if time.monotonic() >= deadline:
+            print("NX did not start in time")
+            return 2
         time.sleep(1)
-    print("NX did not start in time")
-    return 2
+    print(
+        f"NX started: pid {nx_pids()[0]}"
+        + (f", UGII_USER_DIR={env['UGII_USER_DIR']}" if args.user_dir else "")
+    )
+    if args.no_bridge or not args.user_dir:
+        if not args.user_dir:
+            print("No --user-dir: no host starts with NX; play nx_app/journals/start.py")
+        return 0
+    return wait_for_bridge(launched, deadline)
+
+
+def wait_for_bridge(launched: float, deadline: float) -> int:
+    """Wait until the NX MCP host NX just started answers a real call (exit 0), else 3.
+
+    NX's process appears long before its startup app registers the bridge, and a
+    descriptor left by an earlier NX can still name a dead port: only a descriptor written
+    after ``launched`` that answers ``nx_list_parts`` counts."""
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
+    from nx_mcp.acceptance.runner import descriptor_path
+    from nx_mcp.bridge import DescriptorBridgeClient
+
+    path = descriptor_path()
+    client = DescriptorBridgeClient(path, timeout=10, per_cost=False)
+    last = "no bridge descriptor written yet"
+    while time.monotonic() < deadline:
+        try:
+            fresh = path is not None and path.stat().st_mtime >= launched - 1
+        except OSError:
+            fresh = False
+        if fresh:
+            try:
+                asyncio.run(client.call("nx_list_parts", {"limit": 1}))
+            except Exception as exc:  # noqa: BLE001 - not ready yet: report the last reason
+                last = f"{type(exc).__name__}: {exc}"
+            else:
+                print("NX MCP bridge ready: tools can be called now")
+                return 0
+        if not nx_pids():
+            print("NX exited before its NX MCP host came up")
+            return 3
+        time.sleep(2)
+    print(f"NX runs but its NX MCP bridge did not answer in time ({last}); raise --wait")
+    return 3
 
 
 if __name__ == "__main__":

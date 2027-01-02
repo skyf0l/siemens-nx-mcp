@@ -246,3 +246,18 @@ async def test_a_failure_is_recorded_and_summarised_in_public_terms(volunteer, c
     assert "  acceptance/evidence/v2412/modeling/one.last-failure.json" in out
     summary = runner.read_verify_summary(volunteer["workspace"])
     assert summary["failed_scenarios"] == [{"scenario": "modeling/one", "codes": []}]
+
+
+async def test_a_stall_aborts_verify_without_quoting_the_dialog(volunteer, capsys, monkeypatch):
+    async def stall(awaitable, *, label, limit=None, look=None):
+        awaitable.close()
+        raise runner.Stalled(f"{label} waited 30 s: NX is blocked by “Save bracket.prt?”")
+
+    monkeypatch.setattr(runner, "watched", stall)
+    assert await volunteer["verify"](["modeling/one"]) == 1
+    out = capsys.readouterr().out
+    assert "STALLED" in out and "bracket" not in out and "ABORTED before the end" in out
+    assert not list(volunteer["evidence"].rglob("*.json"))
+    summary = runner.read_verify_summary(volunteer["workspace"])
+    assert not summary["complete"] and summary["failed"] == 1
+    assert summary["failed_scenarios"] == [{"scenario": "modeling/one", "codes": []}]
