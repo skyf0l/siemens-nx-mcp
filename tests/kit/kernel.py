@@ -136,17 +136,20 @@ class KitServices(Services):
         from nx_mcp.workspace import Workspace
 
         self.fake = fake
+        base = None
         if root is None:
-            # A temporary folder of its own, removed with these services (or at exit). The
-            # workspace is one level down so files kept "outside the workspace" (NX's
-            # syslog, tests/kit/parts.py) land in it too: never left in the user's TEMP.
+            # A temporary folder of its own, removed with the store below (or at exit): a test
+            # may keep only the store. The workspace is one level down so files kept "outside
+            # the workspace" (NX's syslog, tests/kit/parts.py) land in it too: never left in
+            # the user's TEMP.
             base = Path(tempfile.mkdtemp(prefix="nx-kit-"))
-            weakref.finalize(self, shutil.rmtree, base, ignore_errors=True)
             root = base / "workspace"
             root.mkdir()
         self.root = Path(root).resolve()  # no 8.3 names
         self.workspace = Workspace(self.root)
         self.store = OperationStore(self.root)
+        if base is not None:
+            weakref.finalize(self.store, shutil.rmtree, base, ignore_errors=True)
         self.build = build
         self.dev = True
         self.session_id = "kit"
