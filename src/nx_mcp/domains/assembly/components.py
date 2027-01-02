@@ -133,19 +133,6 @@ def _set_of(component) -> str:
         return ""
 
 
-def _order(component, names):
-    """Sort key: depth first, siblings by name (then id), whatever order NX lists them in."""
-    chain = []
-    node = component
-    while node is not None and getattr(node, "Parent", None) is not None:
-        chain.append(node)
-        node = node.Parent
-    chain.reverse()
-    if len(chain) != len(names):  # unexpected parentage: keep the names alone
-        return [(str(n).casefold(), 0) for n in names]
-    return [(str(n).casefold(), int(c.Tag)) for n, c in zip(names, chain, strict=True)]
-
-
 # ---------------------------------------------------------------------------
 # nx_list_components
 
@@ -157,11 +144,56 @@ class ComponentListRow(ComponentRow, total=False):
     part_path: str | None
     reference_set: str
     non_geometric: bool
+    prototype_solids: int | None
+    occurrence_path: str
 
 
-class ComponentListData(TypedDict):
+class ComponentSnapshot(TypedDict):
+    occurrences: int
+    prototypes: int
+    incomplete: int  # drawn occurrences (not suppressed, not non-geometric) not fully loaded
+    suppressed: int
+
+
+class ComponentListData(TypedDict, total=False):
     items: list[ComponentListRow]
     page: dict[str, Any]
+    snapshot: ComponentSnapshot
+
+
+SortKey = list[tuple[str, int]]
+
+
+def _with_keys(tx) -> tuple[list[tuple[SortKey, Any, list[str]]], set[int]]:
+    """``([(key, component, names)], non-geometric tags)`` of every occurrence of the work
+    part. Sorting by ``key`` gives depth first, siblings by name (then id), whatever order NX
+    lists them in; ``key`` holds each ancestor's ``(name, tag)``.
+
+    ``parts.components`` yields parents before children, so a parent's key is carried to its
+    children instead of asking NX for every ancestor of every row. Non-geometric components
+    are not in that walk (NX leaves them out of ``GetChildren``): their parent's key is
+    looked up, or read up its chain where the parent is not listed either."""
+    rows = []
+    keys: dict[int, SortKey] = {}
+    order: SortKey = []
+    for c, names in parts.components(tx.part):
+        order = [*order[: len(names) - 1], (names[-1].casefold(), int(c.Tag))]
+        keys[int(c.Tag)] = order
+        rows.append((order, c, names))
+
+    def key_of(component) -> SortKey:
+        tag = int(component.Tag)
+        if tag not in keys:
+            parent = getattr(component, "Parent", None)
+            keys[tag] = (
+                [] if parent is None else [*key_of(parent), (str(component.Name).casefold(), tag)]
+            )
+        return keys[tag]
+
+    hidden = {int(c.Tag): c for c in component_state.non_geometric(tx, known=set(keys))}
+    rows += [(key_of(c), c, component_state.names_of(c)) for c in hidden.values()]
+    rows.sort(key=lambda row: row[0])
+    return rows, set(hidden)
 
 
 @tool(
@@ -171,7 +203,7 @@ class ComponentListData(TypedDict):
         "List components"
         + (f" named {a['name']}" if a.get("name") else "")
         + (f" named *{a['name_contains']}*" if a.get("name_contains") else "")
-        + (" with poses" if a.get("include_poses") else "")
+        + (" (snapshot)" if a.get("snapshot") else " with poses" if a.get("include_poses") else "")
     ),
     keywords=("assembly tree", "occurrences", "assembly navigator", "parts in assembly", "BOM"),
     requires=("work_part",),
@@ -187,18 +219,24 @@ def nx_list_components(
     suppressed: Annotated[bool, Doc("Only suppressed (true) or unsuppressed (false)")]
     | None = None,
     include_poses: bool = False,
+    snapshot: bool = False,
     offset: Offset = 0,
     limit: PageLimit = 20,
 ) -> ComponentListData:
-    """List the work part's component occurrences depth first, paged. Rows: id, path, load
-    state, reference set, suppression; poses with include_poses."""
+    """List component occurrences depth first, paged. Rows: id, path, load state, reference
+    set, suppression; poses with include_poses. snapshot: the whole tree at once (no filters
+    or paging) with poses and prototype_solids (null: not fully loaded)."""
     if max_depth is not None and max_depth < 1:
         fail("NX_INVALID_ARGUMENT", "max_depth is 1 or more", field="/max_depth")
+    if snapshot and (
+        any(x is not None for x in (name, name_contains, max_depth, suppressed))
+        or tx.given("offset")
+        or tx.given("limit")
+    ):
+        fail("NX_INVALID_ARGUMENT", "A snapshot takes no filters or paging", field="/snapshot")
+    rows, hidden = _with_keys(tx)
     found = []
-    hidden = {
-        int(c.Tag): (c, component_state.names_of(c)) for c in component_state.non_geometric(tx)
-    }
-    for c, names in [*parts.components(tx.part), *hidden.values()]:
+    for key, c, names in rows:
         if name is not None and not fnmatch.fnmatchcase(str(c.Name).casefold(), name.casefold()):
             continue
         if name_contains and name_contains.casefold() not in str(c.Name).casefold():
@@ -207,27 +245,77 @@ def nx_list_components(
             continue
         if suppressed is not None and bool(c.IsSuppressed) != suppressed:
             continue
-        found.append((c, names))
-    found.sort(key=lambda item: _order(*item))
-    selected, page = result.page(found, offset, limit)
+        found.append((key, c, names))
     items: list[ComponentListRow] = []
-    for c, names in selected:
-        row = cast(ComponentListRow, common.component_row(tx, c, names, with_pose=include_poses))
+    out: ComponentListData = {"items": items}
+    if snapshot:
+        selected = found
+        tx.scale_budget(len(selected))
+    else:
+        selected, out["page"] = result.page(found, offset, limit)
+    shown: dict[str | None, str | None] = {}  # one path check per part, not per occurrence
+    for i, (_key, c, names) in enumerate(selected):
+        if snapshot and i % 100 == 0:
+            tx.checkpoint(i, len(selected))
+        row = cast(
+            ComponentListRow,
+            common.component_row(tx, c, names, with_pose=include_poses or snapshot),
+        )
         state = structure.load_state(tx, c)
-        reference_set = _set_of(c)
+        path = state["part_path"]
+        if path not in shown:
+            shown[path] = common.relative_path(tx, path) or None
         row.update(
             {
                 "depth": len(names) - 1,
                 "suppressed": bool(c.IsSuppressed),
                 "load_state": state["load_state"],
-                "part_path": common.relative_path(tx, state["part_path"]) or None,
-                "reference_set": reference_set,
+                "part_path": shown[path],
+                "reference_set": _set_of(c),
             }
         )
         if int(c.Tag) in hidden:
             row["non_geometric"] = True
         items.append(row)
-    return {"items": items, "page": page}
+    if snapshot:
+        out["snapshot"] = _complete_rows(selected, items)
+    return out
+
+
+def _complete_rows(selected, items: list[ComponentListRow]) -> ComponentSnapshot:
+    """Add to a snapshot's rows what only the whole tree tells, and count them.
+    ``suppressed`` covers a suppressed parent; ``occurrence_path`` is the journal
+    identifiers from the root, distinct where patterned sub-assemblies repeat names;
+    ``prototype_solids``: the part's own solids, read once per part."""
+    identifiers: dict[int, str] = {}
+    gone: set[int] = set()
+    solids: dict[int, int] = {}
+    incomplete = 0
+    for (key, c, _names), row in zip(selected, items, strict=True):
+        tags = [tag for _name, tag in key]
+        with contextlib.suppress(Exception):
+            identifiers[int(c.Tag)] = str(c.JournalIdentifier or "")
+        chain = [identifiers.get(tag, "") for tag in tags]
+        if all(s and ">" not in s for s in chain):
+            row["occurrence_path"] = ">".join(chain)
+        if row["suppressed"] or not gone.isdisjoint(tags):
+            gone.add(int(c.Tag))
+            row["suppressed"] = True
+        row["prototype_solids"] = None
+        if row["load_state"] == "fully_loaded":
+            prototype = c.Prototype
+            tag = int(prototype.Tag)
+            if tag not in solids:
+                solids[tag] = sum(1 for b in prototype.Bodies if b.IsSolidBody)
+            row["prototype_solids"] = solids[tag]
+        elif not row["suppressed"] and not row.get("non_geometric"):
+            incomplete += 1
+    return {
+        "occurrences": len(items),
+        "prototypes": len(solids),
+        "incomplete": incomplete,
+        "suppressed": len(gone),
+    }
 
 
 # ---------------------------------------------------------------------------

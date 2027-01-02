@@ -73,13 +73,15 @@ def names_of(component) -> list[str]:
     return names
 
 
-def non_geometric(tx) -> list:
+def non_geometric(tx, known: set[int] | None = None) -> list:
     """The non-geometric components of the work part's assembly, any level. NX leaves them
-    out of ``GetChildren``; ``AskOccsOfPart`` still has them."""
+    out of ``GetChildren``; ``AskOccsOfPart`` still has them. ``known``: the tags of
+    ``parts.components``, for a caller that walked the tree already."""
     if getattr(tx.part.ComponentAssembly, "RootComponent", None) is None:
         return []
     out = []
-    known = {int(c.Tag) for c, _names in kparts.components(tx.part)}
+    if known is None:
+        known = {int(c.Tag) for c, _names in kparts.components(tx.part)}
     for part in tx.session.Parts:
         with contextlib.suppress(Exception):  # a listing never fails for a part NX refuses
             for tag in tx.uf.Assem.AskOccsOfPart(tx.part.Tag, part.Tag)[0]:

@@ -48,9 +48,10 @@ DOMAINS = len(typing.get_args(catalogue.Domain))
 # measured at 12 domains, cap about 3% above (the same headroom rule as every cap here).
 # nx_list_components gained ``name`` (exact or * glob: a substring filter for "TOP" also
 # matched STOP_PLATE) and ``max_depth``; ``name_contains`` kept for existing scripts
-# and evidence. 16,161 measured at 12 domains.
-AGENT_LISTING_BASE, PER_DOMAIN = 15_990, 15
-AGENT_LISTING = AGENT_LISTING_BASE + PER_DOMAIN * DOMAINS  # 16,170 at 12 domains
+# and evidence. 16,161 measured at 12 domains. 2027-01-02: ``snapshot`` (the whole tree in
+# one call, with its own rule against filters and paging): 16,305 measured at 12 domains.
+AGENT_LISTING_BASE, PER_DOMAIN = 16_150, 15
+AGENT_LISTING = AGENT_LISTING_BASE + PER_DOMAIN * DOMAINS  # 16,330 at 12 domains
 # The server instructions, sent once per session: 1,395 on 2026-10-13 (unbudgeted before).
 INSTRUCTIONS_CAP = 1_600
 

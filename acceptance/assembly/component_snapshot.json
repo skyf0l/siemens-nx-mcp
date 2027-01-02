@@ -1,0 +1,22 @@
+{
+  "covers": {"nx_list_components": []},
+  "fixture": null,
+  "part": "new",
+  "steps": [
+    {"call": "nx_create_part", "setup": true, "args": {"path": "$run/snapshot_block.prt", "units": "mm"}},
+    {"call": "nx_create_primitive", "setup": true,
+     "args": {"part": "snapshot_block", "shape": "block", "length": 10, "width": 10, "height": 10}},
+    {"call": "nx_save_part", "setup": true, "args": {"part": "snapshot_block"}},
+    {"call": "nx_create_part", "setup": true, "args": {"path": "$part", "units": "mm"}},
+    {"call": "nx_create_component", "setup": true,
+     "args": {"part": "$part", "path": "$run/snapshot_block.prt", "name": "B", "pose": {"translation": [20, 0, 0]}}},
+    {"call": "nx_create_component", "setup": true,
+     "args": {"part": "$part", "path": "$run/snapshot_block.prt", "name": "A"}},
+    {"call": "nx_list_components", "args": {"part": "$part", "snapshot": true},
+     "expect": {"data.snapshot.occurrences": 2, "data.snapshot.prototypes": 1,
+                "data.snapshot.incomplete": 0, "data.snapshot.suppressed": 0,
+                "data.items": {"count": 2}, "data.items.0.path": "A", "data.items.1.path": "B",
+                "data.items.0.prototype_solids": 1, "data.items.1.prototype_solids": 1,
+                "data.items.1.translation": {"close": [20, 0, 0], "tol": 1e-6}}}
+  ]
+}
