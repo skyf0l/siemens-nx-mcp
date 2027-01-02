@@ -413,6 +413,54 @@ def test_compensation_recreates_a_deleted_arrangement_with_its_states(nx):
     assert nx.lid.t == pytest.approx([0, 0, 100])
 
 
+def _pin_shown_in_open(nx, blk_loaded=True):
+    """PIN is suppressed in Arrangement 1 and shown in OPEN; its part is loaded partially, as
+    NX 2606 leaves the part of a component an arrangement unsuppresses."""
+    pin = place(nx, nx.pin, "PIN")
+    nx.pin.IsFullyLoaded, nx.blk.IsFullyLoaded = False, blk_loaded
+    nx.arr.activate(nx.arr.active)  # the new component joins the arrangement's states
+    assert run(nx, "nx_create_arrangement", part="asm", name="OPEN").ok
+    nx.arr.set_suppressed([pin], [nx.arr.active], True)
+    asked = []
+
+    def open_components(_option, comps):
+        asked.extend(c.Name for c in comps)
+        for c in comps:
+            c.Prototype.IsFullyLoaded = True
+        return NS(NumberUnloadedParts=0, Dispose=lambda: None), None
+
+    nx.asm.ComponentAssembly.OpenComponents = open_components
+    nx.asm.ComponentAssembly.OpenOption = NS(ComponentOnly=0)
+    return asked
+
+
+def _activate_open(nx):
+    ok = run(nx, "nx_edit_arrangement", part="asm", arrangement="OPEN", action="activate")
+    assert ok.ok and nx.arr.active.Name == "OPEN", ok
+    return [w for w in ok.warnings if w["code"] == "NX_UPDATE_WARNING"]
+
+
+def test_activating_loads_the_components_a_loaded_assembly_shows(nx):
+    asked = _pin_shown_in_open(nx)
+    assert not _activate_open(nx)
+    assert "PIN" in asked and nx.pin.IsFullyLoaded
+
+
+def test_activating_leaves_a_plainly_opened_assembly_partial(nx):
+    asked = _pin_shown_in_open(nx, blk_loaded=False)
+    assert not _activate_open(nx)
+    assert not asked and not nx.pin.IsFullyLoaded
+
+
+def test_activating_warns_about_a_component_nx_cannot_load(nx):
+    _pin_shown_in_open(nx)
+    failing = NS(NumberUnloadedParts=1, GetPartName=lambda i: "D:/p/pin.prt",
+                 GetStatus=lambda i: 641044, Dispose=lambda: None)  # fmt: skip
+    nx.asm.ComponentAssembly.OpenComponents = lambda option, comps: (failing, None)
+    (warning,) = _activate_open(nx)
+    assert "1 component part(s)" in warning["message"] and "pin.prt: file" in warning["message"]
+
+
 def test_deleting_every_component_warns_that_the_arrangements_go(nx):
     run(nx, "nx_create_arrangement", part="asm", name="OPEN")
     one = run(nx, "nx_delete_objects", part="asm", objects=[nx.lid.ref])

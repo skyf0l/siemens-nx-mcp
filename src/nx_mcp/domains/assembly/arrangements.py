@@ -16,6 +16,8 @@ NX findings encoded here:
   arrangement is active; NX 2606: a hatch sub-assembly UP in the parent's RAISED and its
   default in the parent's default), so a mechanism several levels deep switches from the
   top without flattening the tree.
+- Activating an arrangement loads the components it unsuppresses only partially, also in a
+  fully loaded assembly (NX 2606); ``nx_edit_arrangement`` loads them there.
 - Suppression is per arrangement without switching (``SuppressComponents`` /
   ``UnsuppressComponents`` with arrangements, ``GetSuppressedState``).
 """
@@ -34,6 +36,7 @@ from nx_mcp.core.types import Doc, Items, Name, Text, forbid_extra
 from nx_mcp.domains.assembly import common, structure
 from nx_mcp.domains.assembly.common import ComponentId, ComponentPose, ComponentRow
 from nx_mcp.kit import builders, display, geom, model, readback, result
+from nx_mcp.kit import parts as kparts
 from nx_mcp.kit import pose as kpose
 
 MAX_LISTED = 200
@@ -210,6 +213,33 @@ def _activate(tx, arrangement) -> None:
     model.update(tx)
     readback.expect(display.same(assembly.ActiveArrangement, arrangement), "active",
                     f"NX did not activate {arrangement.Name}")  # fmt: skip
+
+
+def _activate_loaded(tx, arrangement) -> None:
+    """:func:`_activate`, then load what it shows where the assembly was opened with its
+    components loaded (some shown part is fully loaded; a plain open leaves them all
+    partial): NX loads the components an arrangement unsuppresses only partially (NX 2606),
+    and a partially loaded part cannot be measured or checked. A part NX cannot load is a
+    warning, never a failed switch."""
+    before = set(kparts.unloaded(tx.part))
+    was_loaded = any(
+        kparts.prototype_file(c) and kparts.structure_loaded(c.Prototype)
+        for c, _names in kparts.components(tx.part)
+        if not kparts.suppressed(c)
+    )
+    _activate(tx, arrangement)
+    added = set(kparts.unloaded(tx.part)) - before
+    if not (was_loaded and added):
+        return
+    tx.scale_budget(len(added))
+    _count, rows = kparts.load_all(tx, tx.part)
+    failed = [r for r in rows if r["component"] in added]  # not what was missing before
+    if failed:
+        tx.warn(
+            "NX_UPDATE_WARNING",
+            f"NX did not load {len(failed)} component part(s) this arrangement shows: "
+            + "; ".join(f"{r['file']}: {r['reason']}" for r in failed[:5]),
+        )
 
 
 @contextlib.contextmanager
@@ -396,7 +426,7 @@ def nx_edit_arrangement(
     active_before = assembly.ActiveArrangement
     default_before = _default(tx)
     if action == "activate":
-        _activate(tx, target)
+        _activate_loaded(tx, target)
         row = _row(tx, target)
         if active_before is not None:
             tx.note_restore({"action": "activate", "before": str(active_before.Name),
@@ -680,7 +710,7 @@ def nx_set_arrangement_components(
 def _sub_arrangement(component, name, field="/used_arrangement"):
     """The arrangement ``name`` of a sub-assembly component's own part (checked before NX)."""
     prototype = getattr(component, "Prototype", None)
-    if prototype is None or not getattr(prototype, "IsFullyLoaded", True):
+    if prototype is None or not kparts.structure_loaded(prototype):
         fail(
             "NX_NOT_LOADED",
             f"{component.Name}'s part is not fully loaded",
