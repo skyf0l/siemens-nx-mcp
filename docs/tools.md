@@ -3258,7 +3258,7 @@ Create a lattice of rods that fills solids or covers faces, or repeats a body pe
 
 **Loft through sections** · effect `model` · NX 2406: tested; 31 checks in `acceptance/modeling/results_reported.json`
 
-Loft a body through 2-20 sections in order (NX Through Curves; Swept along guides). A section is a sketch, a curve or edge, or a list of curves and edges forming one chain. Closed sections start at matching corners: no twist.
+Loft a body through 2-20 sections in order (NX Through Curves; Swept along guides). A section is a sketch, a curve or edge, or a list of curves and edges forming one chain. Closed sections start at matching corners. Undo a loft that warns of a twist.
 
 | Argument | Type | Default | Notes |
 | --- | --- | --- | --- |

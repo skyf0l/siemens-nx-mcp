@@ -236,6 +236,34 @@ def test_a_short_segment_tightens_the_loft_position_tolerance(tip, tolerance):
         assert direction.X > 0.99
 
 
+def test_a_loft_twisted_despite_start_points_is_not_told_to_pass_them():
+    nx = modeling_nx()
+    sketches, starts = slot_loft(nx, 0.05, 1300.0)
+    ok = run(nx, "nx_create_loft", sections=[sk.ref for sk in sketches], start_points=starts)
+    assert ok.ok, ok
+    (warning,) = ok.warnings
+    assert "twists" in warning["message"] and "short tangent" in warning["message"]
+    assert "pass start_points" not in warning["message"]
+
+
+def test_a_twisted_loft_warns_also_when_it_is_combined():
+    """The Boolean result hides it: the target's volume is all the call reports."""
+    nx, a, b = loft_nx(4607.0, reverse=True)
+    block = nx.block(20, 20, 10, origin=(-10, -10, 30))
+
+    def united(_builder):
+        nx.part.Bodies.remove(next(x for x in nx.part.Bodies if x is not block))
+        block.volume = 4000.0 + 4607.0
+        return feature(nx, "UNITE", [block])
+
+    nx.on_commit("BooleanBuilder", united)
+    ok = run(nx, "nx_create_loft", sections=[a.ref, b.ref],
+             combine={"operation": "unite", "targets": [block.ref]})  # fmt: skip
+    assert ok.ok and ok.data["volume"] == 8607.0, ok
+    (warning,) = ok.warnings
+    assert "twists" in warning["message"] and "4607" in warning["message"]
+
+
 def test_an_untwisted_loft_and_a_circle_section_do_not_warn():
     nx, a, b = loft_nx(12000.0)
     ok = run(nx, "nx_create_loft", sections=[a.ref, b.ref])

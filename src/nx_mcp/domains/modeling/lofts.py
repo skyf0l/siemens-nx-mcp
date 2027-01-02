@@ -431,7 +431,7 @@ def nx_create_loft(
 ) -> LoftData:
     """Loft a body through 2-20 sections in order (NX Through Curves; Swept along guides). A
     section is a sketch, a curve or edge, or a list of curves and edges forming one chain.
-    Closed sections start at matching corners: no twist."""
+    Closed sections start at matching corners. Undo a loft that warns of a twist."""
     args.distinct("/sections", sections, "sections")
     common.check_one_target(combine, "loft")
     if start_points is not None and len(start_points) != len(sections):
@@ -482,6 +482,8 @@ def nx_create_loft(
         "NX built a different body type than requested",
     )
     if combine is not None:
+        # Before the Boolean: afterwards only the combined body's volume is left.
+        _warn_twist(tx, made_sections, measure.volume(tx, bodies), starts)
         made = cast(LoftData, common.combine_new(tx, feature, bodies, combine, targets_body[0],
                                                  before))  # fmt: skip
     else:
@@ -490,7 +492,7 @@ def nx_create_loft(
         if solid:
             _refuse_empty(tx, made["volume"], made_sections, starts, guides is not None)
             common.changed(0.0, made["volume"], "positive")
-            _warn_twist(tx, made_sections, made["volume"])
+            _warn_twist(tx, made_sections, made["volume"], starts)
         else:
             faces = [f for b in bodies for f in b.GetFaces()]
             made["area"] = measure.area(tx, faces) if faces else 0.0
@@ -720,15 +722,20 @@ def _build(tx, factory, swept, solid, made_sections, loops, axis, targets, fills
         return b.commit()
 
 
-def _warn_twist(tx, sections, volume) -> None:
+def _warn_twist(tx, sections, volume, starts) -> None:
     estimate = _loft_estimate(tx, sections)
     if estimate is None or volume >= LOFT_TWIST * estimate:
         return
+    advice = (
+        "pass start_points at matching corners"
+        if starts is None
+        else "check that start_points name the same corner of every section and that the "
+        "sections have matching segments (very short tangent ones are easily mismatched)"
+    )
     tx.warn(
         "NX_UPDATE_WARNING",
         f"The loft volume {volume:.6g} is under half of {estimate:.6g} estimated from the "
-        "section areas: the loft twists. Undo it (nx_undo_operation) and "
-        + "pass start_points at matching corners",
+        f"section areas: the loft twists. Undo it (nx_undo_operation) and {advice}",
     )
 
 
