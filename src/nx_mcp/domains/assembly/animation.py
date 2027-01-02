@@ -14,7 +14,8 @@ exploded and assembled poses are read back unchanged afterwards.
 - Datums, sketches and the WCS triad are hidden in the frames (``hide_datums``).
 - A component an assembly cut promoted shows no solid of its own (the cut result is an
   assembly body that never moves): frames of such components show nothing, so an
-  explosion whose moved components show no solid is refused and a partial one warned.
+  explosion whose moved components show no solid is refused and a partial one warned. A
+  moved sub-assembly shows the solids of its children, which move with it.
 """
 
 from __future__ import annotations
@@ -91,7 +92,11 @@ def _check_solids(tx, entries) -> None:
         for child, c, _n, _h in entries
         if not kpose.close(exploded.exploded_pose(child), structure.pose(c), 1e-9)
     ]
-    empty = [c for _child, c in moved if not _solids(c)]
+    # The whole subtree: a sub-assembly has no body of its own, its children's move with it.
+    empty = [
+        c for _child, c in moved
+        if not any(getattr(b, "IsSolidBody", False) for b in bodies.of(tx, c))
+    ]  # fmt: skip
     if not moved or not empty:
         return
     names = ", ".join(str(c.Name) for c in empty[:5])

@@ -390,6 +390,25 @@ def test_animation_refuses_moved_components_without_solids(nx, monkeypatch):
     assert "assembly cut" in bad.error["hint"] and bad.mutation_outcome == "not_started"
 
 
+def test_animation_counts_the_solids_inside_a_moved_sub_assembly(nx, monkeypatch):
+    from nx_mcp.kit import capture
+
+    def render(tx, path, width, height, **_kw):
+        path.write_bytes(b"png")
+        return width, height
+
+    monkeypatch.setattr(capture, "studio_png", render)
+    ex = explosion(nx, display=False)
+    run(nx, "nx_edit_explosion", explosion=ex, display=False, placements=[
+        {"component": nx.sub.ref, "offset": [0, 0, 40]}])  # fmt: skip
+    empty = run(nx, "nx_export_explosion_animation", explosion=ex, path="out/s.html", frames=2)
+    assert empty.error["code"] == "NX_WRONG_GEOMETRY", empty  # no solid anywhere inside it
+    _solid(nx, nx.n)  # SUB itself holds no body, its child N does and moves with it
+    ok = run(nx, "nx_export_explosion_animation", explosion=ex, path="out/s.html", frames=2,
+             fit=False)  # fmt: skip
+    assert ok.ok and not ok.warnings, ok
+
+
 def test_animation_fit_frames_the_assembled_and_exploded_states(nx, monkeypatch):
     from nx_mcp.domains.assembly import animation
     from nx_mcp.kit import capture
