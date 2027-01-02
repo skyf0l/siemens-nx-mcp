@@ -4980,7 +4980,7 @@ Find and add the constraints drawn or imported sketch curves are missing. Run re
 
 **Add sketch constraints** · effect `model` · NX 2406: tested (all variants); 88 checks in `acceptance/sketch/sketch_safety.json`
 
-Add 1-50 geometric constraints to a sketch; each is solved and checked on the geometry. The second curve moves, a horizontal or vertical line turns about its start (moved: others the solve moved); fixed geometry never moves. An equal existing constraint is reused. Conflicts roll back as solver_failed.
+Add 1-50 geometric constraints to a sketch; each is solved and checked on the geometry. The second curve moves, a horizontal or vertical line turns about its start (moved: others the solve moved); fixed geometry never moves. An equal existing constraint, or one the existing ones imply, is reused (already_existed). Conflicts roll back as solver_failed.
 
 | Argument | Type | Default | Notes |
 | --- | --- | --- | --- |
@@ -5035,7 +5035,7 @@ Add 1-100 curves to a sketch (sketch-local; part units, degrees), at most 500 pe
 
 **Add sketch dimensions** · effect `model` · NX 2406: tested (all variants); 88 checks in `acceptance/sketch/sketch_safety.json`
 
-Add 1-50 driving or reference sketch dimensions; each returns its expression. name names it, a formula value keeps it driven. The sketch is solved to every value and read back; fixed geometry never moves. horizontal/vertical measure the x/y extent (they do not make a line level). Edit a value later with nx_set_expression.
+Add 1-50 driving or reference sketch dimensions; each returns its expression. name names it, a formula value keeps it driven. The sketch is solved to every value and read back; fixed geometry never moves. horizontal/vertical measure the x/y extent (they do not make a line level). Edit a value later with nx_set_expression; the same dimension again returns the existing one (already_existed).
 
 | Argument | Type | Default | Notes |
 | --- | --- | --- | --- |

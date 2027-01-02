@@ -367,6 +367,10 @@ class Sketch(BaseSketch):
     def CreateCoincidentConstraint(self, a, b):
         return self._add(CT.Coincident, a, b)
 
+    def CreateTangentConstraint(self, a, help_a, b, help_b):  # NX: a help point per curve
+        assert help_a.Point is not None and help_b.Point is not None
+        return self._add(CT.Tangent, a, b)
+
     def CreateMidpointConstraint(self, a, b):
         return self._add(CT.Midpoint, a, b)
 

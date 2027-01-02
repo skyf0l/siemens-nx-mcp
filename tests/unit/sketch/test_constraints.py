@@ -98,6 +98,36 @@ def test_relations_move_the_second_curve():
     ]  # fmt: skip
 
 
+def test_a_relation_the_existing_constraints_imply_is_a_no_op_not_a_refusal(monkeypatch):
+    """NX creates nothing for a relation its constraints imply already (concentric arcs
+    held by others; repeat runs on NX 2606): the item is kept as already there and the
+    other items still apply, as for an equal existing constraint."""
+    from nx_mcp.domains.sketch import constraints
+
+    nx = sketch_nx()
+    sk = nx.sketch(active=True)
+    r1, r2 = nx.arc(sk, (40, 0, 0), 3, 0, 360), nx.arc(sk, (40, 0, 0), 2, 0, 360)
+    line = nx.line(sk, (0, 0, 0), (10, 2, 0))
+    real = constraints._apply
+
+    def apply(tx, sk_, kind, objs, row, field):
+        if kind != "concentric":  # NX makes no constraint for the implied one
+            real(tx, sk_, kind, objs, row, field)
+
+    monkeypatch.setattr(constraints, "_apply", apply)
+    ok = _constrain(nx, sk, {"type": "concentric", "curves": [nx.cref(r1), nx.cref(r2)]},
+                    {"type": "horizontal", "curves": [nx.cref(line)]})  # fmt: skip
+    assert ok.ok, ok
+    first, second = ok.data["constraints"]
+    assert first["already_existed"] and first["constraints"] == []
+    assert not second.get("already_existed") and second["constraints"]
+    assert any(w["code"] == "NX_NOTE" and "holds already" in w["message"] for w in ok.warnings)
+    apart = nx.arc(sk, (60, 0, 0), 2, 0, 360)  # not concentric: still refused
+    bad = _constrain(nx, sk, {"type": "concentric", "curves": [nx.cref(r1), nx.cref(apart)]})
+    assert bad.error["code"] == "NX_CONSTRAINT_UNSATISFIED", bad
+    assert bad.mutation_outcome == "rolled_back"
+
+
 def test_tangent_line_and_circle():
     nx = sketch_nx()
     sk = nx.sketch(active=True)
@@ -106,6 +136,23 @@ def test_tangent_line_and_circle():
     ok = _constrain(nx, sk, {"type": "tangent", "curves": [nx.cref(line), nx.cref(circle)]})
     assert ok.ok, ok
     assert pytest.approx(2) == circle.CenterPoint.Y
+
+
+def test_an_already_tangent_pair_gets_the_constraint_without_a_make_tangent_solve():
+    """NX 2606: a tangent on an already tangent line and arc made NX show its modal
+    "Update Sketch" box. Geometry that holds already takes the persistent constraint
+    directly (it never moves anything); the relation builder runs only when it must move."""
+    nx = sketch_nx()
+    sk = nx.sketch(active=True)
+    line = nx.line(sk, (0, 0, 0), (10, 0, 0))
+    arc = nx.arc(sk, (10, 5, 0), 5, -90, 0)
+    made = []
+    nx.on_commit("SketchMakeTangentBuilder", lambda b: made.append(b))
+    ok = _constrain(nx, sk, {"type": "tangent", "curves": [nx.cref(line), nx.cref(arc)]})
+    assert ok.ok, ok
+    assert made == [] and [c.ConstraintType for c in sk.constraints] == [CT.Tangent]
+    assert ok.data["constraints"][0]["residual"] == pytest.approx(0, abs=1e-9)
+    assert arc.CenterPoint.Y == 5 and "moved" not in ok.data
 
 
 def test_fixed_curve_uses_fully_fixed_and_point_fix_uses_the_vertex():
@@ -208,6 +255,28 @@ def test_native_duplicate_relation_is_solver_failed():
     sk.refuse = NXException(910023, "Persistent relation already exists")
     bad = _constrain(nx, sk, {"type": "horizontal", "curves": [nx.cref(line)]})
     assert bad.error["code"] == "NX_SKETCH_OVERCONSTRAINED" and bad.error["nx_code"] == 910023
+
+
+def test_a_dimension_the_sketch_has_already_is_reused_and_another_value_is_refused():
+    """A script rerun adds the same dimension again: NX refuses a second one (910023); the
+    same value is a no-op, another value names the expression that changes it."""
+    nx = sketch_nx()
+    sk = nx.sketch(active=True)
+    line = nx.line(sk, (0, 0, 0), (10, 0, 0))
+    first = _dimension(nx, sk, {"kind": "length", "first": nx.cref(line), "value": 40})
+    assert first.ok, first
+    made = first.data["dimensions"][0]
+    sk.refuse = NXException(910023, "Persistent relation already exists")
+    again = _dimension(nx, sk, {"kind": "length", "first": nx.cref(line), "value": 40})
+    assert again.ok, again
+    row = again.data["dimensions"][0]
+    assert row["already_existed"] and row["dimension"] == made["dimension"]
+    assert any(w["code"] == "NX_NOTE" for w in again.warnings)
+    sk.refuse = NXException(910023, "Persistent relation already exists")
+    other = _dimension(nx, sk, {"kind": "length", "first": nx.cref(line), "value": 50})
+    assert other.error["code"] == "NX_ALREADY_EXISTS", other
+    assert f"nx_set_expression(name={made['expression']['name']!r}" in other.error["hint"]
+    assert other.mutation_outcome == "rolled_back" and pytest.approx(40) == line.EndPoint.X
 
 
 def test_dimensions_drive_and_return_expressions():
@@ -451,3 +520,31 @@ def test_the_geometry_is_checked_before_the_value():
     line = nx.line(sk, (0, 0, 0), (10, 0, 0))
     bad = _dimension(nx, sk, {"kind": "radius", "first": nx.cref(line), "value": -5})
     assert bad.error["code"] == "NX_WRONG_GEOMETRY", bad
+
+
+def test_a_dimension_batch_reads_the_sketch_status_once_and_scales_its_budget(monkeypatch):
+    """NX 2606: 30 dimensions in one call stopped at the 30 s light budget. Each item is
+    solved and checked on its own, the status (as costly as the solve) only once at the
+    end, and the budget grows with the item count."""
+    from nx_mcp.core.tx import Tx
+
+    budgets: list[float] = []
+    real = Tx.scale_budget
+
+    def spy(self, items, per_item=0.2):
+        real(self, items, per_item)
+        budgets.append(self.budget())
+
+    monkeypatch.setattr(Tx, "scale_budget", spy)
+    nx = sketch_nx()
+    sk = nx.sketch(active=True)
+    lines = [nx.line(sk, (0, 10 * i, 0), (10, 10 * i, 0)) for i in range(6)]
+    reads = []
+    calculate = type(sk).CalculateStatus
+    monkeypatch.setattr(type(sk), "CalculateStatus", lambda s: (reads.append(1), calculate(s)))
+    items = [{"kind": "length", "first": nx.cref(c), "value": 20 + i} for i, c in enumerate(lines)]
+    ok = _dimension(nx, sk, *items)
+    assert ok.ok, ok
+    assert [r["measured"] for r in ok.data["dimensions"]] == pytest.approx([20, 21, 22, 23, 24, 25])
+    assert len(reads) == 2  # the fully-constrained check and require_solved, not one per item
+    assert budgets[-1] == 30.0 + 6 * 5.0  # the light budget plus 5 s per item

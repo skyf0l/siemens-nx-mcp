@@ -67,6 +67,9 @@ from nx_mcp.kit import builders, expr, geom, readback, result, units
 from nx_mcp.kit import sketch as ksketch
 
 VERTEX = ("start", "end", "center")
+# Seconds added to the light budget per constraint or dimension item: each one is
+# created, solved and read back on its own, and a solve grows with the sketch.
+PER_ITEM_SECONDS = 5.0
 
 
 class Vertex(TypedDict):
@@ -400,6 +403,17 @@ def _make_relation(tx, sk, kind, objs, field=None):
     ksketch.require_kept(sk, kept, field)
 
 
+def _tangent_in_place(tx, sk, objs, field=None):
+    """Tangency the geometry has already: the persistent constraint alone, no Make Tangent.
+    The relation builder solves and moves the second curve even when nothing needs to
+    move; NX 2606 answered a tangent on an already tangent line and arc with its modal
+    "Update Sketch" box (the arc turned into a full circle), which blocks NX for every
+    caller. ``Create<Kind>Constraint`` never moves geometry."""
+    a, c = objs["curves"]
+    with _refusal("tangent constraint", field):
+        ksketch.create_tangent(tx, sk, a, c)
+
+
 def _symmetric(tx, sk, objs, field=None):
     (a, c), centerline = objs["curves"], objs["centerline"]
     kept = ksketch.curve_labels(sk)
@@ -528,9 +542,11 @@ def _resolve_item(tx, sk, item, field):
     return objs
 
 
-def _not_created(tx, sk, kind, objs, field):
-    """NX made no constraint: say whether it exists already or which constraint on these
-    curves contradicts it, with every constraint on them in the details."""
+def _not_created(tx, sk, kind, objs, field) -> list[dict]:
+    """NX made no constraint. When the geometry satisfies the item already (the constraints
+    on these curves imply it), return them: the item is then a no-op, as an equal existing
+    constraint is. Otherwise fail, saying which constraint on these curves contradicts it,
+    with every constraint on them in the details."""
     curves = list(objs["curves"]) + [c for c, _ in objs["points"]]
     if "centerline" in objs:
         curves.append(objs["centerline"])
@@ -546,6 +562,8 @@ def _not_created(tx, sk, kind, objs, field):
                         "curve": tx.ref(curve, "curve")["id"],
                     }
                 )
+    if _holds(tx, sk, kind, objs):
+        return existing
     same = [e for e in existing if e["type"] == kind]
     opposite = {"horizontal": "vertical", "vertical": "horizontal"}.get(kind)
     against = [e for e in existing if e["type"] in (opposite, "fixed")] if opposite else []
@@ -562,12 +580,6 @@ def _not_created(tx, sk, kind, objs, field):
             "Delete that constraint first (nx_edit_sketch_curves {type: delete, object: "
             f"{e['constraint']!r}}}), then add {kind}"
         )
-    elif _holds(tx, sk, kind, objs):
-        message = (
-            f"NX created no {kind} constraint: the geometry satisfies it already and the "
-            "constraints on these curves imply it (details.existing)"
-        )
-        hint = "Drop this item: the existing constraints hold it already"
     else:
         message = (
             f"NX created no {kind} constraint: it contradicts the constraints on these curves "
@@ -677,8 +689,9 @@ def nx_create_sketch_constraints(
 ) -> ConstraintsData:
     """Add 1-50 geometric constraints to a sketch; each is solved and checked on the geometry.
     The second curve moves, a horizontal or vertical line turns about its start (moved:
-    others the solve moved); fixed geometry never moves. An
-    equal existing constraint is reused. Conflicts roll back as solver_failed."""
+    others the solve moved); fixed geometry never moves. An equal existing constraint, or one
+    the existing ones imply, is reused (already_existed). Conflicts roll back as
+    solver_failed."""
     named = common.natural_items(
         constraints, "type", list(CONSTRAINT_TYPES), "/constraints", CONSTRAINT_ALIASES
     )
@@ -686,6 +699,7 @@ def nx_create_sketch_constraints(
         named, CONSTRAINT_TYPES, "type", "/constraints", "nx_create_sketch_constraints"
     )
     tx.frame = "sketch_local"
+    tx.scale_budget(len(items), per_item=PER_ITEM_SECONDS)
     with tx.checks():  # every ref and curve kind before the sketch is opened
         pre = ksketch.Editing(tx, ksketch.resolve(tx, sketch), False)
         for i, item in enumerate(items):
@@ -722,7 +736,19 @@ def nx_create_sketch_constraints(
                 raise
             created = [c for c in ksketch.constraints(tx, sk) if int(c.Tag) not in known]
             if not created:
-                _not_created(tx, sk, kind, objs, field)
+                implied = _not_created(tx, sk, kind, objs, field)
+                row["constraints"] = []
+                row["already_existed"] = True
+                row["residual"] = _residual(tx, sk, kind, objs)[0]
+                rows.append(row)
+                tx.warn(
+                    "NX_NOTE",
+                    f"Item {i} ({kind}) holds already: the constraints on these curves imply "
+                    "it ("
+                    + ", ".join(e["constraint"] for e in implied[:5])
+                    + "), so nothing was added",
+                )
+                continue
             residual, tol = _residual(tx, sk, kind, objs)
             if not residual <= tol:
                 unsolved = NXError(
@@ -798,6 +824,8 @@ def _apply(tx, sk, kind, objs, row, field):
         _symmetric(tx, sk, objs, field)
     elif kind in ("midpoint", "point_on_curve"):
         row["drag_status"] = _create_and_drag(tx, sk, kind, objs, field)
+    elif kind == "tangent" and _holds(tx, sk, kind, objs):
+        _tangent_in_place(tx, sk, objs, field)
     else:
         _make_relation(tx, sk, kind, objs, field)
     with native(default="NX_UPDATE_FAILED"):
@@ -1154,6 +1182,7 @@ class DimensionRow(TypedDict, total=False):
     measured: float
     supplement: Annotated[float, Doc("angle: the other side, 180 - measured")]
     reference: bool
+    already_existed: Annotated[bool, Doc("The same dimension was there: nothing was added")]
 
 
 class _DimensionsData(TypedDict):
@@ -1333,7 +1362,8 @@ def nx_create_sketch_dimensions(
     """Add 1-50 driving or reference sketch dimensions; each returns its expression. name names
     it, a formula value keeps it driven. The sketch is solved to every value and read back;
     fixed geometry never moves. horizontal/vertical measure the x/y extent (they do not make a
-    line level). Edit a value later with nx_set_expression."""
+    line level). Edit a value later with nx_set_expression; the same dimension again
+    returns the existing one (already_existed)."""
     named = common.natural_items(
         dimensions, "kind", list(DIM_KINDS), "/dimensions", DIMENSION_ALIASES
     )
@@ -1342,6 +1372,7 @@ def nx_create_sketch_dimensions(
         named, DIMENSION_TYPES, "kind", "/dimensions", "nx_create_sketch_dimensions"
     )
     tx.frame = "sketch_local"
+    tx.scale_budget(len(items), per_item=PER_ITEM_SECONDS)
     later: set[int] = set()  # items whose formula names a dimension made earlier in the call
     with tx.checks():  # every ref, curve kind, name and value before the sketch is opened
         pre = ksketch.Editing(tx, ksketch.resolve(tx, sketch), False)
@@ -1417,7 +1448,13 @@ def _dimension(tx, sk, dim, item, i, made, fixed) -> DimensionRow:
             f"A reference dimension measures {size:.6g}; it cannot drive {value:.6g}",
             field=field + "/value",
         )
-    constraint = dim.create()
+    try:
+        constraint = dim.create()
+    except NXError as error:
+        same = _same_dimension(tx, sk, dim) if "already exists" in error.message else None
+        if same is None:
+            raise
+        return _dimension_there(tx, dim, item, i, same, size)
     # NX 2406: a reference dimension has no expression; ComputedSize measures it.
     exp = getattr(constraint, "AssociatedExpression", None)
     readback.expect(reference or exp is not None, f"dimensions/{i}/expression")
@@ -1436,7 +1473,8 @@ def _dimension(tx, sk, dim, item, i, made, fixed) -> DimensionRow:
     if value is not None and not reference:
         with native(default="NX_INVALID_FORMULA"):
             tx.part.Expressions.EditExpression(exp, expr.rhs(value))
-        ksketch.solve(tx, sk, [exp])
+        # The status is read once, by require_solved after the last item.
+        ksketch.solve(tx, sk, [exp], check_status=False)
     measured = dim.measure()
     if not dim.matches(measured, target):
         fail(
@@ -1457,6 +1495,64 @@ def _dimension(tx, sk, dim, item, i, made, fixed) -> DimensionRow:
     }
     if dim.kind == "angle":
         row["supplement"] = 180.0 - measured
+    if exp is not None:
+        row["expression"] = common.expression_row(tx, exp)
+    return row
+
+
+def _same_dimension(tx, sk, dim):
+    """A dimension the sketch has already on exactly this item's geometry, measuring what
+    the item measures now (NX refuses a second one: "Persistent relation already exists")."""
+    want = {int(c.Tag) for c in (dim.a, dim.b) if c is not None}
+    size = dim.measure()
+    for c in ksketch.attached(tx, sk, dim.a):
+        shown = getattr(c, "AssociatedDimension", None)
+        if shown is None:
+            continue
+        if {int(o.Tag) for o, _w in (kdof.geometry(tx, c) or [])} != want:
+            continue
+        exp = getattr(c, "AssociatedExpression", None)
+        with contextlib.suppress(Exception):
+            if dim.matches(float(exp.Value if exp is not None else shown.ComputedSize), size):
+                return c
+    return None
+
+
+def _dimension_there(tx, dim, item, i, same, size) -> DimensionRow:
+    """The item asks for a dimension the sketch has already: the same value is a no-op (a
+    script rerun, a retry), another value is refused with the expression that changes it."""
+    field = f"/dimensions/{i}"
+    ref = tx.ref(same, "sketch_constraint")
+    exp = getattr(same, "AssociatedExpression", None)
+    value, name = item.get("value"), item.get("name")
+    wants_value = value is not None and not item.get("reference") and not dim.matches(size, value)
+    if wants_value or (name and exp is not None and str(exp.Name) != name):
+        where = f" ({exp.Name} = {exp.RightHandSide})" if exp is not None else ""
+        fail(
+            "NX_ALREADY_EXISTS",
+            f"The sketch has this {dim.kind} dimension already: {ref['id']}{where}, measuring "
+            f"{size:.6g}",
+            field=field,
+            hint=(
+                f"Change it with nx_set_expression(name={str(exp.Name)!r}, formula=...) instead "
+                "of adding a second one"
+                if exp is not None
+                else "It is a reference dimension: delete it first (nx_edit_sketch_curves "
+                "{type: delete}) to add a driving one"
+            ),
+            details={"dimension": ref, "expression": str(exp.Name) if exp is not None else None},
+        )
+    tx.warn("NX_NOTE", f"Item {i}: the sketch has this dimension already ({ref['id']}): "
+            "nothing was added")  # fmt: skip
+    row: DimensionRow = {
+        "item": i,
+        "kind": dim.kind,
+        "dimension": ref,
+        "value_before": size,
+        "measured": size,
+        "reference": exp is None,
+        "already_existed": True,
+    }
     if exp is not None:
         row["expression"] = common.expression_row(tx, exp)
     return row

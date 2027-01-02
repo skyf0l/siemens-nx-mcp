@@ -345,6 +345,8 @@ def _recreate(tx, e, row) -> None:
             help_.Point = nx.Point3d(*ksketch.point(tx, point[0], point[1] or "start"))
             help_.Parameter = 0.0
             method(*parts, help_)
+        elif row["type"] == "tangent":  # NX takes a help point with each curve
+            ksketch.create_tangent(tx, s, geometry[0][0], geometry[1][0])
         else:
             method(*parts)
 

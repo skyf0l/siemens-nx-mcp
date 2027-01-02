@@ -73,6 +73,25 @@ def test_polar_ellipse_arc_and_perimeter():
     assert ellipse_perimeter(50, 1) == pytest.approx(200.191958, abs=1e-6)
 
 
+def test_slot_rotation_turns_it_about_its_center():
+    nx = sketch_nx()
+    sk = nx.sketch(active=True)
+    ok = _curves(
+        nx, sk, {"type": "slot", "center": [10, 20], "width": 30, "height": 10, "rotation": 90}
+    )
+    assert ok.ok, ok
+    rows = ok.data["curves"]
+    assert rows[0]["start"] == pytest.approx([15, 10], abs=1e-9)  # was [-5, 15] - center
+    assert rows[0]["end"] == pytest.approx([15, 30], abs=1e-9)
+    assert rows[1]["center"] == pytest.approx([10, 30], abs=1e-9)  # an end cap on +y
+    assert rows[3]["center"] == pytest.approx([10, 10], abs=1e-9)
+    ends = [p for r in rows for p in (r["start"], r["end"])]
+    assert max(p[1] for p in ends) == pytest.approx(30) and min(
+        p[1] for p in ends
+    ) == pytest.approx(10)
+    assert len([c for c in sk.constraints if c.ConstraintType == CT.Coincident]) == 4
+
+
 @pytest.mark.parametrize(
     ("curve", "field"),
     [

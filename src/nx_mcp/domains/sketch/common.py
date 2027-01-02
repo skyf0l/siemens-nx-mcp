@@ -306,11 +306,23 @@ def report_moved(tx, sk, before, named=()) -> list[str]:
     """Every curve that changed shape since ``before`` (``ksketch.shapes``) goes to
     ``changes.modified``; returns the ids of those the request did not name (``named``:
     curve ids), which the solver moved."""
-    out = []
+    out, loose = [], []
     for curve in ksketch.moved(tx, sk, before):
         row = tx.modified(curve, "curve")
         if row["id"] not in named:
             out.append(row["id"])
+            with contextlib.suppress(Exception):
+                if not ksketch.attached(tx, sk, curve):
+                    loose.append(row["id"])
+    if loose:
+        # NX 2606: a radius on one arc also resized and moved an unconstrained arc of the
+        # same radius elsewhere in the sketch (no constraint links them). Reported, not
+        # undone: the agent decides (fix it with a dimension or a fixed constraint).
+        tx.warn(
+            "NX_UNRELATED_MOVE",
+            f"The NX solve also moved {', '.join(loose)}, which no constraint ties to the "
+            "change: check it, and constrain it (dimension or fixed) if it must stay",
+        )
     return out
 
 
