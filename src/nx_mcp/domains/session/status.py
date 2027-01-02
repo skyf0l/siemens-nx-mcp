@@ -139,7 +139,7 @@ class _HealthInfo(TypedDict):
 
 
 class HealthInfo(_HealthInfo, total=False):
-    nx_pids: list[int]  # down, no host registered, yet NX runs: the engineer restarts it
+    nx_pids: list[int]  # down, yet an NX without a host runs: the host is started in it
 
 
 class _BridgeInfo(TypedDict):

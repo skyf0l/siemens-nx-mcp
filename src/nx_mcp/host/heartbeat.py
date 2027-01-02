@@ -24,7 +24,8 @@ This module answers from outside NX instead, in about a second and with no NX ca
   while NX's window does not respond.
 - ``down``: no NX MCP host is registered or its NX process is gone. With no host
   registered, a running ``ugraf.exe`` (:func:`nx_processes`) tells "NX is open, its host
-  stopped" (panel closed or Stop) from "NX is not running": ``nx_pids`` lists them.
+  stopped" (panel closed or Stop) from "NX is not running": ``nx_pids`` lists them. So
+  does one when the registered NX has exited and another NX runs without a host.
 - ``not_answering``: NX runs, the host is idle and its heartbeat fresh, yet the bridge
   did not accept the connection; the message says when a development reload of the host
   is asked for or just done (:func:`reload_state`), never otherwise.
@@ -362,7 +363,8 @@ def assess(
         if crash is not None:  # NX died, not closed: what its syslog and the host saw
             health["crash"] = crash
             when = f" at {crash['at']}" if crash.get("at") else ""
-            health["message"] += f": it crashed{when} (crash: NX's last lines and the error)"
+            who = f"; NX {process['pid']}" if health.get("nx_pids") else ": it"
+            health["message"] += f"{who} crashed{when} (crash: NX's last lines and the error)"
             health["hint"] = "Tell the engineer NX crashed and quote crash; " + health["hint"]
     return health
 
@@ -376,21 +378,33 @@ def _doing(call: dict) -> str:
     return f"{call['tool']}{where}{took}{step}"
 
 
+def _open_without_host(running_nx: list[int], gone: int | None = None) -> dict:
+    """NX is open but no host answers in it: started without it, its panel closed or
+    stopped, or (``gone``) the NX the host was registered in exited and another runs."""
+    journal = START_JOURNAL if START_JOURNAL.exists() else "nx_app/journals/start.py"
+    why = (
+        f"the NX it was registered in (pid {gone}) has exited and this one started without it"
+        if gone
+        else "its panel was closed or stopped, or NX started without it"
+    )
+    return {
+        "state": "down",
+        "nx_pids": running_nx,
+        "message": f"NX is open (pid {', '.join(map(str, running_nx))}) but no NX MCP "
+        f"host runs in it: {why}",
+        "hint": f"Run python {START_SCRIPT} to start it again (it never touches NX's "
+        f"parts); if it gets no answer, ask the engineer to press Alt+F8 and play "
+        f"{journal}. Never kill NX"
+        + ("; check nx_get_operation before retrying a changing call" if gone else ""),
+    }
+
+
 def _verdict(registered, process, call, age, found, reloading=None) -> dict:
     pid, alive = process.get("pid"), process.get("alive")
     if not registered:
         running_nx = nx_processes()
         if running_nx:
-            journal = START_JOURNAL if START_JOURNAL.exists() else "nx_app/journals/start.py"
-            return {
-                "state": "down",
-                "nx_pids": running_nx,
-                "message": f"NX is open (pid {', '.join(map(str, running_nx))}) but no NX MCP "
-                "host runs in it: its panel was closed or stopped, or NX started without it",
-                "hint": f"Run python {START_SCRIPT} to start it again (it never touches NX's "
-                f"parts); if it gets no answer, ask the engineer to press Alt+F8 and play "
-                f"{journal}. Never kill NX",
-            }
+            return _open_without_host(running_nx)
         return {
             "state": "down",
             "message": "No NX MCP host is registered (no bridge descriptor): NX with the NX "
@@ -398,6 +412,10 @@ def _verdict(registered, process, call, age, found, reloading=None) -> dict:
             "hint": "Start NX with the NX MCP host, or ask the engineer",
         }
     if alive is False:
+        # The descriptor still names an NX that exited: another NX may run without a host.
+        others = [p for p in nx_processes() or [] if p != pid]
+        if others:
+            return _open_without_host(others, gone=pid)
         return {
             "state": "down",
             "message": f"NX (pid {pid}) is not running",

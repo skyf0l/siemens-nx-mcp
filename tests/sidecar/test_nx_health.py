@@ -149,7 +149,24 @@ def test_nx_open_without_a_host_says_so_and_names_the_start_journal(tmp_path, nx
     assert "Alt+F8" in health["hint"] and "start.py" in health["hint"]
 
 
-def test_nx_that_died_says_where_it_crashed_from_its_syslog(tmp_path, nx):
+def test_a_restarted_nx_without_a_host_is_named_not_reported_as_not_running(
+    tmp_path, nx, monkeypatch
+):
+    """The descriptor still names an NX that exited while the engineer's new NX runs without
+    a host: "NX is not running" would send the agent to start another one."""
+    beat(tmp_path)
+    nx.alive = False
+    monkeypatch.setattr(heartbeat, "nx_processes", lambda: [PID, 5150])
+    health = heartbeat.assess(tmp_path, PID)
+    assert health["state"] == "down" and health["nx_pids"] == [5150]
+    assert health["message"].startswith("NX is open (pid 5150) but no NX MCP host")
+    assert f"pid {PID}) has exited" in health["message"]
+    assert "start_host.py" in health["hint"] and "nx_get_operation" in health["hint"]
+    monkeypatch.setattr(heartbeat, "nx_processes", lambda: [])
+    assert heartbeat.assess(tmp_path, PID)["message"].startswith(f"NX (pid {PID}) is not running")
+
+
+def test_nx_that_died_says_where_it_crashed_from_its_syslog(tmp_path, nx, monkeypatch):
     """The heartbeat names NX's syslog; once NX is gone the status quotes the crash."""
     syslog = tmp_path / "nx.syslog"
     syslog.write_text(
@@ -171,6 +188,10 @@ def test_nx_that_died_says_where_it_crashed_from_its_syslog(tmp_path, nx):
     assert health["crash"]["before"][-1] == "Shutting down WebView2 Environment"
     assert "it crashed at Tue Nov 17 14:07:14 2026" in health["message"]
     assert health["hint"].startswith("Tell the engineer NX crashed")
+    monkeypatch.setattr(heartbeat, "nx_processes", lambda: [5150])  # the engineer's new NX
+    again = heartbeat.assess(tmp_path, PID)
+    assert again["crash"] == health["crash"] and "NX is open (pid 5150)" in again["message"]
+    assert f"; NX {PID} crashed at Tue Nov 17" in again["message"]  # not the new one
     syslog.write_text("WebView2 Environment Shutdown Complete\n", encoding="utf-8")
     closed = heartbeat.assess(tmp_path, PID)  # closed normally: no crash to report
     assert "crash" not in closed and "crashed" not in closed["message"]
