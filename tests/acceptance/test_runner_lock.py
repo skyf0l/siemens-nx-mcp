@@ -279,3 +279,50 @@ def test_caller_ids_and_the_sidecar_launch(monkeypatch):
     assert started == ["dev-holes"]
     with pytest.raises(SystemExit):
         sidecar_launch.main(["bad id!"])
+
+
+# ---------------------------------------------------------------------------
+# A step NX does not finish
+
+BOX = "“ugraf.exe - Bad Image” (a Windows error box)"
+
+
+@pytest.fixture
+def stuck(setup, monkeypatch):
+    """NX never answers ``nx_create_part`` or ``nx_list_objects``: an error box nobody closes."""
+
+    class StuckNX(WatchedNX):
+        async def call(self, method, params):
+            answer = await super().call(method, params)
+            if method in ("nx_create_part", "nx_list_objects"):
+                await asyncio.Event().wait()
+            return answer
+
+    monkeypatch.setattr(runner, "CHECK_SECONDS", 0.05)
+    monkeypatch.setattr(runner, "nx_blockers", lambda: [BOX])
+    setup["nx"] = StuckNX(setup["workspace"])
+    return setup
+
+
+async def test_a_run_stops_at_a_step_an_nx_dialog_blocks(stuck, capsys):
+    workspace = stuck["workspace"]
+    pending = runner.run(["modeling"], workspace=workspace, owner="tester",
+                         evidence_root=stuck["evidence"], beside_engineer=True)  # fmt: skip
+    assert await asyncio.wait_for(pending, 20) == runner.STALLED_EXIT
+    out = capsys.readouterr().out
+    assert "STALLED: modeling/one step 1 nx_create_part waited" in out and BOX in out
+    called = [m for m, _ in stuck["nx"].calls]
+    assert called.count("nx_create_part") == 1 and "nx_close_part" not in called
+    assert not list(stuck["evidence"].rglob("*.json"))
+    (log,) = (workspace / runner.RUN_LOG).glob("*.json")
+    stalled = json.loads(log.read_text(encoding="utf-8"))["stalled"]
+    assert stalled["scenario"] == "acceptance/modeling/one.json" and BOX in stalled["reason"]
+    assert lock_state(workspace) is None  # released all the same
+
+
+async def test_a_call_stops_at_a_step_an_nx_dialog_blocks(stuck, capsys):
+    step = [{"call": "nx_list_objects", "args": {"kind": "body"}}]
+    pending = runner.call(step, workspace=stuck["workspace"], owner="tester")
+    assert await asyncio.wait_for(pending, 20) == runner.STALLED_EXIT
+    assert "STALLED: dev call step 1 nx_list_objects waited" in capsys.readouterr().out
+    assert lock_state(stuck["workspace"]) is None

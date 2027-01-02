@@ -42,6 +42,12 @@ nothing, so it leaves no evidence, the run stops (``ABORTED``) and exits 1.
 status and tool only) and with ``--out`` writes every full result as JSON (results the
 bridge cut to a preview are read back whole); it names new parts it leaves loaded.
 
+A step waiting on NX is watched (:func:`watched`): an NX dialog or a Windows
+``ugraf.exe - ...`` error box that stays for 15 s, or a step past its time limit
+(:func:`step_limit`), stops the run with ``STALLED: <scenario> step <n> <tool> ...``; no
+evidence is written for that scenario and its parts stay loaded, since closing them would
+wait on the same NX. ``run`` and ``call`` then exit 4, ``verify`` 1.
+
 A run writes ``acceptance/evidence/<nx-version>/<domain>/<name>.json`` with the
 deterministic proof only (scenario and tool source digests, NX build, per-step
 pass/fail and check counts, one ``recorded`` time): a file that differs from the
@@ -416,6 +422,8 @@ def public_failure(text: str) -> str:
     found = re.match(r"call failed: ([A-Za-z_][A-Za-z0-9_]{0,60})", text)
     if found:
         return f"call failed: {found.group(1)}"
+    if text == "stalled" or text.startswith("stalled: "):
+        return "stalled"  # the reason can quote an NX dialog
     found = re.match(rf"({_PATH}): missing\b", text)
     if found:
         return f"{found.group(1)}: missing"
@@ -482,6 +490,74 @@ def scrub_failure_records(root: Path = EVIDENCE) -> list[str]:
             path.write_bytes(dump(clean))
             changed.append(f"scrubbed {name}")
     return changed
+
+
+STEP_LIMIT_SECONDS = 600.0  # the slowest normal step takes about 90 s
+CHECK_SECONDS = 15.0  # how often a waiting step looks; a blocker must show on two looks
+STALLED_EXIT = 4  # run/call exit code after a stall (1: a scenario or step failed)
+
+
+class Stalled(RuntimeError):
+    """A step NX does not finish: a blocking dialog, or the step's time limit. The run stops
+    without its cleanup (the closing calls would wait on the same NX)."""
+
+
+def step_limit(tool: str) -> float:
+    """Seconds a step may wait on NX: ``STEP_LIMIT_SECONDS``, or longer for a tool whose
+    own bridge timeout is longer (its answer comes first)."""
+    from nx_mcp import bridge
+
+    catalogue.load()
+    return max(STEP_LIMIT_SECONDS, bridge.client_timeout(tool) + 2 * CHECK_SECONDS)
+
+
+def nx_blockers() -> list[str]:
+    """What blocks the connected NX now: its modal dialogs, and the error boxes Windows
+    titles ``ugraf.exe - ...``; [] when none or unknown. Never raises."""
+    from nx_mcp.bridge import BridgeDescriptor
+    from nx_mcp.host import dialogs
+
+    found: list[str] = []
+    with contextlib.suppress(Exception):  # no descriptor: only the error boxes
+        pid = BridgeDescriptor.read(descriptor_path() or "").pid
+        found += [d.describe() for d in dialogs.scan(pid, host_disabled=dialogs.ANY_OWNER)]
+    found += [f"“{title}” (a Windows error box)" for title in dialogs.error_boxes()]
+    return found
+
+
+async def watched(awaitable, *, label: str, limit: float | None = None, look=None):
+    """The result of ``awaitable``, looking every ``CHECK_SECONDS`` while it waits:
+    :class:`Stalled` (and the call cancelled) when the same blocker shows on two looks in a
+    row, or after ``limit`` seconds (default ``STEP_LIMIT_SECONDS``). ``look``: what
+    blocks NX now (:func:`nx_blockers`)."""
+    limit = STEP_LIMIT_SECONDS if limit is None else limit
+    look = nx_blockers if look is None else look
+    task = asyncio.ensure_future(awaitable)
+    started = time.monotonic()
+    before: set[str] = set()
+    try:
+        while True:
+            done, _ = await asyncio.wait({task}, timeout=CHECK_SECONDS)
+            if done:
+                return task.result()
+            waited = time.monotonic() - started
+            now = set(await asyncio.to_thread(look))
+            if lasting := sorted(now & before):
+                raise Stalled(
+                    f"{label} waited {waited:.0f} s: NX is blocked by {'; '.join(lasting)}. "
+                    "Someone has to answer it in NX; then close the parts of this run"
+                )
+            if waited > limit:
+                raise Stalled(
+                    f"{label} still runs after {waited:.0f} s (limit {limit:.0f} s) and no NX "
+                    "dialog was recognised: look at NX (scripts/dev_nx_windows.py)"
+                )
+            before = now
+    finally:
+        if not task.done():
+            task.cancel()
+            with contextlib.suppress(asyncio.CancelledError, Exception):
+                await task
 
 
 async def call_tool(
@@ -580,7 +656,8 @@ async def run_steps(
     results the bridge cut to a preview are read whole from it (:func:`expand_overflow`).
     ``observer`` (``run --background``): ``await observer.before(index, step)`` before each
     step and ``await observer.after(result, step, args)`` after each step that reached NX,
-    both outside the step's timing."""
+    both outside the step's timing. Raises :class:`Stalled` when NX does not finish a step
+    (:func:`watched`)."""
     saved: dict[str, Any] = {}
     results: list[StepResult] = []
     for index, step in enumerate(steps, 1):
@@ -606,9 +683,9 @@ async def run_steps(
         intent = step.get("intent") or f"Acceptance {label}, step {index}"
         try:
             if tool == ENGINEER:
-                outcome = await engineer_edit(engineer_args(args, special))
+                pending = engineer_edit(engineer_args(args, special))
             else:
-                outcome = await call_tool(
+                pending = call_tool(
                     session,
                     tool,
                     args,
@@ -616,7 +693,18 @@ async def run_steps(
                     detail=step.get("detail") or "full",
                     direct=bool(step.get("direct")),
                 )
+            outcome = await watched(
+                pending, label=f"{label} step {index} {tool}", limit=step_limit(tool)
+            )
             outcome = expand_overflow(outcome, workspace)
+        except Stalled as error:
+            stalled = StepResult(
+                index, tool, bool(step.get("setup")), False, len(rules),
+                time.monotonic() - start, failures=[f"stalled: {error}"],
+            )  # fmt: skip
+            if echo:
+                echo(stalled)
+            raise
         except Exception as error:  # Transport failure: the scenario cannot continue.
             failed = StepResult(
                 index, tool, bool(step.get("setup")), False, len(rules),
@@ -954,7 +1042,8 @@ async def run_scenario(
     """Run one scenario: ``(evidence, details)``, the committed proof and its run-log entry.
     ``public`` (``verify``): the console shows each failure in public terms only
     (:func:`public_failure`) and cleanup problems as a count. ``observer``: see
-    :func:`run_steps` (``run --background``)."""
+    :func:`run_steps` (``run --background``). :class:`Stalled` passes through, and the
+    scenario's parts stay loaded."""
     data = load_scenario(path)
     domain = path.parent.name
     run_dir = workspace / "smoke" / run_id
@@ -970,6 +1059,7 @@ async def run_scenario(
         special["$fixture"] = str(target)
     started = utc_now()
     before = await loaded_parts(session)
+    stalled = False
     try:
         steps = await run_steps(
             session,
@@ -980,11 +1070,16 @@ async def run_scenario(
             workspace=workspace,
             observer=observer,
         )
+    except Stalled:
+        stalled = True
+        raise
     finally:
-        # Keep NX fast: close what the scenario loaded, even when a step failed.
-        cleanup = await close_new_parts(
-            session, before, data.get("cleanup", "close"), own_dir=run_dir, workspace=workspace
-        )
+        # Keep NX fast: close what the scenario loaded, even when a step failed (not after
+        # a stall: the closing calls would wait on the same NX).
+        if not stalled:
+            cleanup = await close_new_parts(
+                session, before, data.get("cleanup", "close"), own_dir=run_dir, workspace=workspace
+            )
     if public and cleanup.get("failed"):
         print(f"  cleanup: {len(cleanup['failed'])} scenario part(s) could not be closed")
     for message in [] if public else cleanup.get("failed", []):
@@ -1275,6 +1370,7 @@ async def run(
     for path in paths:
         load_scenario(path)  # Format errors stop the run before NX is touched.
     failed = 0
+    stalled = False
     with DevLock(workspace, owner) as lock:  # one lock for all scenarios, kept fresh
         async with sidecar(workspace, caller_id(owner)) as session:
             build = await nx_version(session)
@@ -1306,9 +1402,15 @@ async def run(
                     )
                     failed += 1
                     break
-                record, details = await run_scenario(
-                    session, path, workspace=workspace, run_id=run_id, build=build
-                )
+                try:
+                    record, details = await run_scenario(
+                        session, path, workspace=workspace, run_id=run_id, build=build
+                    )
+                except Stalled as error:
+                    print(f"  STALLED: {error}", flush=True)
+                    log["stalled"] = {"scenario": relative(path), "reason": str(error)}
+                    stalled = True
+                    break
                 problem = lock_problem(lock, f"during {relative(path)}, no evidence written")
                 if problem:  # another agent may have used NX beside this scenario
                     details.update(evidence=None, aborted=problem)
@@ -1329,7 +1431,7 @@ async def run(
                 failed += not record["passed"]
             log["finished"] = utc_now()
             print(f"Run log: {write_run_log(workspace, log)}")
-    return 1 if failed else 0
+    return STALLED_EXIT if stalled else 1 if failed else 0
 
 
 async def call(
@@ -1392,6 +1494,7 @@ async def call(
                     print(f"     - {failure}", flush=True)
 
             before = await loaded_parts(session)
+            stalled = False
             try:
                 for name, group in groups.items():
                     current["file"] = name
@@ -1404,6 +1507,9 @@ async def call(
                     results.extend(done)
                     if not all(r.passed for r in done) and not keep_going:
                         break
+            except Stalled as error:
+                print(f"STALLED: {error}", flush=True)
+                stalled = True  # the closing calls would wait on the same NX
             finally:
                 if out is not None:
                     rows = [
@@ -1424,7 +1530,7 @@ async def call(
                 cleanup = await close_new_parts(
                     session,
                     before,
-                    "keep" if keep else "close",
+                    "keep" if keep or stalled else "close",
                     own_dir=run_dir,
                     workspace=workspace,
                 )
@@ -1439,7 +1545,9 @@ async def call(
             lock.refresh()
         except LockLost as error:
             print(f"WARNING: {error}")
-            return 1
+            return STALLED_EXIT if stalled else 1
+    if stalled:
+        return STALLED_EXIT
     return 0 if results and all(r.passed for r in results) else 1
 
 
@@ -1583,9 +1691,21 @@ async def verify(
                     print("  ABORTED: a part verify did not create was loaded meanwhile")
                     aborted = True
                     break
-                record, details = await run_scenario(
-                    session, path, workspace=workspace, run_id=run_id, build=build, public=True
-                )
+                try:
+                    record, details = await run_scenario(
+                        session, path, workspace=workspace, run_id=run_id, build=build, public=True
+                    )
+                except Stalled as error:  # the log is local; the console stays public
+                    print(
+                        "  STALLED: NX did not finish a step. Answer the dialog it shows (if "
+                        "any), close the parts of this run, then run verify again",
+                        flush=True,
+                    )
+                    log["stalled"] = {"scenario": relative(path), "reason": str(error)}
+                    counts["failed"] += 1
+                    failures.append({"scenario": f"{path.parent.name}/{path.stem}", "codes": []})
+                    aborted = True
+                    break
                 problem = lock_problem(lock, f"during {relative(path)}, no evidence written")
                 if problem:  # another agent may have used NX beside this scenario
                     details.update(evidence=None, aborted=problem)

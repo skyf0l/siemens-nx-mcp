@@ -513,3 +513,15 @@ def test_only_nx_alerts_skip_the_busy_wait():
     assert dialogs.is_alert("heartbeat failure ") and dialogs.is_alert("Heartbeat Failure - x")
     assert not dialogs.is_alert("Sheet Metal") and not dialogs.is_alert(None)
     assert all(dialogs.known(name) for name in dialogs.ALERTS)
+
+
+def test_windows_error_boxes_of_nx_are_found_by_their_title():
+    titles = ["ugraf.exe - Bad Image", "UGRAF.EXE - Entry Point Not Found", "NX", "",
+              "notes about ugraf.exe - draft", "other.exe - Bad Image"]  # fmt: skip
+    assert dialogs.error_boxes(titles=lambda: titles) == titles[:2]
+    assert dialogs.error_boxes("other.exe", titles=lambda: titles) == titles[-1:]
+
+    def broken():
+        raise OSError("no desktop")
+
+    assert dialogs.error_boxes(titles=broken) == []

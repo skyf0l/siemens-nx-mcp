@@ -481,6 +481,38 @@ class Watch:
         return list(self.seen)
 
 
+def _visible_titles() -> list[str]:  # pragma: no cover - needs Windows
+    """Titles of every visible top-level window; sends no window message."""
+    _, w, user = _user32()
+    callback = ctypes.WINFUNCTYPE(w.BOOL, w.HWND, w.LPARAM)
+    out: list[str] = []
+
+    def top(hwnd, _):
+        if user.IsWindowVisible(hwnd):
+            buffer = ctypes.create_unicode_buffer(512)
+            user.InternalGetWindowText(hwnd, buffer, 512)
+            out.append(buffer.value)
+        return True
+
+    user.EnumWindows(callback(top), 0)
+    return out
+
+
+def error_boxes(
+    image: str = "ugraf.exe", titles: Callable[[], list[str]] | None = None
+) -> list[str]:
+    """Titles of the error boxes Windows shows for a process, ``<image> - <error>`` (a DLL
+    it refuses to load: "ugraf.exe - Bad Image"). Such a box may belong to another process
+    than NX, so :func:`scan` cannot see it. [] when unknown or off Windows."""
+    if titles is None and sys.platform != "win32":
+        return []
+    prefix = image.casefold() + " - "
+    try:
+        return [t for t in (titles or _visible_titles)() if t.casefold().startswith(prefix)]
+    except Exception:
+        return []  # as scan: a diagnostic never fails
+
+
 def process_alive(pid: int | None) -> bool | None:
     """Whether process ``pid`` runs (None: unknown, off Windows). Never signals it."""
     if not pid or sys.platform != "win32":

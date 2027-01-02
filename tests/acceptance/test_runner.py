@@ -1,5 +1,6 @@
 """Acceptance runner: expect operators, resolution, a scenario run on a fake bridge, fold."""
 
+import asyncio
 import json
 import re
 from pathlib import Path
@@ -458,6 +459,55 @@ def test_the_run_log_keeps_the_run_details_outside_the_repository(tmp_path):
     path = runner.write_run_log(tmp_path, log)
     assert path == tmp_path / ".nx-mcp" / "acceptance-runs" / "20261010-1-abc.json"
     assert json.loads(path.read_text(encoding="utf-8")) == log
+
+
+async def test_a_watched_step_stops_only_at_a_lasting_blocker_or_its_limit(monkeypatch):
+    monkeypatch.setattr(runner, "CHECK_SECONDS", 0.01)
+    assert await runner.watched(asyncio.sleep(0, result=7), label="s", look=list) == 7
+    with pytest.raises(runner.Stalled, match="cad/x step 3 .* blocked by “Save”"):
+        await runner.watched(asyncio.sleep(5), label="cad/x step 3", look=lambda: ["“Save”"])
+    answered = iter([["“Save”"]])  # shown on one look, then answered: the step goes on
+    done = await runner.watched(
+        asyncio.sleep(0.1, result="ok"), label="s", look=lambda: next(answered, [])
+    )
+    assert done == "ok"
+    with pytest.raises(runner.Stalled, match="limit"):
+        await runner.watched(asyncio.sleep(5), label="s", limit=0.02, look=list)
+
+    async def broken():
+        raise RuntimeError("bridge gone")
+
+    with pytest.raises(RuntimeError, match="bridge gone"):  # a step's own error passes
+        await runner.watched(broken(), label="s", look=list)
+
+
+def test_the_step_limit_outlasts_the_bridge_timeout_of_every_tool():
+    from nx_mcp import bridge
+
+    for tool in catalogue.load():
+        assert runner.step_limit(tool) >= max(600.0, bridge.client_timeout(tool) + 1)
+    assert runner.step_limit(runner.ENGINEER) >= 600.0
+
+
+def test_the_blockers_are_the_connected_nx_dialogs_and_windows_error_boxes(tmp_path, monkeypatch):
+    from nx_mcp.bridge import BridgeDescriptor
+    from nx_mcp.host import dialogs
+
+    asked = []
+
+    def scan(pid, *, host_disabled):
+        asked.append((pid, host_disabled))
+        return [dialogs.Dialog(1, "Edit Sketch", "The edit  deletes curves.")]
+
+    monkeypatch.setattr(dialogs, "scan", scan)
+    monkeypatch.setattr(dialogs, "error_boxes", lambda: ["ugraf.exe - Bad Image"])
+    path = tmp_path / "bridge.json"
+    monkeypatch.setenv("NX_MCP_BRIDGE_DESCRIPTOR", str(path))
+    box = "“ugraf.exe - Bad Image” (a Windows error box)"
+    assert runner.nx_blockers() == [box]  # no descriptor: no NX to scan
+    BridgeDescriptor.create(4711, "v2406", pid=4242).write(path)
+    assert runner.nx_blockers() == ["“Edit Sketch”: The edit deletes curves.", box]
+    assert asked == [(4242, dialogs.ANY_OWNER)]
 
 
 def test_repository_scenarios_cover_every_catalogue_tool_and_variant():
