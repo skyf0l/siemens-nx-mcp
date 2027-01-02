@@ -2332,6 +2332,29 @@ class InteractiveHost:
                 self.descriptor_path.unlink()
         except (ValueError, OSError):
             pass
+        self._shed()
+
+    def _shed(self):
+        """Let go of what a stopped host holds. The host itself stays referenced until NX
+        exits (its native callback delegates: :func:`start`, the startup app's retired
+        list), so without this every development reload would leave its registries, undo
+        history and snapshot in NX's memory. The next host reads the refs from
+        refs-live.json, written after every call; this one never writes it again.
+        Never raises."""
+        services = getattr(self, "services", None)
+        objects, references = (getattr(services, n, None) for n in ("objects", "references"))
+        with contextlib.suppress(Exception):
+            references.live_path = None  # the emptied table never overwrites the file
+        for owner, names in (
+            (services, ("history", "highlighted", "_retired", "_names", "_generations")),
+            (services, ("checkpoints", "owned_parts", "granted_parts", "dev_tools")),
+            (objects, ("_objects", "_stale_ids", "_identities")),
+            (references, ("_entries", "_identity", "_body_order")),
+        ):
+            for name in names:
+                with contextlib.suppress(Exception):
+                    getattr(owner, name).clear()
+        self._snapshot = None
 
 
 def start(workspace, descriptor_path, resident=False, *, dev=False, driver=None):
