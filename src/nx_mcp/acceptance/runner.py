@@ -1434,6 +1434,28 @@ async def run(
     return STALLED_EXIT if stalled else 1 if failed else 0
 
 
+def warning_summary(steps: list[StepResult], files: list[str]) -> list[str]:
+    """Keep actionable warnings visible even with --limit 0, including on a failed run."""
+    groups: dict[tuple[str, str], list[str]] = {}
+    for step, name in zip(steps, files, strict=True):
+        result = step.result if isinstance(step.result, dict) else {}
+        for warning in result.get("warnings") or []:
+            if not isinstance(warning, dict):
+                continue
+            code = str(warning.get("code", "WARNING"))
+            if code == "NX_NOTE":
+                continue
+            key = (code, str(warning.get("message", "")))
+            prefix = f"{Path(name).name} " if name else ""
+            groups.setdefault(key, []).append(f"{prefix}[{step.index}] {step.call}")
+    lines = []
+    for code, message in sorted(groups, key=lambda k: k[0] in ("NX_RESERVED", "NX_NO_EFFECT")):
+        where = groups[code, message]
+        count = f" (x{len(where)}, first shown)" if len(where) > 1 else ""
+        lines.append(f"{code}{count} {where[0]}: {message}")
+    return lines
+
+
 async def call(
     steps: list[dict] | dict[str, list[dict]],
     *,
@@ -1527,6 +1549,8 @@ async def call(
                     out.write_text(
                         json.dumps(rows, ensure_ascii=False, default=str), encoding="utf-8"
                     )
+                for line in warning_summary(seen, files_of):
+                    print(line, flush=True)
                 cleanup = await close_new_parts(
                     session,
                     before,

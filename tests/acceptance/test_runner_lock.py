@@ -171,6 +171,27 @@ async def test_calls_of_one_owner_are_one_caller(setup):
     assert lock_state(workspace) is None
 
 
+def test_call_summary_keeps_geometry_warnings_ahead_of_repeated_reservations():
+    held = {"code": "NX_RESERVED", "message": "other agent"}
+    twist = {"code": "NX_UPDATE_WARNING", "message": "loft twists"}
+    steps = [
+        runner.StepResult(1, "nx_create_part", False, True, 0, 0, result={"warnings": [held]}),
+        runner.StepResult(
+            39,
+            "nx_create_loft",
+            False,
+            True,
+            0,
+            0,
+            result={"warnings": [held, twist, {"code": "NX_NOTE"}]},
+        ),
+    ]
+    assert runner.warning_summary(steps, ["a.json", "b.json"]) == [
+        "NX_UPDATE_WARNING b.json [39] nx_create_loft: loft twists",
+        "NX_RESERVED (x2, first shown) a.json [1] nx_create_part: other agent",
+    ]
+
+
 async def test_a_call_writes_full_results_to_a_file_and_keeps_the_console_short(
     setup, tmp_path, capsys
 ):
