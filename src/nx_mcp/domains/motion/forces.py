@@ -299,6 +299,12 @@ def _components(v):
     return v.XExpression, v.YExpression, v.ZExpression
 
 
+UNREAD = (
+    "This NX does not report the two bodies of the saved contact {name}. They were set as "
+    "asked; check after the solve that the motion bodies stop at each other"
+)
+
+
 def _contact(tx, mgr, name, touching, friction, out) -> None:
     """A CAD to CAD contact between two solid bodies."""
     cls = common.motion(tx)
@@ -309,6 +315,7 @@ def _contact(tx, mgr, name, touching, friction, out) -> None:
         b.Name = name
         b.ContactType = kinds.CADToCADContact
         b.FirstContactGeometryObject.Value, b.SecondContactGeometryObject.Value = touching
+        _expect_surfaces(b, touching)
         if friction is not None:
             b.LmsParameters.CoulombFrictionOption = on
             for expression, value in zip(_friction(b), friction, strict=True):
@@ -317,15 +324,26 @@ def _contact(tx, mgr, name, touching, friction, out) -> None:
     with common.peek(tx, factory, element) as b:
         common.expect_name(b.Name, name)
         readback.expect(b.ContactType == kinds.CADToCADContact, "type")
-        for i, selection in enumerate(
-            (b.FirstContactGeometryObject, b.SecondContactGeometryObject)
-        ):
-            readback.expect(common.same(common.picked(selection), touching[i]), f"surfaces_{i}")
+        if all(common.picked(s) is None for s in _selections(b)):
+            # NX 2606 opens a committed contact with both selections empty, although the
+            # solver uses them; the builder that made it was checked before the commit.
+            tx.warn("NX_UNVERIFIED", UNREAD.format(name=name))
+        else:
+            _expect_surfaces(b, touching)
         if friction is not None:
             readback.expect(b.LmsParameters.CoulombFrictionOption == on, "friction")
             names = ("static_friction", "dynamic_friction")
             for key, expression, value in zip(names, _friction(b), friction, strict=True):
                 out["values"][key] = common.expect_value(tx, expression, value, "", key)
+
+
+def _selections(b):
+    return b.FirstContactGeometryObject, b.SecondContactGeometryObject
+
+
+def _expect_surfaces(b, touching) -> None:
+    for i, selection in enumerate(_selections(b)):
+        readback.expect(common.same(common.picked(selection), touching[i]), f"surfaces_{i}")
 
 
 def _friction(b):

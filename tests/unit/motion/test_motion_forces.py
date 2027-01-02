@@ -149,3 +149,17 @@ def test_a_torque_against_the_ground_takes_no_base_point(nx):
     ok = add(nx, "torque", **twist, base="Frame")
     assert ok.ok and ok.data["base"] == "Frame", ok
     assert nx.mgr.VectorTorques[0].record.VObject.ReactionOrigin.Coordinates.X == 10
+
+
+def test_contact_stands_when_nx_does_not_report_the_saved_bodies(nx):
+    """NX 2606 opens a committed contact with both selections empty, yet solves with them."""
+
+    def empty(record):
+        record.FirstContactGeometryObject.Value = None
+        record.SecondContactGeometryObject.Value = None
+
+    nx.spoil["contact"] = empty
+    ok = add(nx, "contact", surfaces=[nx.lid.body_ref, nx.frame.body_ref])
+    assert ok.ok, ok
+    assert [w["code"] for w in ok.warnings] == ["NX_UNVERIFIED"]
+    assert "stop at each other" in ok.warnings[0]["message"]
