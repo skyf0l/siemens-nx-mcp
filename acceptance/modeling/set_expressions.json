@@ -1,0 +1,88 @@
+{
+ "covers": {
+  "nx_set_expressions": []
+ },
+ "fixture": null,
+ "part": "new",
+ "steps": [
+  {
+   "call": "nx_create_part",
+   "setup": true,
+   "args": {"path": "$part", "units": "mm"}
+  },
+  {
+   "call": "nx_set_expressions",
+   "args": {"expressions": [
+    {"name": "len", "formula": "50", "units": "mm"},
+    {"name": "od", "formula": "10", "units": "mm"},
+    {"name": "bore", "formula": "od - 4", "units": "mm"}
+   ]},
+   "expect": {
+    "data.items.0.created": true,
+    "data.items.0.value": {"close": 50, "tol": 1e-09},
+    "data.items.2.value": {"close": 6, "tol": 1e-09},
+    "data.items.2.units": "mm"
+   }
+  },
+  {
+   "call": "nx_create_sketch",
+   "setup": true,
+   "save": "path",
+   "args": {"placement": {"principal": "xy"}, "curves": [{"type": "line", "start": [0, 0], "end": [50, 0]}], "finish": true}
+  },
+  {
+   "call": "nx_create_tube",
+   "save": "tb",
+   "args": {"path": "$path.data.sketch.id", "outer_diameter": "od", "inner_diameter": "bore"},
+   "expect": {"data.volume": {"close": 2513.2741228718346, "tol": 0.001}}
+  },
+  {
+   "call": "nx_set_expressions",
+   "args": {"expressions": [
+    {"name": "bore", "formula": "9"},
+    {"name": "od", "formula": "12 mm"}
+   ]},
+   "expect": {
+    "mutation_outcome": "committed",
+    "data.items.0.created": false,
+    "data.items.0.value": {"close": 9, "tol": 1e-09},
+    "data.items.1.value": {"close": 12, "tol": 1e-09},
+    "data.items.1.features.0.id": "$tb.data.feature.id"
+   }
+  },
+  {
+   "call": "nx_measure_mass",
+   "args": {"bodies": ["$tb.data.bodies.0.id"]},
+   "expect": {"data.volume": {"close": 2474.004214584802, "tol": 0.001}}
+  },
+  {
+   "call": "nx_set_expressions",
+   "args": {"expressions": [
+    {"name": "od", "formula": "14"},
+    {"name": "od", "formula": "16"}
+   ]},
+   "expect": {
+    "error.code": "NX_INVALID_ARGUMENT",
+    "error.field": "/expressions/1/name",
+    "mutation_outcome": "not_started"
+   }
+  },
+  {
+   "call": "nx_set_expressions",
+   "args": {"expressions": [
+    {"name": "od", "formula": "14"},
+    {"name": "bore", "formula": "no_such_name * 2"}
+   ]},
+   "expect": {
+    "error.code": "NX_INVALID_FORMULA",
+    "error.field": "/expressions/1/formula",
+    "mutation_outcome": "rolled_back"
+   }
+  },
+  {
+   "call": "nx_measure_mass",
+   "args": {"bodies": ["$tb.data.bodies.0.id"]},
+   "expect": {"data.volume": {"close": 2474.004214584802, "tol": 0.001}}
+  }
+ ]
+}

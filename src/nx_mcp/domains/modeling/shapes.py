@@ -38,7 +38,6 @@ from nx_mcp.core.types import (
     Length,
     Point3,
     Range,
-    RefTo,
     SketchRef,
 )
 from nx_mcp.domains.modeling import common
@@ -46,7 +45,6 @@ from nx_mcp.kit import args, builders, curve, expr, geom, measure, readback, res
 from nx_mcp.kit import bodies as kbodies
 from nx_mcp.kit import sketch as ksketch
 
-PathRef = Annotated[str, RefTo("sketch", "curve", "edge")]
 # Relative tolerance of the closed-form read-backs (tube volume, helix length).
 FORMULA_REL = 1e-3
 # NX 2406: "The target cannot properly cap the open profile smart volume."
@@ -279,81 +277,15 @@ def nx_create_rib(
 
 # NX 2406 refuses a tube path that is not one chain: "Gaps in string or multiple loops."
 TUBE_GAPS = 1070008
-CHAIN_HINT = "Make the path curves meet end to end in one chain (add the missing curve)"
-
-
-def _refuse_gaps(tx, curves, field) -> None:
-    """Refuse a path whose curves do not join end to end in one chain (a gap, a branch,
-    or a closed curve among others) before NX does (1070008, with no location)."""
-    if len(curves) < 2:
-        return
-    ends = []  # (curve index, point)
-    for i, c in enumerate(curves):
-        try:
-            a, b = curve.ends(tx, c)
-        except Exception:  # a point or an object UF Eval does not take: NX decides
-            return
-        ends += [(i, a), (i, b)]
-    tol = units.part_tolerance(tx)
-
-    def meet(p, q):
-        return geom.dist(p, q) <= max(tol, geom.tol(p, q))
-
-    free = []
-    for k, (i, p) in enumerate(ends):
-        if meet(p, ends[k ^ 1][1]):  # a closed curve among others: a second loop
-            fail("NX_WRONG_GEOMETRY", "The path holds a closed curve among others; a path is "
-                 "one chain", field=field, hint=CHAIN_HINT)  # fmt: skip
-        mates = [j for j, (i2, q) in enumerate(ends) if i2 != i and meet(p, q)]
-        if len(mates) > 1:
-            fail("NX_WRONG_GEOMETRY",
-                 f"The path branches at {[round(v, 6) for v in p]}: {len(mates) + 1} curves meet",
-                 field=field, hint=CHAIN_HINT)  # fmt: skip
-        if not mates:
-            free.append((i, p))
-    if len(free) <= 2:
-        return
-    pairs = [
-        (geom.dist(p, q), p, q) for n, (i, p) in enumerate(free) for j, q in free[n + 1 :] if i != j
-    ]
-    gap, p, q = min(pairs, key=lambda g: g[0])
-    fail(
-        "NX_WRONG_GEOMETRY",
-        f"The path has a gap of {gap:.6g} between {[round(v, 6) for v in p]} and "
-        f"{[round(v, 6) for v in q]}; its curves must join end to end",
-        field=field,
-        hint=CHAIN_HINT,
-        details={"gap": gap, "free_ends": [[round(v, 6) for v in e] for _i, e in free][:10]},
-    )
 
 
 def _path(tx, refs):
     """``(section filler, single curve or None)`` for a tube path: one sketch, or curves
-    and edges. A path with sharp corners is refused (NX cannot tube it)."""
-    args.distinct("/path", refs, "path references")
-    sketches, curves = [], []
-    for i, ref in enumerate(refs):
-        field = f"/path/{i}"
-        try:
-            sketches.append((select.resolve(tx, ref, "sketch", field=field), field))
-        except NXError as error:
-            if error.code != "NX_WRONG_KIND":
-                raise
-            curves.append((select.resolve(tx, ref, "curve", "edge", field=field), field))
-    if sketches and len(refs) > 1:
-        fail("NX_INVALID_ARGUMENT", "A sketch path is the only path entry", field="/path")
-    sketches = [ksketch.resolve(tx, sk, field) for sk, field in sketches]
-    curves = [select.owned(tx, c, field, "curves") for c, field in curves]
-    if sketches:
-        sk = sketches[0]
-        _refuse_gaps(tx, common.sketch_curves(sk), "/path")
-        common.refuse_corners(tx, common.sketch_curves(sk), "/path", "path")
-        return (lambda into: builders.section(tx, sk, into=into)), None
-    if len(curves) > 1:
-        _refuse_gaps(tx, curves, "/path")
-        common.refuse_corners(tx, curves, "/path", "path")
-    single = curves[0] if len(curves) == 1 else None
-    return (lambda into: builders.curve_section(tx, curves, into=into)), single
+    and edges. A path with gaps or sharp corners is refused (NX cannot tube it)."""
+    fill, curves, sk = common.guide(tx, refs, "/path", "path")
+    common.refuse_gaps(tx, curves, "/path")
+    common.refuse_corners(tx, curves, "/path", "path")
+    return fill, (curves[0] if sk is None and len(curves) == 1 else None)
 
 
 @tool(
@@ -370,7 +302,7 @@ def nx_create_tube(
     tx: Tx,
     *,
     path: Annotated[
-        Annotated[list[PathRef], Items(1, 100)] | PathRef,
+        Annotated[list[common.GuideRef], Items(1, 100)] | common.GuideRef,
         Doc("One sketch, or connected curves and edges"),
     ],
     outer_diameter: Length,
@@ -405,7 +337,7 @@ def nx_create_tube(
             feature = b.commit()
     except NXError as error:
         if error.nx_code == TUBE_GAPS:
-            error.field, error.hint = error.field or "/path", CHAIN_HINT
+            error.field, error.hint = error.field or "/path", common.CHAIN_HINT
         common.smooth_hint(error)
         common.outside_hint(error, combine)
         raise

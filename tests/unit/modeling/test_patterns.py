@@ -3,7 +3,7 @@
 import pytest
 
 from tests.kit import run
-from tests.unit.modeling.fakes import feature, modeling_nx, new_body
+from tests.unit.modeling.fakes import feature, modeling_nx, new_body, path_edge
 
 
 def counted(f, count):
@@ -269,10 +269,19 @@ def test_circular_polygon_spiral_and_general_configure_their_definitions():
     assert g.ToPoints.AddToSection.calls and g.FromLocationPoint.kind == "point"
 
 
+def seed_at(nx, seed, block, x):
+    """The seed feature's own face: a hole wall boxed around x on the path line y=0, z=10."""
+    wall = nx.face((1, 0, 0), (x, 0, 5), kind="cylinder", body=block)
+    wall.box = [x - 0.1, -0.1, 0, x + 0.1, 0.1, 10]
+    nx.remember(wall)
+    seed.GetFaces = lambda: [wall]
+
+
 def test_along_curve_compares_the_spacing_with_the_length_in_part_units():
     nx, block, seed = pattern_nx(count=3, units="in")
-    edge = nx.edge((0, 0, 10), (2, 0, 10), body=block)
+    edge = path_edge(nx, (0, 0, 10), (2, 0, 10), body=block)
     edge.GetLength = lambda: 50.8  # NX 2406 answers millimetres: 2 in
+    seed_at(nx, seed, block, 0)
     far = pattern(nx, seed, "along_curve", curve=nx.ref_of(edge, "edge"), count=3, spacing=1.5)
     assert far.error["code"] == "NX_INVALID_ARGUMENT", far
     assert far.error["field"] == "/parameters/spacing" and far.mutation_outcome == "not_started"
@@ -282,8 +291,8 @@ def test_along_curve_compares_the_spacing_with_the_length_in_part_units():
 
 def test_along_curve_and_fill():
     nx, block, seed = pattern_nx(count=3)
-    edge = nx.edge((0, 0, 10), (40, 0, 10), body=block)
-    edge.GetLength = lambda: 40.0
+    edge = path_edge(nx, (0, 0, 10), (40, 0, 10), body=block)
+    seed_at(nx, seed, block, 0)
     ok = pattern(nx, seed, "along_curve", curve=nx.ref_of(edge, "edge"), count=3, spacing=15)
     assert ok.ok, ok
     a = nx.last("PatternFeatureBuilder").PatternService.AlongPathDefinition
@@ -757,3 +766,75 @@ def test_an_undo_by_deletion_of_a_mirror_shows_the_bodies_it_hid_again():
     assert "showed" in restore(nx.tx, entry["restore"], apply=True)
     assert not block.IsBlanked and hidden.IsBlanked
     assert "already" in restore(nx.tx, entry["restore"], apply=True)
+
+
+def _start_of(nx):
+    """The help point the path section was started from (where the copies leave)."""
+    xpath = nx.last("PatternFeatureBuilder").PatternService.AlongPathDefinition.XPath
+    point = xpath.AddToSection.calls[-1][0][4]
+    return [point.X, point.Y, point.Z]
+
+
+def test_along_curve_copies_leave_the_seed_toward_the_far_end_of_the_path():
+    """NX laid copies past the path's end (seed at the end, section from the
+    other one) and an edit in NX then failed. The section starts at the end behind the seed;
+    reverse sends them the other way, refused before NX when they would not fit."""
+    nx, block, seed = pattern_nx(count=4)
+    edge = path_edge(nx, (10, 0, 10), (100, 0, 10), body=block)
+    seed_at(nx, seed, block, 100)  # the seed sits at the path's end
+    ok = pattern(nx, seed, "along_curve", curve=nx.ref_of(edge, "edge"), count=4, spacing=15)
+    assert ok.ok, ok
+    assert _start_of(nx) == [100, 0, 10]  # copies run from x=100 toward x=10
+    a = nx.last("PatternFeatureBuilder").PatternService.AlongPathDefinition
+    assert "Rigid" in repr(a.XPathOption)
+    back = pattern(nx, seed, "along_curve", curve=nx.ref_of(edge, "edge"), count=4, spacing=15,
+                   reverse=True)  # fmt: skip
+    assert back.error["field"] == "/parameters/spacing" and back.mutation_outcome == "not_started"
+    assert "0 from it this way and 90 the other way" in back.error["message"], back.error
+    assert back.error["hint"] == "Leave out reverse (the other way fits)"
+
+    seed_at(nx, seed, block, 40)  # 30 behind, 60 ahead: the far end is ahead
+    ok = pattern(nx, seed, "along_curve", curve=nx.ref_of(edge, "edge"), count=4, spacing=15,
+                 path_method="offset")  # fmt: skip
+    assert ok.ok and _start_of(nx) == [10, 0, 10], ok
+    assert "Offset" in repr(
+        nx.last("PatternFeatureBuilder").PatternService.AlongPathDefinition.XPathOption
+    )
+    long = pattern(nx, seed, "along_curve", curve=nx.ref_of(edge, "edge"), count=4, spacing=25)
+    assert long.error["hint"] == "Use a smaller spacing or count, or a longer path", long
+
+
+def test_along_curve_takes_a_chain_in_order_and_checks_the_copies_stay_on_it():
+    nx, block, seed = pattern_nx(count=3)
+    first = path_edge(nx, (40, 0, 10), (0, 0, 10), body=block)  # drawn toward the chain's start
+    second = path_edge(nx, (40, 0, 10), (40, 30, 10), body=block)
+    seed_at(nx, seed, block, 0)
+
+    def chain():  # a pattern changes the body: its edge refs are listed stale after it
+        return {"curve": nx.ref_of(first, "edge"), "chain": [nx.ref_of(second, "edge")]}
+
+    ok = pattern(nx, seed, "along_curve", **chain(), count=3, spacing=30)
+    assert ok.ok, ok
+    xpath = nx.last("PatternFeatureBuilder").PatternService.AlongPathDefinition.XPath
+    assert _start_of(nx) == [0, 0, 10] and len(xpath.AddToSection.calls[-1][0][0]) == 1
+    far = pattern(nx, seed, "along_curve", **chain(), count=3, spacing=36)
+    assert far.error["field"] == "/parameters/spacing", far  # 72 > 70 of path
+    gap = path_edge(nx, (50, 0, 10), (50, 30, 10), body=block)
+    apart = pattern(nx, seed, "along_curve", curve=nx.ref_of(first, "edge"),
+                    chain=[nx.ref_of(gap, "edge")], count=2, spacing=5)  # fmt: skip
+    assert apart.error["field"] == "/parameters/chain/0", apart
+
+    def off_path(b):  # NX laid a copy beyond the path's end: its wall is a new body face
+        wall = nx.face((1, 0, 0), (0, 0, 5), kind="cylinder", body=block)
+        wall.box = [-30.1, -0.1, 0, -29.9, 0.1, 10]
+        nx.remember(wall)
+        block.faces.append(wall)
+        block.volume -= 50
+        return counted(feature(nx, "PATTERN_FEATURE", [block]), 2)
+
+    nx.on_commit("PatternFeatureBuilder", off_path)
+    bad = pattern(nx, seed, "along_curve", **chain(), count=2, spacing=30)
+    assert (
+        bad.error["code"] == "NX_VERIFICATION_FAILED" and bad.mutation_outcome == "rolled_back"
+    ), bad
+    assert "off the path" in bad.error["message"] and "joint" in bad.error["hint"]

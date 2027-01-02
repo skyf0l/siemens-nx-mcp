@@ -1,0 +1,39 @@
+{
+  "covers": {"nx_create_loft": []},
+  "fixture": null,
+  "part": "new",
+  "steps": [
+    {"call": "nx_create_part", "setup": true, "args": {"path": "$part", "units": "mm"}},
+    {"call": "nx_create_sketch", "setup": true, "save": "bottom",
+     "args": {"placement": {"principal": "xy", "origin": [40, -20, 0], "x_axis": [0.6, 0.8, 0]}, "finish": true,
+              "curves": [
+                {"type": "arc", "center": [0, 0], "radius": 7.05, "start_angle": -90, "end_angle": 90},
+                {"type": "line", "start": [0, 7.05], "end": [-4.4, 7.05]},
+                {"type": "arc", "center": [-4.4, 0], "radius": 7.05, "start_angle": 90, "end_angle": 270},
+                {"type": "line", "start": [-4.4, -7.05], "end": [0, -7.05]}
+              ]}},
+    {"call": "nx_create_sketch", "setup": true, "save": "top",
+     "args": {"placement": {"principal": "xy", "origin": [40, -20, 15], "x_axis": [0.6, 0.8, 0]}, "finish": true,
+              "curves": [
+                {"type": "arc", "center": [0, 0], "radius": 7.05, "start_angle": -90, "end_angle": 90},
+                {"type": "line", "start": [0, 7.05], "end": [-0.05, 7.05]},
+                {"type": "arc", "center": [-0.05, 0], "radius": 7.05, "start_angle": 90, "end_angle": 270},
+                {"type": "line", "start": [-0.05, -7.05], "end": [0, -7.05]}
+              ]}},
+    {"call": "nx_create_loft", "save": "taper",
+     "intent": "Check the slot taper against height times mean section area, even when NX reports a healthy solid",
+     "args": {"sections": ["$bottom.data.sketch.id", "$top.data.sketch.id"],
+              "start_points": [[45.64, -24.23, 0], [45.64, -24.23, 15]], "solid": true},
+     "expect": {"data.bodies": {"count": 1}, "data.volume": {"close": 2812.76263298, "tol": 0.5},
+                "warnings": {"count": 0}}},
+    {"call": "nx_measure_section",
+     "intent": "The midplane must retain a slot with 2.225 mm straight sides",
+     "args": {"plane": "xy", "offset": 7.5, "bodies": ["$taper.data.bodies.0.id"]},
+     "expect": {"data.loops": {"count": 1}, "data.area": {"close": 187.51750887, "tol": 0.2}}},
+    {"call": "nx_create_primitive",
+     "intent": "A diameter 14 gauge along the fixed arc axis must fit through the full taper height",
+     "args": {"shape": "cylinder", "diameter": 14, "height": 18, "origin": [40, -20, -1],
+              "combine": {"operation": "intersect", "targets": ["$taper.data.bodies.0.id"]}},
+     "expect": {"data.bodies": {"count": 1}, "data.volume": {"close": 2309.07060039, "tol": 0.1}}}
+  ]
+}

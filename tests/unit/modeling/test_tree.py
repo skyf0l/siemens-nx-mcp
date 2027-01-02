@@ -291,6 +291,46 @@ def test_set_expression_creates_edits_and_keeps_units():
     assert name.error["field"] == "/name" and name.mutation_outcome == "not_started"
 
 
+def test_set_expressions_sets_several_with_one_update_and_undoes_them_together():
+    nx = modeling_nx()
+    nx.expression("wall", "2", 2.0)
+    updates = []
+    nx.session.UpdateManager.DoUpdate = lambda mark: updates.append(mark) or 0
+    ok = run(nx, "nx_set_expressions", expressions=[
+        {"name": "width", "formula": "40", "units": "mm"},
+        {"name": "wall", "formula": "3"},
+    ])  # fmt: skip
+    assert ok.ok, ok
+    assert [r["created"] for r in ok.data["items"]] == [True, False]
+    assert ok.data["items"][1]["formula"] == "3"
+    assert len(updates) == 1  # one model update for the whole list
+    undone = run(nx, "nx_undo_operation", operation=ok.operation_id, mode="compensate")
+    assert undone.ok and undone.data["compensated"], undone
+    assert undone.data["restored"] == [
+        "expression width deleted (the operation created it); wall back to 2"
+    ]
+    assert len(updates) == 2  # the undo updates once too
+
+
+def test_set_expressions_names_the_item_that_fails_and_refuses_duplicates():
+    nx = modeling_nx()
+    twice = run(nx, "nx_set_expressions", expressions=[
+        {"name": "a", "formula": "1"}, {"name": "a", "formula": "2"}])  # fmt: skip
+    assert twice.error["field"] == "/expressions/1/name"
+    assert twice.mutation_outcome == "not_started"
+    nx.expression("wall", "2", 2.0)
+    bad = run(
+        nx,
+        "nx_set_expressions",
+        expressions=[
+            {"name": "b", "formula": "1"},
+            {"name": "wall", "formula": "3", "units": "deg"},
+        ],
+    )
+    assert bad.error["field"] == "/expressions/1/units", bad
+    assert bad.mutation_outcome == "not_started"
+
+
 def test_set_expression_solves_a_driven_active_sketch():
     nx = modeling_nx()
     exp = nx.expression("d1", "10", 10.0)

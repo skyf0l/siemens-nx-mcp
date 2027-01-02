@@ -37,7 +37,7 @@ from nx_mcp.domains.modeling import common
 from nx_mcp.kit import args, builders, curve, geom, measure, readback, select, units
 from nx_mcp.kit import sketch as ksketch
 
-GuideRef = Annotated[str, RefTo("sketch", "curve", "edge")]
+GuideRef = common.GuideRef
 SectionRef = (
     Annotated[str, RefTo("sketch", "curve", "edge")]
     | Annotated[list[Annotated[str, RefTo("curve", "edge")]], Items(1, 50)]
@@ -310,19 +310,6 @@ def _shift(tx, alignment, sections, shifts) -> None:
             q.Expression.RightHandSide = repr((float(q.Expression.Value) + 100.0 * shift) % 100.0)
 
 
-def _guide(tx, ref, field):
-    """``(fill, curves)`` of one guide: a sketch, or a curve or edge."""
-    try:
-        obj = select.resolve(tx, ref, "sketch", field=field)
-    except NXError as error:
-        if error.code != "NX_WRONG_KIND":
-            raise
-        c = select.owned(tx, select.resolve(tx, ref, "curve", "edge", field=field), field, "curves")
-        return (lambda: builders.curve_section(tx, [c])), [c]
-    sk = ksketch.resolve(tx, obj, field)
-    return (lambda: builders.section(tx, sk)), common.sketch_curves(sk)
-
-
 GUIDE_HINT = (
     "Draw each guide as one open chain from the first section to the last, touching every "
     "section (e.g. a line through matching corners); 1-3 guides"
@@ -444,7 +431,7 @@ def nx_create_loft(
 ) -> LoftData:
     """Loft a body through 2-20 sections in order (NX Through Curves; Swept along guides). A
     section is a sketch, a curve or edge, or a list of curves and edges forming one chain.
-    Closed sections start at matching corners: no twist."""
+    Closed sections start at matching corners. Undo a loft that warns of a twist."""
     args.distinct("/sections", sections, "sections")
     common.check_one_target(combine, "loft")
     if start_points is not None and len(start_points) != len(sections):
@@ -468,7 +455,7 @@ def nx_create_loft(
                          field=f"/start_points/{i}")  # fmt: skip
         if solid:
             _refuse_open(tx, made_sections, loops)
-        picked = [_guide(tx, g, f"/guides/{i}") for i, g in enumerate(guides or [])]
+        picked = [common.guide(tx, g, f"/guides/{i}")[:2] for i, g in enumerate(guides or [])]
         _refuse_loose_guides(tx, picked, made_sections)
         fills = [fill for fill, _curves in picked]
         axis = _axis(tx, made_sections)
@@ -484,7 +471,7 @@ def nx_create_loft(
                          tangent)  # fmt: skip
     except NXError as error:
         _align_hint(error, start_points is not None)
-        _build_hint(error, made_sections, starts, guides is not None)
+        _build_hint(tx, error, made_sections, starts, guides is not None)
         raise
     bodies = common.feature_bodies(feature)
     readback.expect(bool(bodies), "bodies", "The loft built no body")
@@ -495,14 +482,17 @@ def nx_create_loft(
         "NX built a different body type than requested",
     )
     if combine is not None:
+        # Before the Boolean: afterwards only the combined body's volume is left.
+        _warn_twist(tx, made_sections, measure.volume(tx, bodies), starts)
         made = cast(LoftData, common.combine_new(tx, feature, bodies, combine, targets_body[0],
                                                  before))  # fmt: skip
     else:
         made = cast(LoftData, common.result_of(tx, feature))
         common.warn_coincident(tx, bodies, "loft")
         if solid:
+            _refuse_empty(tx, made["volume"], made_sections, starts, guides is not None)
             common.changed(0.0, made["volume"], "positive")
-            _warn_twist(tx, made_sections, made["volume"])
+            _warn_twist(tx, made_sections, made["volume"], starts)
         else:
             faces = [f for b in bodies for f in b.GetFaces()]
             made["area"] = measure.area(tx, faces) if faces else 0.0
@@ -510,6 +500,17 @@ def nx_create_loft(
     if starts is not None:
         made["start_points"] = starts
     return made
+
+
+def _refuse_empty(tx, volume, sections, starts, swept: bool) -> None:
+    """A solid loft NX built with no volume, refused with its cause when the input
+    establishes one (``_cause``); otherwise ``common.changed`` reports it."""
+    if volume > common.VOLUME_REL:
+        return
+    cause = _cause(tx, sections, starts, swept)
+    if cause is not None:
+        fail("NX_BUILD_FAILED", f"NX built a loft of no volume ({volume:.6g})",
+             field=cause["field"], hint=cause["hint"], details=cause["details"])  # fmt: skip
 
 
 def _open_ends(pieces, tol) -> int:
@@ -581,33 +582,78 @@ def _align_hint(error: NXError, given: bool) -> None:
 # Successive start corners turning more than this about the loft axis twist it past what
 # NX can surface ("Cannot create B-surface by through curves").
 TWIST_DEGREES = 90.0
+# Consecutive section planes within this angle of each other are stacked along one loft
+# axis: only then does a start corner's turn about that axis measure a twist (projected onto
+# the first plane, the corner's angle errs by well under a degree at 10 degrees, far below
+# TWIST_DEGREES). Planes farther apart (sections set around a curve, e.g. radially along a
+# helix) mix their own turn into that angle: live, sections 15-60 degrees apart were blamed on
+# a 180 degree twist when NX had refused the Swept scaling method.
+PARALLEL_DEGREES = 10.0
+# Sections whose areas agree within this share are one profile placed several times.
+SAME_AREA = 0.02
+SWEEP_HINT = (
+    "These are one profile set at angles along the guides: sweep it instead with "
+    "nx_create_sweep, section = the first, guide = the guide curve, orientation_vector = the "
+    "axis the sections turn about (a spring's axis)"
+)
 
 
-def _build_hint(error: NXError, sections, starts, swept: bool) -> None:
-    """Give a bare loft build failure its likely cause: start corners that twist the loft
-    (over 90 degrees from one section to the next), or a guide NX cannot follow."""
+def _plane_turn(a, b) -> float | None:
+    """Degrees between two section planes (sides ignored); None when one has no plane."""
+    if a["normal"] is None or b["normal"] is None:
+        return None
+    cos = abs(geom.dot(geom.unit(a["normal"]), geom.unit(b["normal"])))
+    return math.degrees(math.acos(min(1.0, cos)))
+
+
+def _cause(tx, sections, starts, swept: bool) -> dict | None:
+    """``{hint, field, details}`` of a loft NX failed when its cause is established from the
+    input, else None (no hint beats a wrong one): one profile set at angles along guides
+    (sweep it), or start corners on stacked sections that turn past TWIST_DEGREES."""
+    turns = [_plane_turn(a.frame, b.frame) for a, b in zip(sections, sections[1:], strict=False)]
+    known = [t for t in turns if t is not None]
+    if swept and known and max(known) > PARALLEL_DEGREES:
+        try:
+            areas = [_section_area(tx, s) for s in sections]
+        except Exception:  # noqa: BLE001 - no area: the premise is not established
+            return None
+        if any(x is None or x <= 0 for x in areas) or max(areas) > (1 + SAME_AREA) * min(areas):
+            return None
+        return {"hint": SWEEP_HINT, "field": "/sections",
+                "details": {"plane_turn_degrees": round(max(known), 3)}}  # fmt: skip
+    turn = _start_turn(sections, starts) if starts is not None else None
+    if turn is None or turn[1] <= TWIST_DEGREES:
+        return None
+    return {
+        "hint": f"start_points[{turn[0]}] turns {turn[1]:.0f} degrees from the previous "
+        "section's start about the loft axis, which twists the loft: give the same corner of "
+        "each profile (on matching sides)",
+        "field": f"/start_points/{turn[0]}",
+        "details": {"twist_degrees": round(turn[1], 3)},
+    }
+
+
+def _build_hint(tx, error: NXError, sections, starts, swept: bool) -> None:
+    """Give a bare loft build failure its cause when the input establishes one (``_cause``)."""
     if error.code != "NX_BUILD_FAILED" or error.hint:
         return
-    turn = _start_turn(sections, starts) if starts is not None else None
-    if turn is not None and turn[1] > TWIST_DEGREES:
-        error.hint = (
-            f"start_points[{turn[0]}] turns {turn[1]:.0f} degrees from the previous section's "
-            "start about the loft axis, which twists the loft: give the same corner of each "
-            "profile (on matching sides)"
-        )
-        error.field = error.field or f"/start_points/{turn[0]}"
-        error.details = {**(error.details or {}), "twist_degrees": round(turn[1], 3)}
-    elif swept:
-        error.hint = GUIDE_HINT
-        error.field = error.field or "/guides"
+    cause = _cause(tx, sections, starts, swept)
+    if cause is not None:
+        error.hint = cause["hint"]
+        error.field = error.field or cause["field"]
+        error.details = {**(error.details or {}), **cause["details"]}
 
 
 def _start_turn(sections, starts) -> tuple[int, float] | None:
     """``(index, degrees)``: the largest turn of a start corner about the loft axis from the
-    previous section's, each seen from its section's centre; None when unknown."""
+    previous section's, each seen from its section's centre; None when unknown, or when two
+    consecutive section planes are not stacked (over PARALLEL_DEGREES apart)."""
     worst = None
     for i in range(1, len(sections)):
         a, b = sections[i - 1].frame, sections[i].frame
+        tilt = _plane_turn(a, b)
+        if tilt is not None and tilt > PARALLEL_DEGREES:
+            return None
         axis = a["normal"] if a["normal"] is not None else b["normal"]
         if axis is None:
             return None
@@ -624,6 +670,23 @@ def _start_turn(sections, starts) -> tuple[int, float] | None:
     return worst
 
 
+def _position_tolerance(loops, current: float) -> float:
+    """The Through Curves position tolerance that keeps short segments of closed sections
+    apart: a tenth of the shortest one, never looser than ``current`` (part units).
+
+    Measured on NX 2606: a tangent five times the tolerance can be matched with the arc
+    opposite although the start points agree, and NX returns a twisted but healthy solid.
+    Ten times the tolerance matched at three scales."""
+    for loop in loops:
+        if loop is None or len(loop) < 2:
+            continue
+        for _curve, _forward, points in loop:
+            length = sum(geom.dist(a, b) for a, b in zip(points, points[1:], strict=False))
+            if length > 0:
+                current = min(current, length / 10)
+    return current
+
+
 def _build(tx, factory, swept, solid, made_sections, loops, axis, targets, fills, ends, tangent):
     """Configure and commit the Through Curves (or Swept, with guides) builder."""
     with builders.build(tx, factory, None) as b:
@@ -634,6 +697,9 @@ def _build(tx, factory, swept, solid, made_sections, loops, axis, targets, fills
         else:
             prefer = b.BodyPreferenceTypes
             b.BodyPreference = prefer.Solid if solid else prefer.Sheet
+            tolerance = _position_tolerance(loops, b.PositionTolerance)
+            if tolerance < b.PositionTolerance:
+                b.PositionTolerance = tolerance
             listing, alignment = b.SectionsList, b.Alignment
         made: list[Any] = []
         for section in made_sections:
@@ -656,15 +722,20 @@ def _build(tx, factory, swept, solid, made_sections, loops, axis, targets, fills
         return b.commit()
 
 
-def _warn_twist(tx, sections, volume) -> None:
+def _warn_twist(tx, sections, volume, starts) -> None:
     estimate = _loft_estimate(tx, sections)
     if estimate is None or volume >= LOFT_TWIST * estimate:
         return
+    advice = (
+        "pass start_points at matching corners"
+        if starts is None
+        else "check that start_points name the same corner of every section and that the "
+        "sections have matching segments (very short tangent ones are easily mismatched)"
+    )
     tx.warn(
         "NX_UPDATE_WARNING",
         f"The loft volume {volume:.6g} is under half of {estimate:.6g} estimated from the "
-        "section areas: the loft twists. Undo it (nx_undo_operation) and "
-        + "pass start_points at matching corners",
+        f"section areas: the loft twists. Undo it (nx_undo_operation) and {advice}",
     )
 
 

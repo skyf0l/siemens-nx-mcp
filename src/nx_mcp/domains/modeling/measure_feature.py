@@ -25,7 +25,8 @@ from typing import Annotated, Literal, TypedDict
 from nx_mcp.core.catalogue import tool
 from nx_mcp.core.errors import NXError, fail, native
 from nx_mcp.core.tx import Tx
-from nx_mcp.core.types import BodyRef, Doc, Items, RefTo
+from nx_mcp.core.types import BodyRef, Doc, FeatureRef, Items, RefTo
+from nx_mcp.domains.modeling import tree
 from nx_mcp.domains.modeling.tree import ExpressionName
 from nx_mcp.kit import expr, measure, readback, result, select, units
 
@@ -60,7 +61,11 @@ class MeasuredExpression(TypedDict):
     units: str
 
 
-class MeasurementData(TypedDict):
+class _MeasurementData(TypedDict, total=False):
+    before: result.Row  # the feature it was placed before
+
+
+class MeasurementData(_MeasurementData):
     feature: result.Row
     kind: Kind
     value: float  # distance, total length, or body volume
@@ -242,12 +247,14 @@ def nx_create_measurement(
     bodies: Annotated[list[BodyRef], Items(1, 50), Doc("body: solid bodies")] | None = None,
     name: Annotated[ExpressionName, Doc("Rename the main expression (distance, length or volume)")]
     | None = None,
+    before: Annotated[FeatureRef, Doc("Put it before this feature (a sketch that uses its value)")]
+    | None = None,
 ) -> MeasurementData:
     """Create an associative measure feature whose expression updates with the model, to drive
     other features ('gap*2'). distance: minimum between first and second; length: total of
     curves; body: surface_area, volume, mass, weight and radius_of_gyration (value: volume).
-    Name the main expression to use it; nx_get_feature reads the values after edits and
-    nx_update_model. For a one-off value use nx_measure_distance."""
+    Name the main expression to use it. It is added last: only later features can use it
+    unless before places it earlier. For a one-off value use nx_measure_distance."""
     _check(kind, first, second, curves, bodies)
     with tx.checks():
         taken = expr.find(tx, name) if name is not None else None
@@ -256,6 +263,8 @@ def nx_create_measurement(
                  hint="Pick another name, or omit name to keep NX's",
                  details={"existing": tx.ref(taken, kind="expression")})  # fmt: skip
         objects = _resolve(tx, kind, first, second, curves, bodies)
+        anchor = tree._feature(tx, before, "/before") if before is not None else None
+    keep = tree.current_to_keep(tx) if anchor is not None else None
     feature, check = _create(tx, kind, objects)
     expressions = list(feature.GetExpressions())
     rows = [_row(tx, kind, e) for e in expressions]
@@ -277,7 +286,14 @@ def nx_create_measurement(
             tx.part.Expressions.Rename(expressions[index], name)
         main = rows[index] = _row(tx, kind, expressions[index])
         readback.expect(str(expressions[index].Name) == name, "name", "NX kept another name")
+    out: _MeasurementData = {}
+    if anchor is not None:
+        # A measured object made at or after the anchor is a parent: refused, rolled back.
+        plan = tree.plan_move(tx, feature, anchor, "before", "/before", keep=keep)
+        tree.apply_move(tx, plan)
+        out["before"] = tx.ref(anchor, kind="feature")
     return {
+        **out,
         "feature": tx.ref(feature, kind="feature"),
         "kind": kind,
         "value": main["value"],

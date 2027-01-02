@@ -1,0 +1,43 @@
+{
+ "covers": {
+  "nx_create_sweep": []
+ },
+ "fixture": null,
+ "part": "new",
+ "steps": [
+  {"call": "nx_create_part", "setup": true, "args": {"path": "$part", "units": "mm"}},
+  {"call": "nx_create_helix", "setup": true, "save": "hx",
+   "args": {"axis": "z", "radius": 10, "pitch": 4, "turns": 3}},
+  {"call": "nx_create_sketch", "setup": true, "save": "sec",
+   "args": {"placement": {"principal": "xz"}, "curves": [{"type": "rectangle", "corner1": [9, -0.5], "corner2": [11, 0.5]}], "finish": true}},
+  {"call": "nx_create_sweep", "save": "coil",
+   "intent": "Acceptance: a 2 x 1 rectangular wire, sketched radially at the helix start, swept along the helix curve with orientation_vector = the spring axis (NX Vector Direction: the member names this checks were not probed live before)",
+   "args": {"section": "$sec.data.sketch.id", "guide": ["$hx.data.curves.0.id"], "orientation_vector": [0, 0, 1]},
+   "expect": {"data.volume": {"close": 376.99111843077515, "tol": 7.5}, "data.bodies": {"count": 1}}},
+  {"call": "nx_measure_bounds",
+   "intent": "Acceptance: the section stays radial and axial all the way round (a section that rolls about the wire would reach past z 12.5 at the end)",
+   "args": {"bodies": ["$coil.data.bodies.0.id"], "precision": "exact"},
+   "expect": {"data.min": {"close": [-11, -11, -0.5], "tol": 0.02}, "data.max": {"close": [11, 11, 12.5], "tol": 0.02}}},
+
+  {"call": "nx_create_sketch", "setup": true, "save": "bar",
+   "args": {"placement": {"principal": "yz", "origin": [0, 50, 0]}, "curves": [{"type": "rectangle", "corner1": [-1, -0.5], "corner2": [1, 0.5]}], "finish": true}},
+  {"call": "nx_create_sketch", "setup": true, "save": "line",
+   "args": {"placement": {"principal": "xy", "origin": [0, 50, 0]}, "curves": [{"type": "line", "start": [0, 0], "end": [40, 0]}], "finish": true}},
+  {"call": "nx_create_sweep",
+   "intent": "Acceptance: a sketch guide without orientation_vector is swept as before (NX's default orientation): area x length",
+   "args": {"section": "$bar.data.sketch.id", "guide": "$line.data.sketch.id"},
+   "expect": {"data.volume": {"close": 80, "tol": 0.01}, "data.bodies": {"count": 1}}},
+  {"call": "nx_create_sweep", "save": "bar_z",
+   "intent": "Acceptance: orientation_vector across a straight sketch guide changes nothing: area x length",
+   "args": {"section": "$bar.data.sketch.id", "guide": "$line.data.sketch.id", "orientation_vector": "z"},
+   "expect": {"data.volume": {"close": 80, "tol": 0.01}}},
+  {"call": "nx_measure_bounds",
+   "args": {"bodies": ["$bar_z.data.bodies.0.id"], "precision": "exact"},
+   "expect": {"data.min": {"close": [0, 49, -0.5], "tol": 0.0001}, "data.max": {"close": [40, 51, 0.5], "tol": 0.0001}}},
+  {"call": "nx_create_sweep",
+   "intent": "Acceptance: an orientation_vector along the guide leaves the section's roll undefined: refused before NX",
+   "args": {"section": "$bar.data.sketch.id", "guide": "$line.data.sketch.id", "orientation_vector": [1, 0, 0]},
+   "expect": {"error.code": "NX_WRONG_GEOMETRY", "error.field": "/orientation_vector", "mutation_outcome": "not_started"}},
+  {"call": "nx_check_model", "args": {}, "expect": {"data.healthy": true}}
+ ]
+}

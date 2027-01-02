@@ -109,6 +109,8 @@ def modeling_nx(units="mm"):
 
     def builder(kind, *args):
         b = make_builder(kind, *args)
+        if kind == "ThroughCurvesBuilder":
+            object.__setattr__(b, "PositionTolerance", 0.01)  # the default NX gives it in mm
         if kind in ("ThroughCurvesBuilder", "SweptBuilder"):
             object.__setattr__(b, "Alignment", Alignment())
             object.__setattr__(b, "AlignmentMethod", b.Alignment)
@@ -240,3 +242,43 @@ def call(nx, tool, args):
 
     spec = catalogue.load()[tool]
     return Result(kernel.run(spec, dict(args), kernel.Context(services(nx))))
+
+
+class LineEval:
+    """UF Eval over straight path edges: ``{tag: (start, end)}`` (``path_edge``)."""
+
+    def __init__(self):
+        self.lines = {}
+
+    def Initialize(self, tag):  # noqa: N802
+        return tag
+
+    def AskLimits(self, h):  # noqa: N802
+        return [0.0, 1.0]
+
+    def EvaluateUnitVectors(self, h, t):  # noqa: N802
+        a, b = self.lines[h]
+        d = [b[i] - a[i] for i in range(3)]
+        n = sum(v * v for v in d) ** 0.5
+        return [a[i] + t * d[i] for i in range(3)], [v / n for v in d]
+
+    def EvaluateClosestPoint(self, h, p):  # noqa: N802
+        a, b = self.lines[h]
+        d = [b[i] - a[i] for i in range(3)]
+        t = sum((p[i] - a[i]) * d[i] for i in range(3)) / sum(v * v for v in d)
+        t = min(1.0, max(0.0, t))
+        return t, [a[i] + t * d[i] for i in range(3)]
+
+    def Free(self, h):  # noqa: N802
+        pass
+
+
+def path_edge(nx, start, end, body=None):
+    """A straight edge the fake UF Eval evaluates (along-curve pattern paths)."""
+    if not isinstance(getattr(nx.uf, "Eval", None), LineEval):
+        nx.uf.Eval = LineEval()
+    e = nx.edge(start, end, body=body)
+    nx.uf.Eval.lines[e.Tag] = (list(start), list(end))
+    length = sum((end[i] - start[i]) ** 2 for i in range(3)) ** 0.5
+    e.GetLength = lambda: length
+    return e

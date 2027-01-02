@@ -167,3 +167,79 @@ def test_a_ref_of_another_part_is_refused_before_the_mark():
     bad = run(nx, "nx_create_measurement", kind="distance", first=a.ref, second=b.ref)
     assert bad.error["code"] == "NX_WRONG_OWNER" and bad.error["field"] == "/second", bad
     assert bad.mutation_outcome == "not_started" and not nx.calls
+
+
+def test_before_places_the_measurement_earlier_and_never_before_what_it_measures():
+    """A measurement is added last, so an earlier sketch cannot use it. before
+    moves it in the same call; before one of its parents is refused and rolled back."""
+    from tests.unit.modeling.test_tree import renumbering_reorder
+
+    nx = measuring_nx()
+    a, b = nx.block(10, 10, 10), nx.block(10, 10, 10, origin=(100, 0, 0))
+    made_a = feature(nx, "BLOCK", [a])
+    sketch = feature(nx, "SKETCH")
+    made_b = feature(nx, "BLOCK", [b])
+    renumbering_reorder(nx)
+    measure = nx.part.MeasureManager.NewDistance
+
+    def with_parents(unit, kind, x, y):
+        made = measure(unit, kind, x, y)
+        create = made.CreateFeature
+
+        def create_with_parents():
+            f = create()
+            f.parents = [made_a, made_b] if y is b.face((-1, 0, 0)) else [made_a]
+            return f
+
+        made.CreateFeature = create_with_parents
+        return made
+
+    nx.part.MeasureManager.NewDistance = with_parents
+    fa, fb = a.face((1, 0, 0)), a.face((-1, 0, 0))
+    ok = run(nx, "nx_create_measurement", kind="distance", first=fa.ref, second=fb.ref,
+             before=nx.ref_of(sketch, "feature"))  # fmt: skip
+    assert ok.ok, ok
+    kinds = [f.FeatureType for f in nx.part.Features]
+    assert kinds.index("DISTANCE MEASUREMENT") == kinds.index("SKETCH") - 1, kinds
+    assert ok.data["before"]["id"] == nx.ref_of(sketch, "feature")
+    late = run(nx, "nx_create_measurement", kind="distance", first=fa.ref,
+               second=b.face((-1, 0, 0)).ref, before=nx.ref_of(sketch, "feature"))  # fmt: skip
+    assert late.error["code"] == "NX_DEPENDENCY_ORDER" and late.error["field"] == "/before", late
+    assert late.mutation_outcome == "rolled_back"
+
+
+def test_before_on_a_rolled_back_timeline_keeps_its_current_feature():
+    """NX makes the new measurement current; plan_move must not keep it current after the
+    move, which would leave every feature from the anchor to the old current one inactive."""
+    from tests.unit.modeling.test_tree import renumbering_reorder
+
+    nx = measuring_nx()
+    a = nx.block(10, 10, 10)
+    feature(nx, "BLOCK", [a])
+    sketch = feature(nx, "SKETCH")
+    current = feature(nx, "BLOCK")
+    feature(nx, "BLOCK")  # after the current feature: rolled back (inactive)
+    renumbering_reorder(nx)
+    for f in nx.part.Features:
+        f.MakeCurrentFeature = lambda f=f: setattr(nx.part, "CurrentFeature", f)
+    nx.part.CurrentFeature = current
+    measure = nx.part.MeasureManager.NewDistance
+
+    def made_current(unit, kind, x, y):
+        made = measure(unit, kind, x, y)
+        create = made.CreateFeature
+
+        def create_current():
+            f = create()
+            f.MakeCurrentFeature = lambda f=f: setattr(nx.part, "CurrentFeature", f)
+            nx.part.CurrentFeature = f  # NX: the new feature becomes current
+            return f
+
+        made.CreateFeature = create_current
+        return made
+
+    nx.part.MeasureManager.NewDistance = made_current
+    ok = run(nx, "nx_create_measurement", kind="distance", first=a.face((1, 0, 0)).ref,
+             second=a.face((-1, 0, 0)).ref, before=nx.ref_of(sketch, "feature"))  # fmt: skip
+    assert ok.ok, ok
+    assert nx.part.CurrentFeature is current  # not the measurement: nothing went inactive

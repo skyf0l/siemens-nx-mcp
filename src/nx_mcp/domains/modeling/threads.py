@@ -792,7 +792,8 @@ def _build(tx, plan, row, manual, length, options) -> tuple[Any, ThreadReadback]
                 "size": str(b.ThreadSize) if row is not None else None,
             }
     except NXError as error:
-        if error.code == "NX_BUILD_FAILED" and not error.hint:
+        # A thread's own reading of an NX code beats the generic hint any tool gets for it.
+        if error.code == "NX_BUILD_FAILED" and (error.nx_code in BUILD_HINTS or not error.hint):
             error.hint = BUILD_HINTS.get(error.nx_code or 0) or (
                 "Check that start_face is a planar end of the cylinder and length fits the face"
             )
