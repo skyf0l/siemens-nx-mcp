@@ -735,15 +735,18 @@ def loading_as_saved(tx, folder=None):
                 options.SetSearchDirectories(list(dirs), list(subs))
 
 
-def _not_loaded(part) -> list:
-    """Occurrences of ``part``, not suppressed themselves or through a parent, whose
-    prototype is not fully loaded."""
-    return [
-        (c, names)
-        for c, names in components(part)
-        if not suppressed(c)
-        and not getattr(getattr(c, "Prototype", None), "IsFullyLoaded", bool(prototype_file(c)))
-    ]
+def _load_status(part) -> tuple[int, list]:
+    """Count actual fully loaded occurrences, including repeats, after NX's last attempt."""
+    loaded = 0
+    missing = []
+    for c, names in components(part):
+        if suppressed(c):
+            continue
+        if prototype_file(c) and structure_loaded(c.Prototype):
+            loaded += 1
+        else:
+            missing.append((c, names))
+    return loaded, missing
 
 
 def outside_folder_note(assembly, component_file) -> str | None:
@@ -768,7 +771,7 @@ def outside_folder_note(assembly, component_file) -> str | None:
 
 def load_all(tx, part, *, limit: int = 10000) -> tuple[int, list[dict]]:
     """Fully load ``part`` itself and every unsuppressed occurrence prototype, as saved;
-    restores partial loading. ``(occurrences checked, unloaded rows)``: a row per
+    restores partial loading. ``(fully loaded occurrences, unloaded rows)``: a row per
     occurrence still not loaded, ``{component, file, nx_code, reason}``. Occurrences NX
     could not find as saved are tried once more from the assembly's folder and its
     subfolders. A prototype NX loaded only partially before (``OpenComponents`` leaves it
@@ -806,17 +809,17 @@ def load_all(tx, part, *, limit: int = 10000) -> tuple[int, list[dict]]:
                 opened.update(int(c.Tag) for c in pending)
                 if hasattr(tx, "checkpoint"):
                     tx.checkpoint()
-        for component, _names in _not_loaded(part):
+        for component, _names in _load_status(part)[1]:
             prototype = getattr(component, "Prototype", None)
             if prototype is not None and file_of(prototype):
                 with loading_as_saved(tx):
                     _load_fully(prototype, failures)
-        missing = _not_loaded(part)
+        loaded_count, missing = _load_status(part)
         folder = Path(file_of(part)).parent if file_of(part) else None
         if missing and folder is not None:
             with loading_as_saved(tx, folder):
                 open_all([c for c, _ in missing])
-            missing = _not_loaded(part)
+            loaded_count, missing = _load_status(part)
     finally:
         options.UsePartialLoading = partial
     rows = []
@@ -834,7 +837,7 @@ def load_all(tx, part, *, limit: int = 10000) -> tuple[int, list[dict]]:
             "nx_code": (failure or {}).get("nx_code"),
             "reason": (failure or {}).get("reason") or "not loaded",
         })  # fmt: skip
-    return len(opened), rows
+    return loaded_count, rows
 
 
 def _load_fully(part, failures: dict) -> None:

@@ -576,7 +576,8 @@ def test_open_part_with_load_components_succeeds_and_lists_unloaded_ones(nx, roo
                  GetStatus=lambda i: 641044, Dispose=lambda: None)  # fmt: skip
     part.ComponentAssembly.OpenComponents = lambda option, comps: (failing, None)
     again = call(nx, tools.nx_open_part, path="p02/asm.prt", load_components=True, display=False)
-    assert again.ok and again.data["components_loaded"] == 1, again
+    assert again.ok and again.data["components_loaded"] == 0, again
+    assert again.data["components_checked"] == again.data["components_missing"] == 1
     assert again.data["unloaded_components"][0]["component"] == "BLK"
     assert again.data["unloaded_components"][0]["nx_code"] == 641044
 

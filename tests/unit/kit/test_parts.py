@@ -161,7 +161,8 @@ def test_load_all_loads_as_saved_then_from_the_assembly_folder(nx, tmp_path):
         return status, None
 
     asm.ComponentAssembly.OpenComponents = still_missing
-    _count, missing = parts.load_all(nx.tx, asm)
+    count, missing = parts.load_all(nx.tx, asm)
+    assert count == 0
     assert missing == [{"component": "BLK", "file": "blk.prt", "nx_code": 641044,
                         "reason": parts.LOAD_STATUS[641044]}]  # fmt: skip
 

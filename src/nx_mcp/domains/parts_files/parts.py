@@ -110,6 +110,8 @@ class UnloadedComponent(TypedDict, total=False):
 class OpenData(PartData, total=False):
     already_loaded: bool
     components_loaded: int
+    components_checked: int
+    components_missing: int
     unloaded_components: Annotated[
         list[UnloadedComponent], Doc("Components NX did not load: the file and NX's reason")
     ]
@@ -486,6 +488,8 @@ def nx_open_part(
     out: OpenData = {**_state(tx, part), "already_loaded": already}
     if loaded_count is not None:
         out["components_loaded"] = loaded_count
+        out["components_checked"] = loaded_count + len(failed)
+        out["components_missing"] = len(failed)
     if failed:
         out["unloaded_components"] = failed[:50]  # type: ignore[typeddict-item]
         clashes = sum(1 for row in failed if row.get("loaded_from"))
@@ -529,6 +533,8 @@ def _reused_foreign(tx, part, *, load_components: bool = False) -> OpenData:
     out: OpenData = {**_state(tx, part), "already_loaded": True}
     if load_components:
         out["components_loaded"], failed = parts.load_all(tx, part)
+        out["components_checked"] = out["components_loaded"] + len(failed)
+        out["components_missing"] = len(failed)
         if failed:
             out["unloaded_components"] = failed[:50]  # type: ignore[typeddict-item]
     return out
