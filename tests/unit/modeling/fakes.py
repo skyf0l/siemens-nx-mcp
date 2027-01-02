@@ -109,6 +109,8 @@ def modeling_nx(units="mm"):
 
     def builder(kind, *args):
         b = make_builder(kind, *args)
+        if kind == "ThroughCurvesBuilder":
+            object.__setattr__(b, "PositionTolerance", 0.01)  # the default NX gives it in mm
         if kind in ("ThroughCurvesBuilder", "SweptBuilder"):
             object.__setattr__(b, "Alignment", Alignment())
             object.__setattr__(b, "AlignmentMethod", b.Alignment)

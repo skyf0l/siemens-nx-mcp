@@ -199,6 +199,43 @@ def test_a_twisted_loft_warns():
     assert "twists" in warning["message"] and "12000" in warning["message"]
 
 
+def slot_loft(nx, tip, volume):
+    """Two slot sections at z 0 and 15: semicircles joined by tangents 4.4 and ``tip`` long."""
+    r, q = 7.05, math.pi / 2
+    sketches = []
+    for length, z in [(4.4, 0), (tip, 15)]:
+        sk = nx.sketch(origin=(0, 0, z))
+        sk.geometry = evaluable(
+            nx,
+            [
+                arc((0, 0), r, -q, q, z),
+                seg((0, r, z), (-length, r, z)),
+                arc((-length, 0), r, q, 3 * q, z),
+                seg((-length, -r, z), (0, -r, z)),
+            ],
+        )
+        sketches.append(sk)
+    nx.on_commit("ThroughCurvesBuilder", extruded(nx, [-11.45, -r, 0, r, r, 15], volume))
+    return sketches, [[0, -r, 0], [0, -r, 15]]
+
+
+@pytest.mark.parametrize("tip, tolerance", [(0.05, 0.005), (0.005, 0.0005), (0.5, 0.01)])
+def test_a_short_segment_tightens_the_loft_position_tolerance(tip, tolerance):
+    """NX can match a segment a few tolerances long with its neighbour and twist the loft;
+    the live result is checked by acceptance/modeling/loft_short_tangents.json."""
+    nx = modeling_nx()
+    sketches, starts = slot_loft(nx, tip, 2800.0)
+    ok = run(nx, "nx_create_loft", sections=[sk.ref for sk in sketches], start_points=starts)
+    assert ok.ok and not ok.warnings, ok
+    builder = nx.last("ThroughCurvesBuilder")
+    assert builder.PositionTolerance == pytest.approx(tolerance)
+    for sk, call in zip(sketches, builder.SectionsList.Append.calls, strict=True):
+        element, foot, direction = call[0][0].start
+        assert element is sk.geometry[0]
+        assert pytest.approx((0, -7.05)) == (foot.X, foot.Y)
+        assert direction.X > 0.99
+
+
 def test_an_untwisted_loft_and_a_circle_section_do_not_warn():
     nx, a, b = loft_nx(12000.0)
     ok = run(nx, "nx_create_loft", sections=[a.ref, b.ref])

@@ -668,6 +668,23 @@ def _start_turn(sections, starts) -> tuple[int, float] | None:
     return worst
 
 
+def _position_tolerance(loops, current: float) -> float:
+    """The Through Curves position tolerance that keeps short segments of closed sections
+    apart: a tenth of the shortest one, never looser than ``current`` (part units).
+
+    Measured on NX 2606: a tangent five times the tolerance can be matched with the arc
+    opposite although the start points agree, and NX returns a twisted but healthy solid.
+    Ten times the tolerance matched at three scales."""
+    for loop in loops:
+        if loop is None or len(loop) < 2:
+            continue
+        for _curve, _forward, points in loop:
+            length = sum(geom.dist(a, b) for a, b in zip(points, points[1:], strict=False))
+            if length > 0:
+                current = min(current, length / 10)
+    return current
+
+
 def _build(tx, factory, swept, solid, made_sections, loops, axis, targets, fills, ends, tangent):
     """Configure and commit the Through Curves (or Swept, with guides) builder."""
     with builders.build(tx, factory, None) as b:
@@ -678,6 +695,9 @@ def _build(tx, factory, swept, solid, made_sections, loops, axis, targets, fills
         else:
             prefer = b.BodyPreferenceTypes
             b.BodyPreference = prefer.Solid if solid else prefer.Sheet
+            tolerance = _position_tolerance(loops, b.PositionTolerance)
+            if tolerance < b.PositionTolerance:
+                b.PositionTolerance = tolerance
             listing, alignment = b.SectionsList, b.Alignment
         made: list[Any] = []
         for section in made_sections:
