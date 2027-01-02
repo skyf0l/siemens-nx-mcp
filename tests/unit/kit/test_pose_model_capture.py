@@ -148,3 +148,31 @@ def test_studio_png_removes_a_wrong_size_and_refuses_batch(tmp_path):
     with pytest.raises(NXError) as batch:
         capture.studio_png(nx.tx, tmp_path / "f.png", 320, 240)
     assert batch.value.code == "NX_VIEWPORT_UNAVAILABLE"
+
+
+def test_path_pose_turns_about_the_axis_then_offsets():
+    final = ([10.0, 0.0, 0.0], kpose.identity())
+    axis = ([0.0, 0.0, 0.0], [0.0, 0.0, 1.0])
+    path = [((0.0, 0.0, 5.0), 90.0)]
+    t, r = kpose.path_pose(final, path, axis, 0.0)
+    assert t == pytest.approx([0, 10, 5], abs=1e-9) and flat(r) == pytest.approx(flat(RZ90))
+    t, _r = kpose.path_pose(final, path, axis, 0.5)
+    half = 10 * math.cos(math.radians(45))
+    assert t == pytest.approx([half, half, 2.5])
+    assert kpose.path_pose(final, path, axis, 1.0) == final
+    # two waypoints: equal shares of t, then the assembled pose
+    two = [((0.0, 0.0, 100.0), 0.0), ((0.0, 50.0, 0.0), 0.0)]
+    assert kpose.path_pose(final, two, None, 0.5)[0] == pytest.approx([10, 50, 0])
+    assert kpose.path_pose(final, two, None, 0.75)[0] == pytest.approx([10, 25, 0])
+
+
+def test_parse_path_needs_an_axis_for_an_angle():
+    points, turn = kpose.parse_path([{"offset": [0, 0, 5]}, {}], None, "")
+    assert points == [([0.0, 0.0, 5.0], 0.0), ([0.0, 0.0, 0.0], 0.0)] and turn is None
+    _points, turn = kpose.parse_path(
+        [{"angle": 30}], {"point": [1, 2, 3], "direction": [0, 0, 2]}, ""
+    )
+    assert turn == ([1.0, 2.0, 3.0], pytest.approx([0, 0, 1]))
+    with pytest.raises(NXError) as caught:
+        kpose.parse_path([{"angle": 30}], None, "/steps/0")
+    assert caught.value.field == "/steps/0/path/0/angle"

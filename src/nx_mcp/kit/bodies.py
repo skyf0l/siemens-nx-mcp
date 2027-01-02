@@ -4,6 +4,8 @@
                                        # its copies); component -> occurrence bodies of it
                                        # and its children
     bodies.scope(tx, "auto")           # work-part bodies (+ occurrences when an assembly)
+    bodies.scope(tx, complete=True)    # NX_NOT_LOADED for a component not fully loaded
+                                       # (of() too; ignore= leaves subtrees out of scope)
     bodies.occurrences(component)      # [] when it or a parent is suppressed or unloaded
     bodies.solids(found, field)        # NX_WRONG_GEOMETRY for a sheet body
     bodies.measurable(found, scoped=True)  # (kept, skipped): no empty or topology results
@@ -101,14 +103,26 @@ def feature_bodies(feature) -> list:
     return _unique(found)
 
 
-def of(tx, obj, field=None) -> list:
+def of(tx, obj, field=None, *, complete=False) -> list:
     """Bodies of a body, a feature (:func:`feature_bodies`) or a component occurrence (with
-    its children). A feature that has no body (a datum, sketch or curve feature) is
-    ``NX_NOT_FOUND`` naming it."""
+    its children; ``complete``: ``NX_NOT_LOADED`` when one of them is not fully loaded). A
+    feature that has no body (a datum, sketch or curve feature) is ``NX_NOT_FOUND`` naming
+    it."""
     if is_component(obj):
         found = []
         for node in _descendants(obj):
             tx.checkpoint()
+            if complete and parts.load_issue(node):
+                paths = [
+                    "/".join(path) for c, path in parts.components(tx.part) if c.Tag == node.Tag
+                ]
+                fail(
+                    "NX_NOT_LOADED",
+                    "The selected component is not fully loaded",
+                    field=field,
+                    hint=parts.LOAD_HINT,
+                    details={"components": paths or [str(node.Name)]},
+                )
             found.extend(occurrences(node))
         return _unique(found)
     if is_body(obj):
@@ -129,15 +143,22 @@ def of(tx, obj, field=None) -> list:
     fail("NX_WRONG_KIND", "Select a body, a feature or a component", field=field)
 
 
-def scope(tx, value="auto") -> list:
+def scope(tx, value="auto", *, complete=False, ignore=()) -> list:
     """Bodies of the work part; ``assembly`` (or ``auto`` in an assembly) adds every
-    loaded, unsuppressed occurrence body."""
+    loaded, unsuppressed occurrence body. ``complete`` (inspections): ``NX_NOT_LOADED``
+    when an occurrence is not fully loaded. ``ignore``: components left out with their
+    children (not installed yet)."""
     if value not in SCOPES:
         fail("NX_INVALID_ARGUMENT", "scope must be auto, part or assembly", field="/scope")
     part = tx.part
     found = list(part.Bodies)
     components = parts.components(part)
     if value == "assembly" or (value == "auto" and components):
+        if ignore:
+            excluded = {int(node.Tag) for root in ignore for node in _descendants(root)}
+            components = [(c, path) for c, path in components if int(c.Tag) not in excluded]
+        if complete:
+            parts.require_occurrences(components, "Inspection needs fully loaded components")
         for component, _path in components:
             tx.checkpoint()
             found.extend(occurrences(component))

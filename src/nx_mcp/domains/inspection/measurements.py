@@ -80,7 +80,10 @@ def _measurables(tx, ref, field):
     obj = tx.resolve(ref, *DISTANCE_KINDS)
     kind = common.kind_of(tx, obj)
     if kind in ("feature", "component"):
-        return [(b, "body") for b in kbodies.require(kbodies.of(tx, obj), field=field)]
+        return [
+            (b, "body")
+            for b in kbodies.require(kbodies.of(tx, obj, field=field, complete=True), field=field)
+        ]
     return [(obj, kind)]
 
 
@@ -364,12 +367,22 @@ class BodyBounds(TypedDict):
     max: list[float]
 
 
-class BoundsData(TypedDict):
+class ObjectBounds(TypedDict):
+    object: result.Row
+    min: list[float]
+    max: list[float]
+
+
+class _BoundsData(TypedDict):
     min: list[float]
     max: list[float]
     size: list[float]
     precision: str
     bodies: list[BodyBounds]
+
+
+class BoundsData(_BoundsData, total=False):
+    objects: list[ObjectBounds]  # with bodies: one box per listed ref, in its order
 
 
 @tool(
@@ -402,7 +415,8 @@ def nx_measure_bounds(
 ) -> BoundsData:
     """Measure the absolute axis-aligned bounding box of bodies, the part or the assembly.
     Features and components count their whole bodies. conservative: NX's quick box, may be
-    larger than the true box on curved or rotated bodies; exact: the tight box."""
+    larger than the true box on curved or rotated bodies; exact: the tight box. objects: one
+    box per listed ref (each component's own, e.g. to frame a view)."""
     common.note_exploded(tx)
     found = common.target_bodies(tx, bodies, scope)
     exact = precision == "exact"
@@ -420,13 +434,31 @@ def nx_measure_bounds(
         rows.append({"body": tx.ref(body, kind="body"), "min": low, "max": high})
     low = [min(r["min"][i] for r in rows) for i in range(3)]
     high = [max(r["max"][i] for r in rows) for i in range(3)]
-    return {
+    out: BoundsData = {
         "min": low,
         "max": high,
         "size": geom.sub(high, low),
         "precision": precision,
         "bodies": rows,
     }
+    if bodies is not None:
+        out["objects"] = _object_bounds(tx, bodies, found, rows)
+    return out
+
+
+def _object_bounds(tx, refs, found, rows: list[BodyBounds]) -> list[ObjectBounds]:
+    """The box of each listed ref: the union of its bodies' rows (already measured)."""
+    by_tag = {int(b.Tag): row for b, row in zip(found, rows, strict=True)}
+    out: list[ObjectBounds] = []
+    for i, ref in enumerate(refs):
+        obj = select.resolve(tx, ref, *common.TARGET_KINDS, field=f"/bodies/{i}", tree=True)
+        own = [by_tag[int(b.Tag)] for b in kbodies.of(tx, obj) if int(b.Tag) in by_tag]
+        out.append({
+            "object": tx.ref(obj),
+            "min": [min(r["min"][k] for r in own) for k in range(3)],
+            "max": [max(r["max"][k] for r in own) for k in range(3)],
+        })  # fmt: skip
+    return out
 
 
 # ---------------------------------------------------------------------------

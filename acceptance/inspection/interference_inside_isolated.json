@@ -1,0 +1,23 @@
+{
+ "covers": {"nx_check_interference": []},
+ "fixture": null,
+ "part": "new",
+ "steps": [
+  {"call": "nx_create_part", "setup": true, "args": {"path": "$run/ii_block.prt", "units": "mm"}},
+  {"call": "nx_create_primitive", "setup": true, "args": {"part": "ii_block", "shape": "block", "length": 10, "width": 10, "height": 10}},
+  {"call": "nx_save_part", "setup": true, "args": {"part": "ii_block"}},
+  {"call": "nx_create_part", "setup": true, "args": {"path": "$run/ii_sub.prt", "units": "mm", "display": true}},
+  {"call": "nx_create_component", "setup": true, "args": {"part": "ii_sub", "path": "$run/ii_block.prt", "name": "P"}},
+  {"call": "nx_create_component", "setup": true, "args": {"part": "ii_sub", "path": "$run/ii_block.prt", "name": "Q", "pose": {"translation": [5, 0, 0]}}},
+  {"call": "nx_save_part", "setup": true, "args": {"part": "ii_sub"}},
+  {"call": "nx_create_part", "setup": true, "args": {"path": "$run/ii_top.prt", "units": "mm", "display": true}},
+  {"call": "nx_create_component", "setup": true, "save": "sub", "args": {"part": "ii_top", "path": "$run/ii_sub.prt", "name": "SUB"}},
+  {"call": "nx_create_component", "setup": true, "args": {"part": "ii_top", "path": "$run/ii_block.prt", "name": "FAR", "pose": {"translation": [100, 0, 0]}}},
+  {"call": "nx_check_interference", "args": {"part": "ii_top", "objects": ["$sub.data.component.id"]},
+   "expect": {"data.pair_count": 1, "data.bodies": 2, "data.counts.penetration": 1,
+              "data.pairs.0.overlap_volume": {"close": 500, "tol": 1e-3}}},
+  {"call": "nx_check_interference", "args": {"part": "ii_top"},
+   "expect": {"data.bodies": 3, "data.pair_count": 3, "data.counts.penetration": 1,
+              "data.isolated_count": 1, "data.isolated": {"count": 1}}}
+ ]
+}

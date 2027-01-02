@@ -1,0 +1,194 @@
+{
+ "covers": {
+  "nx_check_interference": []
+ },
+ "fixture": null,
+ "part": "new",
+ "steps": [
+  {
+   "call": "nx_create_part",
+   "setup": true,
+   "args": {
+    "path": "$run/imt_blk.prt",
+    "units": "mm"
+   }
+  },
+  {
+   "call": "nx_create_primitive",
+   "setup": true,
+   "args": {
+    "part": "imt_blk",
+    "length": 10,
+    "width": 10,
+    "height": 10
+   }
+  },
+  {
+   "call": "nx_save_part",
+   "setup": true,
+   "args": {
+    "part": "imt_blk"
+   }
+  },
+  {
+   "call": "nx_create_part",
+   "setup": true,
+   "args": {
+    "path": "$part",
+    "units": "mm"
+   }
+  },
+  {
+   "call": "nx_create_component",
+   "setup": true,
+   "save": "S0",
+   "args": {
+    "part": "$part",
+    "path": "$run/imt_blk.prt",
+    "name": "S0",
+    "pose": {
+     "translation": [
+      0,
+      0,
+      0
+     ]
+    }
+   }
+  },
+  {
+   "call": "nx_create_component_pattern",
+   "setup": true,
+   "args": {
+    "part": "$part",
+    "component": "$S0.data.component.id",
+    "associative": false,
+    "layout": {
+     "linear": {
+      "direction": [
+       1,
+       0,
+       0
+      ],
+      "count": 100,
+      "spacing": 9
+     }
+    }
+   }
+  },
+  {
+   "call": "nx_create_component",
+   "setup": true,
+   "save": "S1",
+   "args": {
+    "part": "$part",
+    "path": "$run/imt_blk.prt",
+    "name": "S1",
+    "pose": {
+     "translation": [
+      0,
+      20,
+      0
+     ]
+    }
+   }
+  },
+  {
+   "call": "nx_create_component_pattern",
+   "setup": true,
+   "args": {
+    "part": "$part",
+    "component": "$S1.data.component.id",
+    "associative": false,
+    "layout": {
+     "linear": {
+      "direction": [
+       1,
+       0,
+       0
+      ],
+      "count": 100,
+      "spacing": 9
+     }
+    }
+   }
+  },
+  {
+   "call": "nx_create_component",
+   "setup": true,
+   "save": "S2",
+   "args": {
+    "part": "$part",
+    "path": "$run/imt_blk.prt",
+    "name": "S2",
+    "pose": {
+     "translation": [
+      0,
+      40,
+      0
+     ]
+    }
+   }
+  },
+  {
+   "call": "nx_create_component_pattern",
+   "setup": true,
+   "args": {
+    "part": "$part",
+    "component": "$S2.data.component.id",
+    "associative": false,
+    "layout": {
+     "linear": {
+      "direction": [
+       1,
+       0,
+       0
+      ],
+      "count": 100,
+      "spacing": 9
+     }
+    }
+   }
+  },
+  {
+   "call": "nx_check_interference",
+   "args": {
+    "part": "$part",
+    "max_pairs": 400,
+    "include_contact": false
+   },
+   "intent": "Acceptance: 297 overlapping component pairs; each check between occurrences adds an NX undo mark (NX keeps ~180), so one scratch over all of them lost its mark ('Undo mark is missing' on a 454-component assembly): the scratch rolls back every SCRATCH_PAIRS pairs",
+   "expect": {
+    "mutation_outcome": "not_applicable",
+    "data.bodies": 300,
+    "data.checked_pairs": 297,
+    "data.counts.penetration": 297,
+    "data.pairs.0.overlap_volume": {
+     "close": 100,
+     "tol": 0.01
+    },
+    "data.pairs.296.overlap_volume": {
+     "close": 100,
+     "tol": 0.01
+    },
+    "data.pairs.0.objects.0.path": {
+     "matches": "."
+    },
+    "data.pairs.0.objects.1.path": {
+     "matches": "."
+    }
+   }
+  },
+  {
+   "call": "nx_list_objects",
+   "args": {
+    "part": "$part",
+    "kind": "body",
+    "limit": 1
+   },
+   "intent": "Acceptance: every interference body of every scratch was rolled back",
+   "expect": {
+    "page.total": 0
+   }
+  }
+ ]
+}

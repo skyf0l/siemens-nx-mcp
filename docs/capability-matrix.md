@@ -3,14 +3,14 @@
 Generated from the catalogue (`nx_mcp.core.catalogue`) with the acceptance evidence in `src/nx_mcp/evidence/`; do not edit this table by hand.
 Run `python scripts/generate_capability_matrix.py` to regenerate, or add `--check` to detect drift.
 
-Canonical SHA-256 (catalogue evidence): `1f74f39cf85801b05a410bb6226a8e9a48e8a9e368fb403bee836872a9168ca2`.
+Canonical SHA-256 (catalogue evidence): `52861e95e1d96ad7c7d249b46186161cac26c799828d00a58a1e75acfa4d86a1`.
 
 These labels report recorded evidence, not certification or independent verification of its claims. A catalogue tool is Native-tested when the acceptance runner recorded machine-checked scenario evidence for an NX build (listed per variant); only that scope and build are covered. Without it the tool is Experimental, hidden from discovery and refused in production.
 
 | Tool classification | Count |
 | --- | ---: |
 | Native-tested | 369 |
-| Experimental | 0 |
+| Experimental | 1 |
 
 ## Catalogue tools
 
@@ -33,6 +33,7 @@ These labels report recorded evidence, not certification or independent verifica
 | nx_check_face_continuity | Native-tested | inspection | read | v2406: tested; 61 checks in acceptance/inspection/surface_quality.json |
 | nx_check_geometry | Native-tested | inspection | read | v2406: tested; 46 checks in acceptance/inspection/examine_geometry.json |
 | nx_check_interference | Native-tested | inspection | read | v2406: tested; 52 checks in acceptance/inspection/measure_details.json |
+| nx_check_interference_path | Experimental | inspection | read | no acceptance evidence: hidden and refused in production |
 | nx_check_minimum_radius | Native-tested | inspection | read | v2406: tested; 28 checks in acceptance/inspection/minimum_radius.json |
 | nx_check_model | Native-tested | inspection | read | v2406: tested; 19 checks in acceptance/inspection/self_overlap_face_limit.json |
 | nx_check_overhang | Native-tested | inspection | read | v2406: tested; 29 checks in acceptance/inspection/overhang.json |

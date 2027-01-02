@@ -166,6 +166,22 @@ def test_load_all_loads_as_saved_then_from_the_assembly_folder(nx, tmp_path):
                         "reason": parts.LOAD_STATUS[641044]}]  # fmt: skip
 
 
+def test_load_all_fully_loads_a_prototype_nx_left_partial(nx):
+    """NX 2606: OpenComponents leaves a prototype partial when an arrangement switch brought
+    it in; LoadThisPartFully loads it, and its status names what is still missing."""
+    asm, blk = nx.new_part("asm.prt"), nx.new_part("blk.prt")
+    nx.attach(asm, blk)
+    blk.IsFullyLoaded = False
+    asm.ComponentAssembly.OpenComponents = lambda option, comps: (None, None)
+    refused = NS(NumberUnloadedParts=1, GetPartName=lambda i: "C:/x/blk.prt",
+                 GetStatus=lambda i: 641044, Dispose=lambda: None)  # fmt: skip
+    blk.LoadThisPartFully = lambda: refused
+    _count, missing = parts.load_all(nx.tx, asm)
+    assert [(r["component"], r["nx_code"]) for r in missing] == [("BLK", 641044)]
+    blk.LoadThisPartFully = lambda: setattr(blk, "IsFullyLoaded", True)
+    assert parts.load_all(nx.tx, asm) == (1, [])
+
+
 def test_outside_folder_note(nx, tmp_path):
     asm = nx.new_part("asm.prt")
     assert parts.outside_folder_note(asm, tmp_path / "blk.prt") is None

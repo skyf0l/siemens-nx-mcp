@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import math
 
+from nx_mcp.core.errors import fail
 from nx_mcp.core.types import pose_matrix
 from nx_mcp.kit import geom
 
@@ -150,3 +151,40 @@ def interpolate(first, second, fraction):
     """Pose between ``first`` and ``second``: linear translation, slerp rotation."""
     (t1, r1), (t2, r2) = first, second
     return [a + fraction * (b - a) for a, b in zip(t1, t2, strict=True)], slerp(r1, r2, fraction)
+
+
+def path_pose(final, path, axis, t):
+    """Pose at ``t`` (0..1) along ``path`` (``[(offset, angle)]``, the assembled pose
+    ``(0, 0)`` appended) ending at ``final``; segments get equal shares of ``t``. The
+    turn is about ``axis`` (``(point, unit direction)``), then the offset is added."""
+    points = [*path, ((0.0, 0.0, 0.0), 0.0)]
+    count = len(points) - 1
+    if count <= 0 or t >= 1.0:
+        return final
+    s = max(0.0, t) * count
+    k = min(int(s), count - 1)
+    u = s - k
+    (o0, a0), (o1, a1) = points[k], points[k + 1]
+    offset = [a + u * (b - a) for a, b in zip(o0, o1, strict=True)]
+    angle = a0 + u * (a1 - a0)
+    pose = final
+    if axis is not None and angle:
+        pose = rotate_about(final, axis[0], axis[1], angle)
+    return geom.add(pose[0], offset), pose[1]
+
+
+def parse_path(path, axis, field):
+    """``(waypoints, axis)`` for :func:`path_pose` from ``path`` (``[{offset?, angle?}]``)
+    and ``axis`` (``{point, direction}`` or None); an angle needs the axis. ``field`` is
+    the argument holding both (``/steps/0``)."""
+    points = []
+    for k, w in enumerate(path or []):
+        angle = float(w.get("angle") or 0.0)
+        if angle and axis is None:
+            fail("NX_INVALID_ARGUMENT", "An angle needs an axis", field=f"{field}/path/{k}/angle")
+        points.append(([float(v) for v in w.get("offset") or (0, 0, 0)], angle))
+    turn = None
+    if axis is not None:
+        turn = ([float(v) for v in axis["point"]], geom.unit(axis["direction"],
+                f"{field}/axis/direction"))  # fmt: skip
+    return points, turn

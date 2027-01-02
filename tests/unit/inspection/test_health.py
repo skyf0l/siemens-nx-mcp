@@ -58,7 +58,29 @@ def test_assembly_scope_reports_unloaded_and_suppressed_components():
     ok = run(nx, "nx_check_model", scope="assembly")
     kinds = sorted(i["kind"] for i in ok.data["issues"])
     assert kinds == ["suppressed_component", "unloaded_component"]
+    assert not ok.data["complete"]
     assert ok.data["parts_checked"] == 2 and ok.data["warnings"] == 1
+
+
+def test_partial_display_geometry_is_not_a_clean_assembly_even_on_another_page():
+    nx = inspection_nx()
+    a, b = assembly(nx, ("A", [0, 0, 0, 1, 1, 1]), ("B", [2, 0, 0, 3, 1, 1]))
+    a.IsSuppressed = True
+    b.Prototype.Features = []
+    b.Prototype.Tag = 9001
+    b.Prototype.IsFullyLoaded = False
+    first = run(nx, "nx_check_model", scope="assembly", limit=1)
+    assert first.ok and not first.data["complete"] and not first.data["healthy"]
+    assert first.data["parts_checked"] == 1
+    summary = run(nx, "nx_get_model_summary")
+    assert summary.ok and not summary.data["health"]["complete"]
+    assert summary.data["bounds"] is None
+    assert any(w["code"] == "NX_UNVERIFIED" for w in first.warnings)
+    issue = run(nx, "nx_check_model", scope="assembly", offset=1).data["issues"][0]
+    assert issue["kind"] == "partially_loaded_component" and issue["path"] == ["B"]
+    b.Prototype.IsFullyLoaded = True
+    full = run(nx, "nx_check_model", scope="assembly")
+    assert full.data["healthy"] and full.data["complete"] and full.data["parts_checked"] == 2
 
 
 def _constraints(nx, *rows):
@@ -88,6 +110,10 @@ def _constraints(nx, *rows):
 def test_unsolved_assembly_constraints_are_errors_or_warnings():
     nx = inspection_nx()
     a, b = assembly(nx, ("A", [0, 0, 0, 1, 1, 1]), ("B", [2, 0, 0, 3, 1, 1]))
+    # Fully loaded prototypes: failed constraints affect health, not bounds coverage.
+    for tag, component in enumerate((a, b), start=9001):
+        component.Prototype.Tag = tag
+        component.Prototype.Features = []
     broken, _ok, _held, pending = _constraints(
         nx, (a, "CannotSolve", False), (b, "Solved", False), (a, "CannotSolve", True),
         (b, "NotSolved", False),
@@ -265,7 +291,7 @@ def test_a_self_overlapping_solid_is_an_error_naming_its_faces():
 def test_self_overlap_is_examined_on_a_bounded_number_of_solids(monkeypatch):
     from nx_mcp.domains.inspection import health
 
-    monkeypatch.setattr(health, "CLASH_BODIES", 2)
+    monkeypatch.setattr(health, "CLASH_TOTAL_FACES", 12)  # two 6-face blocks
     nx = inspection_nx()
     for i in range(3):
         nx.block(1, 1, 1, origin=(3 * i, 0, 0))
@@ -279,7 +305,7 @@ def test_self_overlap_is_examined_on_a_bounded_number_of_solids(monkeypatch):
     (note,) = ok.data["issues"]
     assert note["severity"] == "info" and note["kind"] == "self_intersection"
     assert note["message"].startswith("1 solid bodies were not examined for self-overlap")
-    assert "stops at 2 solids" in note["message"] and "clash: true" in note["message"]
+    assert "stops at 12 faces" in note["message"] and "clash: true" in note["message"]
     forced = run(nx, "nx_check_model", clash=True)
     assert forced.data["issues"] == [] and len(seen) == 5
     assert forced.data["complete"] is True and forced.data["skipped"] == []

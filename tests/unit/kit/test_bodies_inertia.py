@@ -38,6 +38,25 @@ def test_scope_and_owner_bodies_follow_suppression_and_nesting():
     assert bad.value.field == "/scope"
 
 
+def test_nested_partial_component_only_blocks_scopes_that_need_it():
+    nx = fake_nx()
+    nx.tx.checkpoint = lambda *_: None
+    a, b, nested = _assembly(nx)
+    nested.Prototype.IsFullyLoaded = False
+    for check in (
+        lambda: bodies.scope(nx.tx, complete=True),
+        lambda: bodies.of(nx.tx, b, complete=True),
+    ):
+        with pytest.raises(NXError) as error:
+            check()
+        assert error.value.code == "NX_NOT_LOADED"
+        assert error.value.details["components"] == ["B/N"]
+    local = bodies.of(nx.tx, a, complete=True)
+    assert bodies.scope(nx.tx, complete=True, ignore=[b]) == local
+    b.IsSuppressed = True
+    assert bodies.scope(nx.tx, complete=True) == local
+
+
 def test_solids_and_require():
     sheet = Body("s")
     sheet.IsSolidBody = False

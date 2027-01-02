@@ -12,15 +12,18 @@ volume and box, since a hollow part is often intended); it does not run a model 
 Examine Geometry runs on NX's main thread and one body's check cannot be interrupted; its
 time grows faster than the face count (about an hour on a 17,627-face solid, NX 2406).
 By default it examines solids of at most ``kit.bodies.CLASH_FACES`` faces, and per call
-at most ``CLASH_BODIES`` solids, ``CLASH_TOTAL_FACES`` faces and ``CLASH_SECONDS``
-seconds; every solid left out gets an info issue. The void check reads every edge's faces
+at most ``CLASH_TOTAL_FACES`` faces and ``CLASH_SECONDS`` seconds (no solid count: the
+cost follows faces, so a hundred small fasteners are cheap); every solid left out gets an
+info issue. The void check reads every edge's faces
 (slow on very large solids): it skips solids over ``CLASH_FACES`` faces with an info issue
 too. ``clash=True`` examines every solid for both until the call's cost budget is spent.
 Shared prototypes are checked once. ``healthy`` speaks for what was examined only:
 ``complete`` is false when a check left solids out, and ``skipped`` counts them per check
 and reason (``face_limit``: one solid over the face limit; ``call_limit``: the per-call
 solids, faces or seconds; ``budget``: the call's cost budget), so a partial check is
-never read as a clean bill.
+never read as a clean bill. It is false too with a component that is not fully loaded: NX
+shows its display geometry, but its features and solids cannot be checked. Such an
+assembly's summary gives no bounds.
 ``nx_get_model_summary`` pages the feature tree, expressions, sketches and components,
 and gives counts, bounds and health for the overview: feature diagnostics, constraints
 and body consistency, without the self-overlap and void checks.
@@ -41,7 +44,6 @@ from nx_mcp.kit import bodies, deform, expr, measure, parts, positioning, result
 from nx_mcp.kit import features as kfeatures
 
 # Self-overlap (Examine Geometry) per call by default; clash=True lifts these limits.
-CLASH_BODIES = 50  # solids examined
 CLASH_TOTAL_FACES = 10_000  # faces of the examined solids, together
 CLASH_SECONDS = 60.0  # no further solid is examined after this
 CLASH_COST = "minutes to an hour per large solid, NX frozen meanwhile"
@@ -216,9 +218,7 @@ def clashes(tx, solids, *, force: bool = False, skipped=None) -> list[Issue]:
             _skip(skipped, "self_intersection", "face_limit", faces)
             continue
         spent = not force and (
-            examined >= CLASH_BODIES
-            or total + faces > CLASH_TOTAL_FACES
-            or time.monotonic() - started > CLASH_SECONDS
+            total + faces > CLASH_TOTAL_FACES or time.monotonic() - started > CLASH_SECONDS
         )
         if not left and not spent and _budget_spent(tx):
             reason = "budget"
@@ -236,7 +236,7 @@ def clashes(tx, solids, *, force: bool = False, skipped=None) -> list[Issue]:
             why = "the call's time budget was spent"
         else:
             why = (
-                f"the check stops at {CLASH_BODIES} solids, {CLASH_TOTAL_FACES:,} faces or "
+                f"the check stops at {CLASH_TOTAL_FACES:,} faces or "
                 f"{CLASH_SECONDS:g} s per call; pass clash: true to examine them all ({CLASH_COST})"
             )
         issues.append(
@@ -268,8 +268,9 @@ def diagnose(
     clash: Literal["auto", "all", "off"] = "auto",
     find_voids: bool = True,
     skipped: dict | None = None,
-) -> tuple[list[Issue], Counts]:
-    """``(issues, counts)`` of the work part or the whole loaded assembly (solids a check
+) -> tuple[list[Issue], Counts, int]:
+    """``(issues, counts, missing)`` of the work part or the whole loaded assembly;
+    ``missing``: unsuppressed components not fully loaded, so not checked (solids a check
     left out are counted in ``skipped``, ``_skip``, when given). ``clash``:
     self-overlap on solids within the face limit and budgets (auto), on every solid until
     the cost budget is spent (all), or not at all (off); ``find_voids``: sealed voids, on
@@ -277,6 +278,7 @@ def diagnose(
     part = tx.part
     checked = {int(part.Tag): part}
     issues: list[Issue] = []
+    missing = 0
     if scope == "assembly":
         for component, path in parts.components(part):
             tx.checkpoint()
@@ -286,10 +288,22 @@ def diagnose(
                     issues.append(
                         {"severity": "info", "kind": "suppressed_component", "path": path}
                     )
-            elif prototype is None or not hasattr(prototype, "Features"):
-                issues.append({"severity": "warning", "kind": "unloaded_component", "path": path})
-            else:
-                checked.setdefault(int(prototype.Tag), prototype)
+                continue
+            issue = parts.load_issue(component)
+            if issue or prototype is None or not hasattr(prototype, "Features"):
+                missing += 1
+                issues.append(
+                    {
+                        "severity": "warning",
+                        "kind": issue or "unloaded_component",
+                        "path": path,
+                        "message": parts.LOAD_HINT,
+                    }
+                )
+                continue
+            checked.setdefault(int(prototype.Tag), prototype)
+    if missing:
+        tx.warn("NX_UNVERIFIED", f"{missing} component(s) not fully loaded. {parts.LOAD_HINT}")
     features = solids = visited = 0
     examine: list[tuple[Any, str, Any]] = []
     for owner in checked.values():
@@ -380,7 +394,7 @@ def diagnose(
         "features_checked": features,
         "bodies_checked": solids,
     }
-    return issues, counts
+    return issues, counts, missing
 
 
 @tool(
@@ -403,13 +417,14 @@ def nx_check_model(
     """Check feature errors/warnings, suppression, unloaded components, unsolved constraints
     and bodies. Bodies: consistency, self-overlap (pairs: nx_check_interference), sealed
     voids (info: fine if intended). healthy: no errors/warnings in what was checked;
-    complete false: solids skipped. features_checked: navigator features. No update."""
+    complete false: solids skipped or components not fully loaded. features_checked:
+    navigator features. No update."""
     left: dict = {}
-    issues, counts = diagnose(tx, scope, clash="all" if clash else "auto", skipped=left)
+    issues, counts, missing = diagnose(tx, scope, clash="all" if clash else "auto", skipped=left)
     selected, page = result.page(issues, offset, limit)
     return {
         "healthy": counts["errors"] == 0 and counts["warnings"] == 0,
-        "complete": not left,
+        "complete": not left and not missing,
         "skipped": list(left.values()),
         **counts,
         "issues": selected,
@@ -439,13 +454,15 @@ def overview(tx):
     found = list(part.Bodies)
     components = parts.components(part)
     scope = "assembly" if components else "part"
-    boxed = bodies.scope(tx, "assembly") if components else found
-    tx.scale_budget(len(boxed))
+    _, counts, missing = diagnose(tx, scope, clash="off", find_voids=False)
     bounds = None
+    boxed = []
+    if not missing:
+        boxed = bodies.scope(tx, "assembly") if components else found
+        tx.scale_budget(len(boxed))
     if boxed:
         low, high = measure.bounds(tx, boxed)
         bounds = {"min": low, "max": high, "size": [b - a for a, b in zip(low, high, strict=True)]}
-    issues, counts = diagnose(tx, scope, clash="off", find_voids=False)
     return {
         "part": tx.ref(part, kind="part"),
         "modified": bool(part.IsModified),
@@ -460,6 +477,7 @@ def overview(tx):
         "bounds_scope": scope,
         "health": {
             "healthy": counts["errors"] == 0 and counts["warnings"] == 0,
+            **({"complete": not missing} if components else {}),
             "errors": counts["errors"],
             "warnings": counts["warnings"],
             "scope": scope,
@@ -531,8 +549,7 @@ def nx_get_model_summary(
     limit: PageLimit = 20,
 ) -> SummaryData:
     """Summarise the work part: counts, bounds and health, or one page of its features,
-    expressions, sketches or components. An assembly's bounds and health cover its loaded
-    components (bounds_scope, health.scope)."""
+    expressions, sketches or components. Incomplete assembly: no bounds, health.complete false."""
     if section == "overview":
         return {"section": section, **overview(tx)}
     part = tx.part

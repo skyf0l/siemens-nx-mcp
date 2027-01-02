@@ -142,6 +142,19 @@ def test_bounds_of_assembly_occurrences_skip_suppressed():
     assert ok.data["max"] == [10, 10, 10] and len(ok.data["bodies"]) == 1
 
 
+def test_bounds_give_one_box_per_listed_component():
+    nx = inspection_nx()
+    a, b = assembly(nx, ("A", [0, 0, 0, 10, 10, 10]), ("B", [50, 0, 0, 60, 10, 20]))
+    refs = [nx.ref_of(x, "component") for x in (b, a)]
+    ok = run(nx, "nx_measure_bounds", bodies=refs)
+    assert ok.ok, ok
+    boxes = ok.data["objects"]
+    assert [o["object"]["id"] for o in boxes] == refs  # in the listed order
+    assert boxes[0]["min"] == [50, 0, 0] and boxes[0]["max"] == [60, 10, 20]
+    assert boxes[1]["max"] == [10, 10, 10] and ok.data["max"] == [60, 10, 20]
+    assert "objects" not in run(nx, "nx_measure_bounds", scope="assembly").data
+
+
 def test_wall_thickness_samples_inward_rays():
     nx = inspection_nx()
     body = nx.block(20, 10, 5)
