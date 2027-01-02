@@ -36,6 +36,8 @@ NX 2406 findings encoded here:
   (``component_kinds``, ``in_assembly``). A sketch blanked blanks its curves too.
 - ``DeleteSections`` leaves ``DisplaySectioningToggle`` on with no section left (the
   model looks cut by nothing): sectioning is switched off when no active section remains.
+  A section stays on until switched off or deleted and cuts every later picture of the
+  view: ``section_note`` says so in captures.
 - Opening a ``DynamicSectionBuilder`` on an existing section to read it changes nothing.
 - Display snapshots are restored newest first per part (a show restored before the
   hide it followed would hide the object again).
@@ -67,7 +69,7 @@ import uuid
 from collections import Counter
 
 from nx_mcp.core.errors import fail, native
-from nx_mcp.kit import bodies, builders, drawing, geom, measure, parts, readback
+from nx_mcp.kit import bodies, builders, capture, drawing, explode, geom, measure, parts, readback
 
 # Rendering styles by surface name (NXOpen.View.RenderingStyleType members).
 STYLES = {
@@ -123,7 +125,7 @@ COLOR_NAMES = {
 MAX_RECORDS = 10000  # objects (a body counts once) one display change may touch
 PALETTE_SIZE = 216  # entries in a part's colour table
 FACE_ROWS = 20  # differing faces a body's appearance row lists
-FIT_TOL = 0.005  # fitted view centre off the bodies' box centre, x the box diagonal
+FIT_TOL = 0.005  # fitted view centre off the bodies' centre on screen, x their extent
 COLOR_FORMS = (
     "color takes an index 1-216, a basic name (red, green, blue, yellow, cyan, magenta, "
     "orange, white, black, gray), a colour-table name ('Pale Steel', 'Light Gray'), '#RRGGBB' or "
@@ -308,15 +310,33 @@ def expect_camera(got: dict, rotation=None, origin=None, scale=None, check="came
 
 
 def set_camera(tx, view, rotation, origin, scale) -> dict:
-    """Set an explicit camera, update the display and read it back."""
+    """Set an explicit camera, update the display and read it back. The view's front and
+    back clipping planes are set again for the model (:func:`reclip`)."""
     with native(default="NX_ERROR"):
         view.SetRotationTranslationScale(
             builders.matrix(tx, rotation), tx.nx.Point3d(*(float(v) for v in origin)), float(scale)
         )
+        reclip(tx, view)
         view.UpdateDisplay()
     got = camera(tx, view)
     expect_camera(got, rotation, origin, scale)
     return got
+
+
+def reclip(tx, view) -> None:
+    """Set the view's front and back clipping distances again for the shown model (UF
+    ``SetZClip`` status 3, auto); a plane the user switched off stays off.
+
+    NX 2606 measured: a fit sets the clipping distances (about the model's extent from the
+    view origin) and a camera set by rotation, origin and scale keeps them. A camera moved
+    to another place or assembly after a fit on something small cut whole components out
+    of the picture (a mounting plate missing until a fit). Auto-set gives the fitted
+    distances again (the same image) in 0.09 s."""
+    with contextlib.suppress(Exception):  # NX not answering: the view keeps its clipping
+        status, _distances = tx.uf.View.AskZClip(view.Tag)
+        again = [0 if int(s) == 1 else 3 for s in status]  # 1: disabled, 0: leave as is
+        if any(again):
+            tx.uf.View.SetZClip(view.Tag, again, [0.0, 0.0])
 
 
 def orient(tx, view, orientation: str, *, fit: bool) -> None:
@@ -372,12 +392,102 @@ def shown_bodies(tx) -> list:
     return out
 
 
-def fit(tx, view, objects=None) -> dict:
-    """Fit the model view to the shown bodies (or ``objects``: bodies, faces, edges), their
-    box centred: ``{bodies, centre, offset}`` (``offset``: the screen-plane distance left
-    between the viewport centre and the box centre, part units). Datums, sketches and the
-    datum CSYS do not count. With no body shown NX's own fit frames whatever is shown
-    (``{"bodies": 0}``)."""
+def box_corners(low, high) -> list:
+    """The eight corners of an axis-aligned box."""
+    return [[x, y, z] for x in (low[0], high[0]) for y in (low[1], high[1])
+            for z in (low[2], high[2])]  # fmt: skip
+
+
+def seen_points(tx, objects) -> list:
+    """Box corners of ``objects`` (bodies, faces, edges) where the view draws them: those
+    of a component the shown explosion moved are carried to its exploded pose (NX's
+    bounding boxes answer at the assembled pose, ``kit.explode``)."""
+    moved = explode.moves(tx)
+    points: list = []
+    for obj in objects:
+        corners = box_corners(*measure.bounds(tx, [obj]))
+        component = getattr(obj, "OwningComponent", None) if moved else None
+        move = moved.get(int(component.Tag)) if component is not None else None
+        if move is not None:
+            t, r = move
+            corners = [geom.add(geom.matvec(r, p), t) for p in corners]
+        points.extend(corners)
+    return points
+
+
+def seen_centre(rotation, points) -> tuple[list[float], float]:
+    """``(centre, extent)`` of ``points`` as a camera with ``rotation`` sees them: the
+    middle of their range along the screen's right and up axes and in depth (a world
+    point), and the diagonal of that range."""
+    axes = view_axes(rotation)
+    basis = [axes[k] for k in ("right", "up", "view_from")]
+    ranges = []
+    for axis in basis:
+        along = [geom.dot(p, axis) for p in points]
+        ranges.append((min(along), max(along)))
+    middle = [(low + high) / 2.0 for low, high in ranges]
+    centre = [sum(middle[j] * basis[j][i] for j in range(3)) for i in range(3)]
+    return centre, geom.norm([high - low for low, high in ranges])
+
+
+def image_frame(tx, view, width, height) -> tuple[float, float]:
+    """``(width, height)`` of the view, in view units, that a ``width`` x ``height`` image
+    of ``view`` (``kit.capture.studio_png``) shows: the middle of the graphics window at
+    the image's aspect. Studio draws only what the window frames; when it cannot crop
+    (``capture.cover_size`` None) the image is the whole window, letterboxed."""
+    shown_w, shown_h = window_extent(tx, view)
+    if capture.cover_size(shown_w / shown_h, int(width), int(height)) is None:
+        return shown_w, shown_h
+    aspect = float(width) / float(height)
+    return min(shown_w, shown_h * aspect), min(shown_h, shown_w / aspect)
+
+
+def window_extent(tx, view) -> tuple[float, float]:
+    """``(width, height)`` of the model the graphics window shows, in view units. NX's
+    view scale is per window pixel: the same scale shows more on a larger window (another
+    monitor), so a camera kept as origin and scale frames differently there."""
+    with native(default="NX_ERROR"):
+        xmin, xmax, ymin, ymax = tx.uf.View.AskCurrentXyClip(view.Tag)
+    return float(xmax) - float(xmin), float(ymax) - float(ymin)
+
+
+def set_span(tx, view, span: float, size=None) -> dict:
+    """Zoom ``view`` about its centre so the graphics window, or a ``size`` = (width,
+    height) image of it (:func:`image_frame`), covers ``span`` view units across, whatever
+    the window's pixels; returns the camera. The shown width goes as 1/scale; further steps
+    correct the rounding of NX's clip (NX 2606 measured 0.05% between scales)."""
+    if span <= 0:
+        fail("NX_INVALID_ARGUMENT", "span must be positive", field="/span")
+    cam = camera(tx, view)
+    for _ in range(3):
+        shown = (image_frame(tx, view, *size) if size else window_extent(tx, view))[0]
+        if shown <= 0:
+            fail("NX_ERROR", "NX reports an empty view")
+        if abs(shown - span) <= 1e-7 * span:
+            break
+        cam = set_camera(tx, view, cam["rotation"], cam["origin"], cam["scale"] * shown / span)
+    return cam
+
+
+IMAGE_MARGIN = 0.975  # the share of the image a fitted subject spans (NX's own fit: ~2.5%)
+
+
+def fit(tx, view, objects=None, size=None) -> dict:
+    """Fit the model view to the shown bodies (or ``objects``: bodies, faces, edges),
+    centred as the view shows them: ``{bodies, centre, offset}`` (``centre``: the world
+    point at the middle of their extent on screen; ``offset``: the screen-plane distance
+    left between the viewport centre and it, part units). Datums, sketches and the datum
+    CSYS do not count; components a shown explosion moved count where it draws them. With
+    no body shown NX's own fit frames whatever is shown (``{"bodies": 0}``).
+
+    ``size`` ``(width, height)``: frame them for an image of that size (:func:`image_frame`,
+    the middle of the window at the image's aspect) instead of the whole window, so they
+    fill it as NX's fit fills the window, neither cut off nor small.
+
+    NX 2606 measured: NX's fit takes its scale from the bodies' boxes as projected on the
+    screen, with about 2.5% to spare. The middle of the union box is not the middle of
+    that projection (a pin on a plate seen from above its corner: 4 mm off on a 41 mm
+    extent), so centring on it pushed the model past the edge of the picture."""
     shown = list(objects) if objects is not None else shown_bodies(tx)
     with native(default="NX_ERROR"):
         if shown:
@@ -390,16 +500,28 @@ def fit(tx, view, objects=None) -> dict:
         view.UpdateDisplay()
     if not shown:
         return {"bodies": 0}
-    low, high = measure.bounds(tx, shown)
-    centre = [(a + b) / 2.0 for a, b in zip(low, high, strict=True)]
-    tol = FIT_TOL * max(geom.norm([b - a for a, b in zip(low, high, strict=True)]), 1e-9)
     cam = camera(tx, view)
-    # The view origin goes on the box centre: NX may frame more than the bodies, and its
-    # FitToObjects leaves the origin anywhere on the line of sight through the centre.
     rotation = cam["rotation"]
+    points = seen_points(tx, shown)
+    centre, extent = seen_centre(rotation, points)
+    tol = FIT_TOL * max(extent, 1e-9)
+    # The view origin goes on that centre: NX may frame more than the bodies, and its
+    # FitToObjects leaves the origin anywhere on the line of sight through the centre.
     origin = origin_for(rotation, centre)
-    if max(abs(a - b) for a, b in zip(cam["origin"], origin, strict=True)) > tol:
-        cam = set_camera(tx, view, rotation, origin, cam["scale"])
+    scale = cam["scale"]
+    if size is not None:  # the image's frame, not the window's (image_frame)
+        axes = view_axes(rotation)
+        spans = [max(along) - min(along) for along in
+                 ([geom.dot(p, axes[k]) for p in points] for k in ("right", "up"))]  # fmt: skip
+        frame = image_frame(tx, view, *size)
+        ratios = [f / s for f, s in zip(frame, spans, strict=True) if s > 1e-9]
+        if ratios:
+            scale = scale * min(ratios) * IMAGE_MARGIN
+    if (
+        scale != cam["scale"]
+        or max(abs(a - b) for a, b in zip(cam["origin"], origin, strict=True)) > tol
+    ):
+        cam = set_camera(tx, view, rotation, origin, scale)
     offset = centre_offset(cam, centre)
     readback.expect(offset <= tol, "camera.fit_centre", offset=offset, centre=centre)
     return {"bodies": len(shown), "centre": centre, "offset": offset}
@@ -664,13 +786,22 @@ def in_assembly(part, objects) -> list:
     return out
 
 
-def capture_clutter(tx, part) -> list:
-    """Shown finished sketches and datums of ``part`` (none while a sketch is active:
-    hiding is then skipped, the edited sketch stays as it is)."""
+CLUTTER_KINDS = ("sketch", "datum")
+
+
+def capture_clutter(tx, part) -> dict[str, list]:
+    """``{"sketch": [...], "datum": [...]}``: the shown finished sketches and datums of
+    ``part`` and, in an assembly, their occurrences in every component (a picture of an
+    assembly otherwise keeps each component's sketch lines and datum CSYS). Empty while
+    a sketch is active: hiding is then skipped, the edited sketch stays as it is."""
     if getattr(tx.session, "ActiveSketch", None) is not None:
-        return []
-    values = list(getattr(part, "Sketches", []) or []) + datums(part)
-    return [v for v in values if not bool(getattr(v, "IsBlanked", True))]
+        return {kind: [] for kind in CLUTTER_KINDS}
+    own = of_kinds(part, CLUTTER_KINDS)
+    shown, _partial = component_kinds(tx, part, CLUTTER_KINDS)
+    return {
+        kind: [v for v in own[kind] + shown[kind] if not bool(getattr(v, "IsBlanked", True))]
+        for kind in CLUTTER_KINDS
+    }
 
 
 # ---- dynamic sections -----------------------------------------------------------------------
@@ -681,13 +812,16 @@ def sections(part) -> list:
 
 
 def section_state(tx, part, view, section) -> dict:
-    """``{origin, normal, cap, clip, active, name}`` of one section (read through a builder
-    that is never committed)."""
+    """``{origin, normal, cap, cap_color, clip, active, name}`` of one section (read through
+    a builder that is never committed). ``cap_color``: ``body`` when each cut face takes
+    its body's colour, ``single`` when all take the section's one cap colour."""
+    by_body = tx.nx.Display.DynamicSectionTypes.CapColorOption.Body
     with builders.build(tx, part.DynamicSections.CreateSectionBuilder, section, view) as b:
         state = {
             "origin": [float(v) for v in geom.xyz(b.GetOrigin())],
             "normal": [float(v) for v in geom.xyz(b.GetNormal())],
             "cap": bool(b.ShowCap),
+            "cap_color": "body" if b.CapColorOption == by_body else "single",
             "clip": bool(b.ShowClip),
         }
     state["active"] = same(view.ActiveDynamicSection, section)
@@ -695,12 +829,16 @@ def section_state(tx, part, view, section) -> dict:
     return state
 
 
-def write_section(tx, part, view, *, section=None, origin=None, normal=None, cap=None, name=None):
+def write_section(
+    tx, part, view, *, section=None, origin=None, normal=None, cap=None, cap_color=None, name=None
+):
     """Create (``section=None``) or edit a one-plane section and commit it; returns it.
 
     Absolute coordinates; the material on the normal's positive side is cut away. A new
     section is built from ``DynamicSection.Null``: ``CreateSectionBuilder(view)`` edits
-    the view's active section, also one switched off (NX 2406)."""
+    the view's active section, also one switched off (NX 2406). ``cap_color`` ``body``
+    paints each cut face in its body's colour, ``single`` all in the section's one cap
+    colour (NX's default; NX 2606 measured: an assembly's parts then cut to one colour)."""
     types = tx.nx.Display.DynamicSectionTypes
     factory = part.DynamicSections.CreateSectionBuilder
     args = (section if section is not None else tx.nx.Display.DynamicSection.Null, view)
@@ -720,6 +858,10 @@ def write_section(tx, part, view, *, section=None, origin=None, normal=None, cap
             b.SetOrigin(tx.nx.Point3d(*(float(v) for v in origin)))
         if cap is not None:
             b.ShowCap = bool(cap)
+        if cap_color is not None:
+            b.CapColorOption = (
+                types.CapColorOption.Body if cap_color == "body" else types.CapColorOption.Any
+            )
         made = b.commit()
     return made if made is not None else section
 
@@ -731,6 +873,35 @@ def set_sectioning(view, section, enabled: bool) -> None:
         view.DisplaySectioningToggle = True
     elif same(view.ActiveDynamicSection, section):
         view.DisplaySectioningToggle = False
+
+
+def cutting_section(view):
+    """The section that cuts ``view`` now (its active one with sectioning on), else None.
+    NX 2406 can leave sectioning on with no active section: nothing cuts then."""
+    section = getattr(view, "ActiveDynamicSection", None)
+    if section is None or not bool(getattr(view, "DisplaySectioningToggle", False)):
+        return None
+    return section
+
+
+def section_note(tx, view) -> None:
+    """An ``NX_NOTE`` when a section cuts the model ``view`` a picture is rendered from.
+
+    A section stays in the part and keeps cutting the view until it is switched off or
+    deleted (a script that failed half-way leaves it on), so captures say
+    so instead of silently showing the model cut. It is never switched off here: the cut
+    may be wanted. A note only: never fails the call."""
+    with contextlib.suppress(Exception):
+        section = cutting_section(view)
+        if section is None:
+            return
+        ref = tx.ref(section, "section_view")
+        name = f"{ref['name']} ({ref['id']})" if ref.get("name") else ref["id"]
+        tx.warn(
+            "NX_NOTE",
+            f"Section view {name} is on and cuts the model in the image: switch it off with "
+            f"nx_edit_section_view(section={ref['id']}, enabled=false) unless the cut is wanted",
+        )
 
 
 def delete_sections(tx, part, view, targets) -> None:

@@ -1,6 +1,7 @@
 """nx_capture_view: viewport and Studio PNGs, inline image metadata, sheets, cleanup."""
 
 from pathlib import Path
+from types import SimpleNamespace as NS
 
 import pytest
 
@@ -241,11 +242,11 @@ def test_a_capture_that_marks_the_part_modified_says_so():
         return lights
 
     nx.part.Views.CreateLighting = lighting
+    # Hiding the view triad captures inside a scratch mark: its undo clears the flag.
     lit = run(nx, "nx_capture_view", quality="studio", width=320, height=240, lighting=2)
     assert lit.ok and lit.mutation_outcome == "not_applicable"
-    assert lit.data["marks_part_modified"] is True
-    assert [w["code"] for w in lit.warnings] == ["NX_UPDATE_WARNING"]
-    assert "modified" in lit.warnings[0]["message"]
+    assert lit.data["marks_part_modified"] is False and not nx.part.IsModified and not lit.warnings
+    # On a sheet (no triad, no scratch) the lighting change still shows and is reported.
 
 
 def test_a_capture_to_a_path_returns_no_inline_image_unless_asked():
@@ -317,6 +318,19 @@ def test_sketches_and_datums_are_hidden_for_the_capture_and_come_back():
         and shown.data["hidden_datums"] == 0
         and nx.captures[1].blanked == [False, False, True]
     )
+
+
+def test_component_sketches_and_datums_are_hidden_in_an_assembly_capture():
+    from tests.unit.display.test_visibility import assembly_nx
+
+    nx, _asm, comp, comps = assembly_nx()
+    ok = run(nx, "nx_capture_view", part="work")
+    assert ok.ok, ok
+    # One sketch and one datum plane per component occurrence; curves and bodies stay.
+    assert ok.data["hidden_sketches"] == 2 and ok.data["hidden_datums"] == 2
+    shown = [o for c in comps for o in c.occurrences.values()]
+    assert len(shown) == 4 and not any(o.IsBlanked for o in shown)  # put back
+    assert not any(o.IsBlanked for o in [*comp.Sketches, *comp.Datums])  # prototypes untouched
 
 
 def test_nothing_is_hidden_while_a_sketch_is_active():
@@ -507,3 +521,77 @@ def test_a_part_shown_only_for_the_capture_is_fitted():
     assert nx.work_view.fits == 1 and ok.data["camera"]["scale"] == 2.5
     kept = run(nx, "nx_capture_view", part="plate", fit=False)
     assert kept.ok and nx.work_view.fits == 1
+
+
+def test_a_studio_image_of_another_aspect_than_the_window_is_its_middle_and_fitted_for_it():
+    """Studio draws only what the graphics window frames, letterboxed (NX 2606): a square
+    image of a 2:1 window is rendered 800 x 400 and cropped to its middle, and a fit frames
+    the bodies for that square, not for the whole window."""
+    nx = display_nx()
+    nx.block(100, 20, 10)
+    nx.work_view.Tag = 77
+    nx.uf.View = NS(AskCurrentXyClip=lambda tag: [-100, 100, -50, 50])  # 200 x 100
+    ok = run(nx, "nx_capture_view", quality="studio", width=400, height=400, path="s.png",
+             fit=True)  # fmt: skip
+    assert ok.ok, ok.error
+    assert nx.captures[-1].dims == [400, 800]  # height, width: the window's aspect
+    assert files.png_size(root(nx) / "s.png") == (400, 400) and ok.data["resolution"] == [400, 400]
+    camera = ok.data["camera"]
+    corners = [[x, y, z] for x in (0, 100) for y in (0, 20) for z in (0, 10)]
+    spans = [
+        max(along) - min(along)
+        for along in (
+            [sum(a * b for a, b in zip(c, camera[k], strict=True)) for c in corners]
+            for k in ("right", "up")
+        )
+    ]
+    square = 100  # the middle of the 200 x 100 window at the image's 1:1 aspect
+    expected = 2.5 * min(square / s for s in spans) * display.IMAGE_MARGIN
+    assert camera["scale"] == pytest.approx(expected, rel=1e-6)
+
+
+def test_a_section_left_on_is_named_and_not_switched_off():
+    """A section stays in the part and cuts every later capture; the capture names it and
+    how to switch it off, and leaves it on (the cut may be wanted)."""
+    nx = display_nx()
+    made = run(nx, "nx_create_section_view", plane={"origin": [0, 0, 0], "normal": [1, 0, 0]},
+               name="LEFT_ON")  # fmt: skip
+    ref = made.data["section"]["id"]
+    ok = run(nx, "nx_capture_view")
+    assert ok.ok
+    notes = [w["message"] for w in ok.warnings if w["code"] == "NX_NOTE"]
+    assert len(notes) == 1 and f"LEFT_ON ({ref})" in notes[0]
+    assert f"nx_edit_section_view(section={ref}, enabled=false)" in notes[0]
+    assert nx.work_view.DisplaySectioningToggle  # still on
+    run(nx, "nx_edit_section_view", section=ref, enabled=False)
+    off = run(nx, "nx_capture_view")
+    assert off.ok and not off.warnings
+
+
+@pytest.mark.parametrize("window_mm", [300.0, 480.0])
+def test_span_frames_the_same_model_width_on_any_window(window_mm):
+    """NX's scale is per window pixel: on another monitor the same scale framed 1.6 times
+    closer. nx_set_camera span zooms from the model width the window or an image covers;
+    the capture reports what it showed."""
+    nx = display_nx()
+    nx.block(100, 100, 100)
+    view = nx.work_view
+    view.Tag = 77
+
+    def clip(tag):  # the window shows window_mm across at scale 1, aspect 1.8
+        w, h = window_mm / view.Scale, window_mm / 1.8 / view.Scale
+        return [-w / 2, w / 2, -h / 2, h / 2]
+
+    nx.uf.View = NS(AskCurrentXyClip=clip)
+    aimed = run(nx, "nx_set_camera", span=250, image_size=[800, 500])
+    assert aimed.ok, aimed.error
+    assert aimed.data["span"][0] == pytest.approx(250, rel=1e-6)  # the middle at 1.6:1
+    shot = run(nx, "nx_capture_view", quality="studio", width=800, height=500)
+    assert shot.ok and shot.data["span"][0] == pytest.approx(250, rel=1e-6)
+    assert shot.data["span"][1] == pytest.approx(250 / 1.6, rel=1e-6)
+    window = run(nx, "nx_set_camera", span=300)  # the window itself
+    assert window.data["window_span"][0] == pytest.approx(300, rel=1e-6)
+    both = run(nx, "nx_set_camera", span=250, zoom=2)
+    assert both.error["code"] == "NX_INVALID_ARGUMENT" and both.error["field"] == "/span"
+    alone = run(nx, "nx_set_camera", image_size=[800, 500], fit=True)
+    assert alone.error["field"] == "/image_size"

@@ -24,3 +24,10 @@ def _fresh_license_memory():
 def _isolated_workspace(tmp_path_factory, monkeypatch):
     """Never let a developer's NX_MCP_WORKSPACE leak into a test."""
     monkeypatch.setenv("NX_MCP_WORKSPACE", str(tmp_path_factory.mktemp("workspace")))
+
+
+@pytest.fixture(autouse=True)
+def _restore_display(monkeypatch):
+    """Tests pin the switch-back contract (``NX_MCP_RESTORE_DISPLAY=1``); the default (a
+    display switch stays) has its own tests in tests/unit/kit/test_parts_tabs.py."""
+    monkeypatch.setenv("NX_MCP_RESTORE_DISPLAY", "1")

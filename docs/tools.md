@@ -651,7 +651,7 @@ Place a workspace image (.png/.jpg/.bmp) on a face as a decal: logo, hull name, 
 
 **Create section view** · effect `view` · NX 2406: tested; 24 checks in `acceptance/display/sections_switch.json`
 
-Cut the model view with a section plane, {origin, normal} or 'xz'; offset moves it along the normal. The model is unchanged. The normal's side is hidden (hidden_side). Saved with the part until nx_delete_objects (remove_with). One cuts at a time: a new one needs the cutting one switched off (nx_edit_section_view enabled=false), which enabled=true turns back on.
+Cut the model view with a section plane, {origin, normal} or 'xz'; offset moves it along the normal. The model is unchanged. The normal's side is hidden (hidden_side). cap_color body tells an assembly's parts apart on the cut. Saved with the part until nx_delete_objects (remove_with). One cuts at a time: a new one needs the cutting one switched off (nx_edit_section_view enabled=false), which enabled=true turns back on.
 
 | Argument | Type | Default | Notes |
 | --- | --- | --- | --- |
@@ -659,6 +659,7 @@ Cut the model view with a section plane, {origin, normal} or 'xz'; offset moves 
 | `offset` | number or string | optional | Part units, or '10 mm'/'0.5 in' |
 | `name` | string | optional | Object name |
 | `cap` | boolean | `true` |  |
+| `cap_color` | `body` \| `single` | optional | body: each cut face in its body's colour; single: one colour (default) |
 
 ### `nx_delete_decal`
 
@@ -686,7 +687,7 @@ Keep named views of the model in the part. save stores what the window shows (nx
 
 **Edit section view** · effect `view` · NX 2406: tested; 24 checks in `acceptance/display/sections_switch.json`
 
-Move a section plane, switch its cap, or enable/disable it. A plane with only origin or normal keeps the other. offset moves the given or current origin along the normal (relative); with a plane name it is the absolute position, as on create.
+Move a section plane, switch its cap or cap colour, or enable/disable it. A plane with only origin or normal keeps the other. offset moves the given or current origin along the normal (relative); with a plane name it is the absolute position, as on create.
 
 | Argument | Type | Default | Notes |
 | --- | --- | --- | --- |
@@ -695,6 +696,7 @@ Move a section plane, switch its cap, or enable/disable it. A plane with only or
 | `offset` | number or string | optional | Part units, or '10 mm'/'0.5 in' |
 | `enabled` | boolean | optional |  |
 | `cap` | boolean | optional |  |
+| `cap_color` | `body` \| `single` | optional | body: each cut face in its body's colour; single: one colour (default) |
 
 ### `nx_get_appearance`
 
@@ -711,7 +713,7 @@ Read blank state, colour and transparency of objects, one row per object. A body
 
 **Get camera** · effect `read` · NX 2406: tested; 54 checks in `acceptance/display/view_directions.json`
 
-Read a part's view: camera rotation, origin, scale and rendering style, or the shown drawing sheet. Without part, the displayed part's; part X shows X for the read, then the display comes back. origin (view coordinates) is what nx_set_camera takes back; absolute_origin is the model point at the view centre. view is a named view or custom, view_angle the degrees off the nearest.
+Read a part's view: camera rotation, origin, scale and rendering style, or the shown drawing sheet. Without part, the displayed part's; part X shows X, which stays shown. origin (view coordinates) is what nx_set_camera takes back; absolute_origin is the model point at the view centre. view is a named view or custom, view_angle the degrees off the nearest.
 
 No arguments.
 
@@ -812,7 +814,7 @@ Set the colour and/or transparency (0 opaque, 100 clear; bodies and faces only) 
 
 **Set camera: orient, zoom, fit view** · effect `view` · NX 2406: tested; 54 checks in `acceptance/display/view_directions.json`
 
-Orient, pan, zoom or fit a part's model view (part X: shown, then the display comes back); returns restore_id. Direction: orientation, view_from (+up) or rotation, turned about the view centre. scale is absolute, zoom a factor. fit frames the shown bodies centred; zoom only. NX iso looks from (1,-1,1); [-1,-1,1] shows a min-X front.
+Orient, pan, zoom or fit a part's model view (part X: shown, and stays shown); returns restore_id. Direction: orientation, view_from (+up) or rotation, about the view centre. scale absolute, zoom a factor; fit frames shown bodies (fit_to: these), centred. [-1,-1,1] shows a min-X front.
 
 | Argument | Type | Default | Notes |
 | --- | --- | --- | --- |
@@ -826,6 +828,9 @@ Orient, pan, zoom or fit a part's model view (part X: shown, then the display co
 | `fit` | boolean | `false` |  |
 | `center` | Point3 | optional | Absolute point to centre |
 | `style` | `shaded` \| `shaded_with_edges` \| `wireframe` \| `studio` | optional | Stays set |
+| `fit_to` | array[1-200] of Ref | optional |  |
+| `span` | number or string | optional | Model width across the window or image_size |
+| `image_size` | array[2] of integer | optional | [width, height] span is for |
 
 ### `nx_set_highlight`
 

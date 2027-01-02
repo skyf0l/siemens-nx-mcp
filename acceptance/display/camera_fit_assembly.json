@@ -1,0 +1,36 @@
+{
+ "covers": {"nx_set_camera": []},
+ "part": null,
+ "fixture": null,
+ "steps": [
+  {"call": "nx_create_part", "setup": true, "args": {"path": "$run/cfa/cfa_pin.prt", "units": "mm"}},
+  {"call": "nx_create_sketch", "setup": true, "save": "sk", "args": {"part": "cfa_pin", "placement": {"principal": "xy"}}},
+  {"call": "nx_create_sketch_curves", "setup": true, "args": {"sketch": "$sk.data.sketch.id", "curves": [{"type": "circle", "center": [0, 0], "radius": 5}]}},
+  {"call": "nx_finish_sketch", "setup": true, "args": {"sketch": "$sk.data.sketch.id"}},
+  {"call": "nx_create_extrude", "setup": true, "args": {"sketch": "$sk.data.sketch.id", "end": {"type": "distance", "value": 20}}},
+  {"call": "nx_save_part", "setup": true, "args": {"part": "cfa_pin"}},
+  {"call": "nx_create_part", "setup": true, "args": {"path": "$run/cfa/cfa_plate.prt", "units": "mm"}},
+  {"call": "nx_create_sketch", "setup": true, "save": "sk2", "args": {"part": "cfa_plate", "placement": {"principal": "xy"}}},
+  {"call": "nx_create_sketch_curves", "setup": true, "args": {"sketch": "$sk2.data.sketch.id", "curves": [{"type": "rectangle", "corner1": [-15, -15], "corner2": [15, 15]}]}},
+  {"call": "nx_finish_sketch", "setup": true, "args": {"sketch": "$sk2.data.sketch.id"}},
+  {"call": "nx_create_extrude", "setup": true, "args": {"sketch": "$sk2.data.sketch.id", "end": {"type": "distance", "value": 10}}},
+  {"call": "nx_save_part", "setup": true, "args": {"part": "cfa_plate"}},
+  {"call": "nx_create_part", "setup": true, "args": {"path": "$run/cfa/cfa_asm.prt", "units": "mm"}},
+  {"call": "nx_create_component", "setup": true, "save": "PIN", "args": {"part": "cfa_asm", "path": "$run/cfa/cfa_pin.prt", "name": "PIN", "pose": {"translation": [0, 0, 10]}}},
+  {"call": "nx_create_component", "setup": true, "save": "PLATE", "args": {"part": "cfa_asm", "path": "$run/cfa/cfa_plate.prt", "name": "PLATE"}},
+  {"call": "nx_set_camera", "intent": "A pin on a plate from above a corner: the picture's middle is the middle of what is seen, not of the union box (centre [0, 0, 15], which cut the plate off)",
+   "args": {"part": "cfa_asm", "orientation": "isometric", "fit": true},
+   "expect": {"data.fit.bodies": 2, "data.fit.centre": {"close": [-1.666667, 1.666667, 8.333333], "tol": 1e-3},
+              "data.fit.offset": {"close": 0, "tol": 0.01},
+              "data.absolute_origin": {"close": [-1.666667, 1.666667, 8.333333], "tol": 0.01}}},
+  {"call": "nx_create_explosion", "setup": true, "save": "ex", "args": {"part": "cfa_asm", "name": "E1"}},
+  {"call": "nx_edit_explosion", "setup": true, "args": {"part": "cfa_asm", "explosion": "$ex.data.explosion.id", "placements": [
+     {"component": "$PIN.data.component.id", "offset": [0, 0, 60]},
+     {"component": "$PLATE.data.component.id", "offset": [0, 0, -40]}]}},
+  {"call": "nx_set_camera", "intent": "The shown explosion: bodies count where the view draws them (NX's boxes answer assembled)",
+   "args": {"part": "cfa_asm", "orientation": "isometric", "fit": true},
+   "expect": {"data.fit.bodies": 2, "data.fit.centre": {"close": [-1.666667, 1.666667, 18.333333], "tol": 1e-3},
+              "data.fit.offset": {"close": 0, "tol": 0.01}}},
+  {"call": "nx_set_explosion_display", "setup": true, "args": {"part": "cfa_asm"}}
+ ]
+}

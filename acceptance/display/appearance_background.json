@@ -1,0 +1,131 @@
+{
+ "covers": {
+  "nx_set_appearance": []
+ },
+ "fixture": null,
+ "part": "new",
+ "steps": [
+  {
+   "call": "nx_create_part",
+   "setup": true,
+   "args": {
+    "path": "$run/ab_shown.prt",
+    "units": "mm",
+    "display": true
+   }
+  },
+  {
+   "call": "nx_create_primitive",
+   "setup": true,
+   "args": {
+    "part": "ab_shown",
+    "shape": "block",
+    "length": 10,
+    "width": 10,
+    "height": 10
+   }
+  },
+  {
+   "call": "nx_create_part",
+   "setup": true,
+   "args": {
+    "path": "$run/ab_back.prt",
+    "units": "mm"
+   }
+  },
+  {
+   "call": "nx_create_primitive",
+   "setup": true,
+   "save": "blk",
+   "args": {
+    "part": "ab_back",
+    "shape": "block",
+    "length": 5,
+    "width": 5,
+    "height": 5
+   }
+  },
+  {
+   "call": "nx_list_objects",
+   "setup": true,
+   "save": "b",
+   "args": {
+    "part": "ab_back",
+    "kind": "body"
+   }
+  },
+  {
+   "call": "nx_set_appearance",
+   "args": {
+    "part": "ab_back",
+    "objects": [
+     "$b.data.items.0.id"
+    ],
+    "color": "blue",
+    "transparency": 40
+   },
+   "expect": {
+    "mutation_outcome": "committed",
+    "data.count": 1,
+    "data.objects.0.color_name": "blue",
+    "data.objects.0.transparency": 40
+   }
+  },
+  {
+   "call": "nx_get_appearance",
+   "args": {
+    "part": "ab_back",
+    "objects": [
+     "$b.data.items.0.id"
+    ]
+   },
+   "expect": {
+    "data.objects.0.color_name": "blue",
+    "data.objects.0.transparency": 40
+   }
+  },
+  {
+   "call": "nx_save_part",
+   "setup": true,
+   "args": {
+    "part": "ab_back"
+   }
+  },
+  {
+   "call": "nx_close_part",
+   "setup": true,
+   "args": {
+    "part": "ab_back"
+   }
+  },
+  {
+   "call": "nx_open_part",
+   "setup": true,
+   "args": {
+    "path": "$run/ab_back.prt"
+   }
+  },
+  {
+   "call": "nx_list_objects",
+   "setup": true,
+   "save": "b2",
+   "args": {
+    "part": "ab_back",
+    "kind": "body"
+   }
+  },
+  {
+   "call": "nx_get_appearance",
+   "args": {
+    "part": "ab_back",
+    "objects": [
+     "$b2.data.items.0.id"
+    ]
+   },
+   "expect": {
+    "data.objects.0.color_name": "blue",
+    "data.objects.0.transparency": 40
+   }
+  }
+ ]
+}

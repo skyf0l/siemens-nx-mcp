@@ -1,0 +1,105 @@
+{
+ "covers": {
+  "nx_set_camera": [
+   "span"
+  ]
+ },
+ "part": null,
+ "steps": [
+  {
+   "call": "nx_create_part",
+   "setup": true,
+   "args": {
+    "path": "$run/disp_span.prt"
+   }
+  },
+  {
+   "call": "nx_create_primitive",
+   "setup": true,
+   "args": {
+    "length": 100,
+    "width": 60,
+    "height": 40
+   }
+  },
+  {
+   "call": "nx_set_camera",
+   "args": {
+    "view_from": [
+     1,
+     -1,
+     0.6
+    ],
+    "fit": true,
+    "span": 300,
+    "image_size": [
+     800,
+     500
+    ]
+   },
+   "expect": {
+    "data.span.0": {
+     "close": 300,
+     "tol": 0.001
+    },
+    "data.span.1": {
+     "close": 187.5,
+     "tol": 0.001
+    }
+   }
+  },
+  {
+   "call": "nx_capture_view",
+   "args": {
+    "quality": "studio",
+    "width": 800,
+    "height": 500,
+    "path": "$run/disp_span.png",
+    "overwrite": true
+   },
+   "expect": {
+    "data.span.0": {
+     "close": 300,
+     "tol": 0.001
+    },
+    "data.resolution": [
+     800,
+     500
+    ]
+   }
+  },
+  {
+   "call": "nx_set_camera",
+   "args": {
+    "span": 250
+   },
+   "expect": {
+    "data.window_span.0": {
+     "close": 250,
+     "tol": 0.001
+    }
+   }
+  },
+  {
+   "call": "nx_get_camera",
+   "args": {},
+   "expect": {
+    "data.window_span.0": {
+     "close": 250,
+     "tol": 0.001
+    }
+   }
+  },
+  {
+   "call": "nx_set_camera",
+   "args": {
+    "span": 250,
+    "zoom": 2
+   },
+   "expect": {
+    "error.code": "NX_INVALID_ARGUMENT",
+    "error.field": "/span"
+   }
+  }
+ ]
+}

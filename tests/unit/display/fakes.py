@@ -54,6 +54,15 @@ def png(path, size):
     Path(path).write_bytes(_png_bytes(tuple(size)))
 
 
+def bmp(path, size):
+    """A white 24-bit BMP, as NX's Studio capture writes for a ``.bmp`` name."""
+    width, height = size
+    stride = (width * 3 + 3) // 4 * 4
+    header = struct.pack("<2sIHHI", b"BM", 54 + stride * height, 0, 0, 54)
+    info = struct.pack("<IiiHHIIiiII", 40, width, height, 1, 24, 0, stride * height, 0, 0, 0, 0)
+    Path(path).write_bytes(header + info + b"\xff" * (stride * height))
+
+
 @functools.cache
 def _png_bytes(size) -> bytes:
     def chunk(kind, body):
@@ -194,6 +203,7 @@ class Section(Object):
     def __init__(self, name):
         super().__init__(name)
         self.origin, self.normal, self.cap, self.clip = [0.0, 0.0, 0.0], [0.0, 0.0, 1.0], True, True
+        self.cap_color = 1  # CapColorOption.Any: NX's default
 
 
 class SectionBuilder:
@@ -202,6 +212,7 @@ class SectionBuilder:
         state = section or Section("")
         self.origin, self.normal = list(state.origin), list(state.normal)
         self.ShowCap, self.ShowClip, self.name = state.cap, state.clip, state.Name
+        self.CapColorOption = state.cap_color
         self.destroyed = False
 
     def GetOrigin(self):
@@ -226,6 +237,7 @@ class SectionBuilder:
         target.origin = list(self.origin)
         target.normal = self.fake.section_normal or list(self.normal)
         target.cap, target.clip, target.Name = self.ShowCap, self.ShowClip, self.name
+        target.cap_color = self.CapColorOption
         sections = self.fake.part.DynamicSections
         if target not in sections:
             sections.append(target)
@@ -263,7 +275,9 @@ class Capture:
         self.blanked = [bool(o.IsBlanked) for o in getattr(self.fake, "watch", [])]
         self.matrix = self.fake.work_view.Matrix
         self.modified = bool(self.fake.part.IsModified)
-        if self.kind == "studio":
+        if self.kind == "studio" and str(self.NativeFileBrowser).lower().endswith(".bmp"):
+            bmp(self.NativeFileBrowser, (self.dims[1], self.dims[0]))
+        elif self.kind == "studio":
             png(self.NativeFileBrowser, (self.dims[1], self.dims[0]))
         else:
             png(self.FileName, WINDOW)
@@ -331,7 +345,10 @@ def display_nx(units="mm"):
     nx.nx.Display = NS(
         DynamicSection=NS(Null=None),
         DynamicSectionTypes=NS(
-            Type=NS(OnePlane=1), CoordinateSystem=NS(Absolute=1), Clip=NS(Section=1)
+            Type=NS(OnePlane=1),
+            CoordinateSystem=NS(Absolute=1),
+            Clip=NS(Section=1),
+            CapColorOption=NS(Body=0, Any=1),
         ),
     )
     nx.uf.Disp = NS(

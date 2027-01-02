@@ -30,9 +30,12 @@ camera are put back afterwards, so the engineer's view is unchanged and the resu
 and Studio captures in the current style, and a viewport capture in another style, leave
 the part unmodified; ``style=studio`` and ``lighting`` mark it modified although both are
 put back (NX stores them in the part), which ``marks_part_modified`` (true only when this
-capture set the flag; a part modified before stays so) and a warning report.
+capture set the flag; a part modified before stays so) and a warning report. A capture
+of a model view hides the view triad inside an undo scratch, whose undo clears that flag
+again, so there only a sheet capture reports it. Studio renders with 8x anti-aliasing.
 ``hidden_sketches`` and ``hidden_datums`` count the sketches and the datum objects (a
-datum CSYS is its planes, axes and point too) blanked for the capture only. A part that
+datum CSYS is its planes, axes and point too) blanked for the capture only; in an
+assembly they include the occurrences in every component. A part that
 is not displayed is shown for the capture (gate 4s) with its own stored camera, which
 may frame something else: ``fit`` then defaults to true.
 
@@ -41,7 +44,8 @@ opened for the capture only and the part's previous sheet or model view comes ba
 (``kit.drawing.on_sheet``), so no ``nx_activate_drawing_sheet`` is needed first. Without
 ``sheet`` the capture shows what the part displays; when that is the model view of a part
 with drawing sheets, an ``NX_NOTE`` names them, so a capture of the model view is not
-taken for the sheet.
+taken for the sheet. A section view left on cuts the capture: an ``NX_NOTE`` names it and
+how to switch it off (``kit.display.section_note``); it is never switched off here.
 
 Natural forms: ``background`` defaults to ``color`` when ``color`` is given (else white)
 and takes ``black``; ``color`` takes 0..1 or 0..255 components (any above 1: 0..255).
@@ -105,6 +109,9 @@ class CaptureData(TypedDict, total=False):
     hidden_sketches: int
     hidden_datums: int
     sheet: Row
+    # [width, height] of the model the image shows, part units: nx_set_camera span with
+    # image_size takes the width back, the same framing on any NX window
+    span: list[float]
 
 
 def _background(background, color) -> tuple[str, tuple[float, float, float] | None]:
@@ -314,6 +321,7 @@ def nx_capture_view(
     if not on_sheet:
         _sheets_note(tx, part)
         _contour_note(tx, part)
+        display.section_note(tx, part.ModelingViews.WorkView)
     if tx.display.kept:
         tx.display.restore()  # the fitted camera goes back: the engineer's view is unchanged
     if exact and list(size) != [width, height]:
@@ -385,17 +393,26 @@ def _render(tx, part, out, temp, *, on_sheet, fit, aim, quality, style, backdrop
         if aim is not None:
             now = display.camera(tx, view)
             display.set_camera(tx, view, aim, now["origin"], now["scale"])
-        if fit:
-            display.fit(tx, view)
+        sized = exact or quality == "studio"  # the image has its own size (else: the window)
+        if fit:  # an image of its own size is framed for that size (display.image_frame)
+            display.fit(tx, view, size=(width, height) if sized else None)
         out["camera"] = camera_row(display.camera(tx, view))
+        with contextlib.suppress(Exception):  # a report: NX not saying never fails a capture
+            covered = (display.image_frame(tx, view, width, height) if sized
+                       else display.window_extent(tx, view))  # fmt: skip
+            out["span"] = [round(float(v), 6) for v in covered]
         tx.frame = "display_part_absolute"
     chosen = None if style == "current" else style
     out["style"] = style if on_sheet else chosen or out["camera"].get("style") or style
-    hide = display.capture_clutter(tx, part) if hide_sketches and not on_sheet else []
-    sketches = {int(x.Tag) for x in getattr(part, "Sketches", []) or []}
-    out["hidden_sketches"] = sum(1 for x in hide if int(x.Tag) in sketches)
-    out["hidden_datums"] = len(hide) - out["hidden_sketches"]
-    with tx.scratch() if hide else contextlib.nullcontext():
+    clutter = display.capture_clutter(tx, part) if hide_sketches and not on_sheet else {}
+    hide = [obj for group in clutter.values() for obj in group]
+    out["hidden_sketches"] = len(clutter.get("sketch", []))
+    out["hidden_datums"] = len(clutter.get("datum", []))
+    hide_triad = not on_sheet  # the view triad never belongs in a picture
+    with (
+        tx.scratch() if hide or hide_triad else contextlib.nullcontext(),
+        capture.no_triad(part, hide_triad),
+    ):
         try:
             for obj in hide:
                 obj.Blank()

@@ -107,9 +107,7 @@ def _check_solids(tx, entries) -> None:
             f"in the frames): {names}")  # fmt: skip
 
 
-def _corners(low, high) -> list:
-    return [[x, y, z] for x in (low[0], high[0]) for y in (low[1], high[1])
-            for z in (low[2], high[2])]  # fmt: skip
+_corners = display.box_corners
 
 
 def _motion_points(tx, entries) -> list:
@@ -159,7 +157,8 @@ def _fit_motion(tx, view, points) -> None:
 def _clean_view(tx, part, view, hide):
     """Datums, sketches and the WCS hidden for the block (the scratch undo restores the
     blanking too)."""
-    clutter = display.capture_clutter(tx, part) if hide else []
+    found = display.capture_clutter(tx, part) if hide else {}
+    clutter = [obj for group in found.values() for obj in group]
     wcs = getattr(part, "WCS", None) if hide else None
     shown_wcs = False
     try:

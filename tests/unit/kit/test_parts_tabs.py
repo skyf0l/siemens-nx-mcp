@@ -120,6 +120,21 @@ def test_the_guard_leaves_the_engineers_work_component_alone():
     assert nx.session.Parts.Work is component and a in nx.session.Parts
 
 
+def test_by_default_a_display_switch_stays_and_a_work_switch_is_undone(monkeypatch):
+    """NX_MCP_RESTORE_DISPLAY unset: the shown target stays shown (re-showing a large
+    assembly after every call cost seconds); a quiet work part is always undone."""
+    monkeypatch.delenv("NX_MCP_RESTORE_DISPLAY", raising=False)
+    nx, tx, engineer = setup()
+    a = new(nx, "a.prt")
+    sw = switching.Switch(tx, a, "display").enter()
+    assert sw.restore() is None and sw.kept and sw.clean
+    assert nx.session.Parts.Display is a and nx.session.Parts.Work is a
+    b = new(nx, "b.prt")
+    quiet = switching.Switch(tx, b, "work").enter()
+    assert nx.session.Parts.Work is b and quiet.restore() is None and not quiet.kept
+    assert nx.session.Parts.Display is a and nx.session.Parts.Work is a  # work given back
+
+
 def test_a_display_bound_switch_works_in_the_targets_tab_and_gives_the_engineers_back():
     nx, tx, engineer = setup()
     a = new(nx, "a.prt")
@@ -130,3 +145,18 @@ def test_a_display_bound_switch_works_in_the_targets_tab_and_gives_the_engineers
     assert parts.tabs(nx.session.Parts) == [engineer, a]  # a keeps its tab
     again = switching.Switch(tx, a, "display").enter()  # the existing tab is re-activated
     assert parts.tabs(nx.session.Parts) == [a, engineer] and again.restore() is None
+
+
+def test_the_restore_setting_also_comes_from_the_workspace_file(monkeypatch, tmp_path):
+    """No NX restart needed: <workspace>/.nx-mcp/restore-display turns switch-back on
+    (the acceptance runner writes it); the environment variable wins when set."""
+    from types import SimpleNamespace
+
+    monkeypatch.delenv("NX_MCP_RESTORE_DISPLAY", raising=False)
+    tx = SimpleNamespace(workspace=SimpleNamespace(root=tmp_path))
+    assert switching.restores_display(tx) is False
+    (tmp_path / ".nx-mcp").mkdir()
+    (tmp_path / ".nx-mcp" / switching.RESTORE_FILE).write_text("")
+    assert switching.restores_display(tx) is True
+    monkeypatch.setenv("NX_MCP_RESTORE_DISPLAY", "0")
+    assert switching.restores_display(tx) is False

@@ -344,7 +344,7 @@ def test_fit_frames_the_shown_bodies_centred_not_the_origin():
     assert ok.ok, ok.error
     assert nx.work_view.fit_to == [body] and nx.work_view.fits == 1
     assert ok.data["fit"]["bodies"] == 1
-    assert ok.data["fit"]["centre"] == pytest.approx([2595, 0, 0])
+    assert ok.data["fit"]["centre"] == pytest.approx([2595, 0, 0], abs=1e-5)
     assert ok.data["fit"]["offset"] == pytest.approx(0, abs=1e-5)
     assert _screen_offset(ok.data, [2595, 0, 0]) == pytest.approx(0, abs=1e-5)
     assert ok.data["absolute_origin"] == pytest.approx([2595, 0, 0], abs=1e-3)
@@ -361,6 +361,19 @@ def test_a_fit_that_frames_the_origin_too_is_panned_to_the_bodies_centre():
     assert ok.data["view"] == "isometric" and ok.data["scale"] == 2.5
     assert ok.data["fit"]["offset"] == pytest.approx(0, abs=1e-6)
     assert _screen_offset(ok.data, [2595, 0, 0]) == pytest.approx(0, abs=1e-6)
+
+
+def test_fit_to_frames_only_the_given_bodies():
+    nx = display_nx()
+    near = nx.block(10, 10, 10)
+    far = nx.block(10, 10, 10, origin=(900, 0, 0))
+    ok = run(nx, "nx_set_camera", fit_to=[nx.ref_of(far, "body")])
+    assert ok.ok, ok.error
+    assert nx.work_view.fit_to == [far] and ok.data["fit"]["bodies"] == 1
+    assert ok.data["fit"]["centre"] == pytest.approx([905, 5, 5], abs=1e-5)
+    assert near is not far
+    bad = run(nx, "nx_set_camera", fit_to=[nx.ref_of(far, "body")], center=[0, 0, 0])
+    assert bad.error["field"] == "/center"
 
 
 def test_fit_without_bodies_uses_nx_fit():
@@ -449,3 +462,35 @@ def test_center_rules(args, field):
     bad = run(nx, "nx_set_camera", **args)
     assert bad.error["code"] == "NX_INVALID_ARGUMENT" and bad.error["field"] == field
     assert bad.mutation_outcome == "not_started"
+
+
+def test_fit_centres_what_the_view_shows_not_the_union_box():
+    """A pin on a plate seen from above a corner: the middle of the picture is the middle
+    of the bodies as projected, 4 mm below the union box centre on screen (live NX 2606:
+    centring on the box centre cut the plate off at the bottom)."""
+    nx = display_nx()
+    nx.block(30, 30, 10, origin=(-15, -15, 0))
+    nx.block(10, 10, 20, origin=(-5, -5, 10))
+    ok = run(nx, "nx_set_camera", orientation="isometric", fit=True)
+    assert ok.ok, ok.error
+    assert ok.data["fit"]["bodies"] == 2 and ok.data["fit"]["offset"] == pytest.approx(0, abs=1e-6)
+    up = ok.data["up"]
+    seen = sum(a * b for a, b in zip(ok.data["fit"]["centre"], up, strict=True))
+    assert seen == pytest.approx((28.5774 - 12.2474) / 2, abs=1e-3)  # not 12.247 (the box centre)
+    assert _screen_offset(ok.data, [0, 0, 15]) == pytest.approx(4.0825, abs=1e-3)
+
+
+def test_fit_counts_components_where_the_shown_explosion_draws_them(monkeypatch):
+    """NX's bounding boxes answer at the assembled pose: a body of a component the shown
+    explosion moved is framed where the view draws it."""
+    nx = display_nx()
+    plate = nx.block(30, 30, 10, origin=(-15, -15, 0))
+    pin = nx.block(10, 10, 20, origin=(-5, -5, 10))
+    pin.OwningComponent = NS(Tag=77)
+    plate.OwningComponent = NS(Tag=78)
+    lift = ([0.0, 0.0, 60.0], [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]])
+    monkeypatch.setattr(display.explode, "moves", lambda tx: {77: lift})
+    ok = run(nx, "nx_set_camera", orientation="front", fit=True)
+    assert ok.ok, ok.error
+    # Front view: screen up is +z. Plate 0..10, pin 70..90 once lifted: middle 45, not 15.
+    assert ok.data["fit"]["centre"][2] == pytest.approx(45, abs=1e-6)

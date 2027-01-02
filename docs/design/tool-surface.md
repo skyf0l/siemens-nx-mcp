@@ -223,7 +223,7 @@ such a rule does not fit, the limit changes, with the reason.
 | Description first sentence | at most 120 characters | What the tool does in engineer terms, starting with a verb |
 | Whole description | at most 500 characters | Then the non-obvious constraints: preconditions, which reference to reacquire, the gotchas an agent would otherwise learn from a failed call. No units or field docs (fields carry them) and no advertising ("native", "associative" only when it changes behaviour) |
 | Field description | at most 120 characters | Units, frame, range, the field's own gotcha |
-| Tool definition (name + description + input schema) | cap 1,600 characters; cap 3,000 for discriminated unions; the 75th percentile of each kind checked for drift | Checked by `tests/sidecar/test_budget.py` (architecture.md 6) |
+| Tool definition (name + description + input schema) | cap 1,875 characters; cap 3,000 for discriminated unions; the 75th percentile of each kind checked for drift | Checked by `tests/sidecar/test_budget.py` (architecture.md 6) |
 | Panel label / summary | label at most 48 characters; rendered summary at most 60 | Separate fields; the summary is never shown to the model |
 | Examples | one minimal example per tool | Returned by `nx_get_tool_schemas`, not in the listing |
 
@@ -300,7 +300,7 @@ Present in every result, success or error.
 
 | Value | Meaning | References | Agent may |
 |---|---|---|---|
-| `not_applicable` | Nothing in NX changed: tool effect `read`, a `view` call that changes nothing in the session, such as `nx_capture_view` (it writes a PNG to the workspace and puts the view back), or a changing call that found nothing to change and says so with an `NX_NO_EFFECT` warning (no undo-history entry) | preserved | continue |
+| `not_applicable` | Nothing in NX changed: tool effect `read`, a `view` call that changes nothing in the session, such as `nx_capture_view` (it writes a PNG to the workspace and puts the camera, style and lights back; a part shown for the capture stays shown by default), or a changing call that found nothing to change and says so with an `NX_NO_EFFECT` warning (no undo-history entry) | preserved | continue |
 | `committed` | Every change applied and verified | `changes.references` says which survive | continue |
 | `previewed` | Changes applied temporarily and reverted (`nx_preview_changes`) | refs in the preview result are stale | accept or discard the preview |
 | `not_started` | Failed before NX, the session or the workspace changed; also a model call its own argument check refused (no NX error code) after reading NX, once its rollback left the part as it was | preserved | fix and retry |
@@ -354,8 +354,10 @@ What an agent needs:
 - The kernel makes the part current for the call (a model call on a background part
   runs there while the display stays; drawing, capture, camera, explosion and Sheet
   Metal calls work in the part's own tab, also when the part they name is NX's work part
-  without being displayed, e.g. beside the engineer's displayed part) and restores the engineer's tab, work part and
-  application afterwards. A restore NX refused is an `NX_UPDATE_WARNING`; drawing views
+  without being displayed, e.g. beside the engineer's displayed part) and restores the engineer's work part
+  after a model call. A part shown for a call stays the display and work part unless
+  `NX_MCP_RESTORE_DISPLAY=1` gives the engineer's tab, work part and application back
+  (architecture 3.4). A restore NX refused is an `NX_UPDATE_WARNING`; drawing views
   of a part that is not displayed refresh later (`NX_NOTE`).
 - `envelope.part` (1.6) names the part when `part` was given or two or more parts are
   loaded. In `nx_run_batch` and `nx_preview_changes` each step acts on its own part (its

@@ -144,6 +144,8 @@ def load_scenario(path: Path) -> dict:
         raise ScenarioError(f"{path}: a scenario is an object with a 'steps' list")
     if data.get("cleanup", "close") not in CLEANUP:
         raise ScenarioError(f"{path}: 'cleanup' is one of {', '.join(CLEANUP)}")
+    if not isinstance(data.get("restore_display", True), bool):
+        raise ScenarioError(f"{path}: 'restore_display' is true or false")
     covers = data.get("covers")
     if not isinstance(covers, dict) or not all(isinstance(v, list) for v in covers.values()):
         raise ScenarioError(f"{path}: 'covers' maps tool names to variant lists")
@@ -877,6 +879,11 @@ def _public_echo(result: StepResult) -> None:
     _echo(result, public=True)
 
 
+def restore_marker(workspace: Path) -> Path:
+    """``<workspace>/.nx-mcp/restore-display`` (``kit.switching.RESTORE_FILE``)."""
+    return Path(workspace) / ".nx-mcp" / "restore-display"
+
+
 async def run_scenario(
     session, path: Path, *, workspace: Path, run_id: str, build, public: bool = False
 ) -> tuple[dict, dict]:
@@ -898,7 +905,15 @@ async def run_scenario(
         special["$fixture"] = str(target)
     started = utc_now()
     before = await loaded_parts(session)
+    marker = restore_marker(workspace)
     try:
+        # Scenarios pin the switch-back contract (display switches restored) unless they
+        # say "restore_display": false and test the default, a display switch that stays.
+        if data.get("restore_display", True):
+            marker.parent.mkdir(parents=True, exist_ok=True)
+            marker.write_text("acceptance run\n", encoding="utf-8")
+        else:
+            marker.unlink(missing_ok=True)
         steps = await run_steps(
             session,
             data["steps"],
@@ -907,6 +922,7 @@ async def run_scenario(
             echo=_public_echo if public else _echo,
         )
     finally:
+        marker.unlink(missing_ok=True)
         # Keep NX fast: close what the scenario loaded, even when a step failed.
         cleanup = await close_new_parts(
             session, before, data.get("cleanup", "close"), own_dir=run_dir, workspace=workspace

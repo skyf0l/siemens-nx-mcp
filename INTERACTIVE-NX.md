@@ -223,9 +223,10 @@ agent loaded (`NX_PART_BUSY`) unless it insists with `force`.
 Every part the agent shows opens in its **own NX window tab**; the agent never
 replaces the part in your tab.
 
-- While the active tab shows one of **your** parts, the agent never makes its own
-  part active: a part it creates or opens stays loaded in the background, or gets a
-  tab behind yours when the agent asks with `display: true`.
+- While the active tab shows one of **your** parts, creating, opening or activating
+  a part never makes it active (display steps below are the exception): a part it
+  creates or opens stays loaded in the background, or gets a tab behind yours when the
+  agent asks with `display: true`.
 - Otherwise, while the agent has a single part, creating, opening or activating it
   shows its tab. Once two or more agent parts are loaded (several agents, or one
   agent with several parts), the active tab stays active: a new part is only
@@ -234,10 +235,13 @@ replaces the part in your tab.
 
 Model steps work in their part without showing it (NX makes it the work part for the
 step, then your work part comes back). Drawing, capture, camera and Sheet Metal
-steps, and steps that edit an existing sketch, need their part on screen:
-they bring the part's own tab to the front for the step and give your tab and work
-part back when they end, so the agent's tab can show for a moment even while one of
-your parts is on screen. They never leave an agent part in front of yours. A drawing sheet
+steps, and steps that edit an existing sketch, need their part on screen: they bring
+the part's own tab to the front and **leave it there** when they end (the next step
+on that part then starts at once). Showing a large assembly again after every such
+step took seconds to a minute each. If you work in NX while agents run and want your
+tab back after every step, start NX with `NX_MCP_RESTORE_DISPLAY=1` in its environment
+(for example `python scripts/dev_start_nx.py --env NX_MCP_RESTORE_DISPLAY=1`): such
+steps then give your tab and work part back when they end, as before. A drawing sheet
 stays open in its part's tab. Closing a part closes its tab; when it was the active
 tab, the tab you had before comes back. NX's undo list survives all of it.
 
@@ -307,7 +311,9 @@ check once in graphical NX:
    switch to Auto** and **Not now**; try each, and 60 s without an answer.
 7. Pick **Auto** again: NX is usable at once and the next step runs without a
    card.
-8. With one of your parts on screen, let two agents work: your tab stays active,
+8. With one of your parts on screen, let two agents run modelling steps: your tab
+   stays active (a capture, camera, drawing or Sheet Metal step leaves its part's tab
+   in front unless NX runs with `NX_MCP_RESTORE_DISPLAY=1`),
    each agent part appears in **Parts in use**, and **Show part** brings its tab to
    the front.
 

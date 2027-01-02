@@ -41,6 +41,7 @@ from nx_mcp.domains.display.common import (
     targets,
 )
 from nx_mcp.kit import bodies, display, parts, readback
+from nx_mcp.kit import switching as kswitching
 from nx_mcp.kit.result import Row
 
 ColorName = Literal[
@@ -283,6 +284,12 @@ def _appearance_summary(a, say):
 
 @tool(
     effect="view",
+    # Colour is an object attribute stored in its part: NX sets it on a part that is not
+    # displayed (NX 2606, 5 ms; it persists through save and reopen), so the call makes
+    # the owning part the work part quietly and never switches the display: re-showing a
+    # large displayed assembly took seconds per call. Occurrences pin their assembly.
+    target="assembly",
+    switch="work",
     label="Set appearance",
     summary=_appearance_summary,
     keywords=("color", "colour", "transparency", "translucency", "edit object display"),
@@ -308,7 +315,7 @@ def nx_set_appearance(
     spec = _color(color)
     transparency = _percent(transparency)
     with tx.checks():
-        part = display.shown_part(tx, work=True)
+        part = tx.part
         values = targets(tx, objects, expand=True)
         if transparency is not None and any(kind_of(tx, v) not in ("body", "face") for v in values):
             fail(
@@ -498,7 +505,13 @@ def _highlight_notes(tx, part, values) -> bool:
         tx.warn("NX_NOTE", f"{', '.join(hidden[:10])} are hidden (or lie on a hidden body): "
                 "their highlight does not show")  # fmt: skip
     bound = getattr(tx, "bound", None)
-    if getattr(bound, "mode", None) == "display" and getattr(bound, "switched", False):
+    # A display switch stays by default (kit.switching): the part remains shown and its
+    # highlights with it; only NX_MCP_RESTORE_DISPLAY puts the engineer's display back.
+    if (
+        getattr(bound, "mode", None) == "display"
+        and getattr(bound, "switched", False)
+        and kswitching.restores_display(tx)
+    ):
         tx.warn("NX_NOTE", "The part was shown for this call only: its highlights show when "
                 "it is displayed again (nx_activate_part)")  # fmt: skip
         return True

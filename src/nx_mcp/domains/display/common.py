@@ -152,9 +152,10 @@ def display_rows(tx, pairs) -> list[DisplayRow]:
 
 
 def _palette(tx) -> dict:
-    """The displayed part's colour table (``{}`` when NX does not report it)."""
+    """The call's part's colour table, else the displayed part's (``{}`` when NX does not
+    report it)."""
     try:
-        part = tx.session.Parts.Display
+        part = getattr(tx, "part", None) or tx.session.Parts.Display
         return display.palette(part) if part is not None else {}
     except Exception:  # noqa: BLE001 - rows then carry the index alone
         return {}

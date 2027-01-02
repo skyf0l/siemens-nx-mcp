@@ -54,7 +54,7 @@ authenticated loopback bridge. Design of record: `docs/design/architecture.md`
    `scripts/generate_tool_reference.py`, `scripts/generate_budget_table.py`); never edit
    them by hand. Budgets (`tests/sidecar/test_budget.py`) catch bloat, never a rule an
    agent needs: description 500 characters (first sentence 120), field 120, tool
-   definition 1,600 (3,000 for unions).
+   definition 1,875 (3,000 for unions).
 
 ## Agent rules
 

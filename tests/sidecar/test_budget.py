@@ -67,14 +67,18 @@ FULL_MEAN_PER_TOOL = 1_265
 # A tool's own definition (name + description + input schema, no call keys) as one
 # nx_get_tool_schemas entry carries it. Hard caps per tool (1,200/2,500 until 2026-10-13,
 # raised so a rule an agent needs never has to be cut to fit): largest 1,193 plain and
-# 2,421 union on 2026-10-13.
-DEFINITION_CAP, UNION_CAP = 1_600, 3_000
+# 2,421 union on 2026-10-13. nx_set_camera's span and image_size (framing by model width:
+# NX's scale is per window pixel, so the same scale framed 1.6 times closer on another
+# monitor) took it, with fit_to, to 1,823; the plain cap about 3% above that.
+DEFINITION_CAP, UNION_CAP = 1_875, 3_000
 # Drift: the 75th percentile per kind (a median over all tools moved with the share of
 # unions, not with verbose writing). 2026-10-13: plain 866 (121 tools), union 1,657.5 (55
 # tools), after the cuts (884 and 1,721 before); caps about 12% above. After the two
 # 2026-10-13 build rounds (explicit descriptions for 90 new tools): plain 965 (174 tools),
-# union 1,711 (87 tools); the plain cap follows at about 9% above.
-PLAIN_P75, UNION_P75 = 1_050, 1_860
+# union 1,711 (87 tools); the plain cap follows at about 9% above. nx_edit_section_view
+# gained ``cap_color`` (an assembly's parts cut to one colour) and moved past the 75th
+# percentile: plain 1,069.5 (235 tools), cap 1,075.
+PLAIN_P75, UNION_P75 = 1_075, 1_860
 
 # -- Per discovery call ------------------------------------------------------------------
 # nx_find_tools over FIND_QUERIES: each row and the fixed part (wrapper, call_with,

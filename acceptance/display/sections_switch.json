@@ -114,6 +114,22 @@
    }
   },
   {
+   "call": "nx_capture_view",
+   "args": {
+    "path": "$run/sections_switch_cut.png"
+   },
+   "intent": "Acceptance: a section left on is named in the capture, not switched off (live: later pictures were cut without a word)",
+   "expect": {
+    "ok": true,
+    "warnings": {
+     "count": 1
+    },
+    "warnings.0.message": {
+     "matches": "(?i)^Section view CUT_A \\(sv:\\d+\\) is on and cuts the model.*nx_edit_section_view\\(section=sv:\\d+, enabled=false\\)"
+    }
+   }
+  },
+  {
    "call": "nx_list_objects",
    "args": {
     "kind": "section_view"
@@ -162,6 +178,18 @@
     "data.items": {
      "count": 0
     },
+    "warnings": {
+     "count": 0
+    }
+   }
+  },
+  {
+   "call": "nx_capture_view",
+   "args": {
+    "path": "$run/sections_switch_none.png"
+   },
+   "expect": {
+    "ok": true,
     "warnings": {
      "count": 0
     }

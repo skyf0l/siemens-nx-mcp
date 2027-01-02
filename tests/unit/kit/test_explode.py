@@ -50,3 +50,30 @@ def test_assembled_note_names_the_explosion():
     note = explode.assembled_note(_Tx())
     assert "EXPLODED" in note and "assembled (unexploded)" in note
     assert explode.assembled_note(_Tx(shown_tag=0)) is None
+
+
+def test_moves_carry_assembled_points_to_where_the_view_draws_them(monkeypatch):
+    identity = [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]]
+
+    def node(tag, at, children=()):
+        component = NS(
+            Tag=tag, Name=f"C{tag}", IsSuppressed=False, GetPosition=lambda: (at[0], identity)
+        )
+        return NS(
+            GetComponent=lambda: component,
+            GetChildren=lambda: list(children),
+            GetPosition=lambda: (at[1], identity),
+        )
+
+    moved = node(7, ([0.0, 0.0, 10.0], [0.0, 0.0, 70.0]))
+    still = node(8, ([5.0, 0.0, 0.0], [5.0, 0.0, 0.0]))
+    explosion = NS(RootComponent=NS(GetChildren=lambda: [moved, still]))
+    monkeypatch.setattr(explode, "shown", lambda tx: explosion)
+    monkeypatch.setattr(explode.kinematics.geom, "xyz", lambda p: list(p))
+    monkeypatch.setattr(explode.kinematics.geom, "rows", lambda m: m)
+    out = explode.moves(None)
+    assert list(out) == [7]  # the component left where it is assembled has no move
+    t, r = out[7]
+    assert t == [0.0, 0.0, 60.0] and r == identity
+    monkeypatch.setattr(explode, "shown", lambda tx: None)
+    assert explode.moves(None) == {}

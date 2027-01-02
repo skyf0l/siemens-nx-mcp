@@ -3,6 +3,7 @@ the assembled ones.
 
     ex = explode.shown(tx)            # Explosion shown in the work view of the work part, or None
     text = explode.assembled_note(tx) # the note to warn while one is shown, else None
+    moved = explode.moves(tx)         # {component tag: (t, r)}: assembled point -> drawn point
 
 NX 2406 findings encoded here:
 
@@ -20,7 +21,8 @@ from __future__ import annotations
 
 import contextlib
 
-from nx_mcp.kit import drawing, parts
+from nx_mcp.kit import drawing, kinematics, parts
+from nx_mcp.kit import pose as kpose
 
 NOTE = (
     "Explosion {name} is displayed: positions here are the assembled (unexploded) ones, "
@@ -57,3 +59,36 @@ def assembled_note(tx) -> str | None:
     if explosion is None:
         return None
     return NOTE.format(name=str(getattr(explosion, "Name", "") or "?"))
+
+
+def tree(explosion) -> dict:
+    """``{tag: (exploded child, component, names, hidden)}`` depth first."""
+    out = {}
+
+    def walk(parent, names, hidden):
+        for child in parent.GetChildren():
+            component = child.GetComponent()
+            path = [*names, str(component.Name)]
+            gone = hidden or bool(component.IsSuppressed)
+            out[int(component.Tag)] = (child, component, path, gone)
+            walk(child, path, gone)
+
+    walk(explosion.RootComponent, [], False)
+    return out
+
+
+def moves(tx) -> dict:
+    """``{component tag: (t, r)}`` for each component the shown explosion draws away from
+    its assembled pose: ``r p + t`` carries an assembled point of that component to where
+    the view shows it. Empty without a shown explosion. Geometry queries answer at the
+    assembled pose (above), so what frames the picture on screen moves its points with
+    this."""
+    explosion = shown(tx)
+    if explosion is None:
+        return {}
+    out = {}
+    for tag, (child, component, _names, _hidden) in tree(explosion).items():
+        drawn, assembled = kinematics.pose(child), kinematics.pose(component)
+        if not kpose.close(drawn, assembled, 1e-9):
+            out[tag] = kpose.compose(drawn, kpose.inverse(assembled))
+    return out
