@@ -4642,7 +4642,7 @@ Rename an object of the work part (feature, body, face, edge, sketch, component,
 
 **Set presence** · effect `read` · NX 2406: untested (refused in production)
 
-Tell the other agents in this NX who you are and what you do for some minutes; done=true ends it. They see it in nx_get_status agents, and their changing calls get NX_RESERVED meanwhile (advisory: nothing is refused).
+Tell the other agents in this NX who you are and what you do, until minutes pass or done=true. They see it in nx_get_status agents; their changing calls get NX_RESERVED meanwhile but still run.
 
 | Argument | Type | Default | Notes |
 | --- | --- | --- | --- |
@@ -4650,6 +4650,7 @@ Tell the other agents in this NX who you are and what you do for some minutes; d
 | `task` | string | optional | What you do in NX now |
 | `minutes` | integer | `60` |  |
 | `done` | boolean | `false` |  |
+| `script_owner` | string | optional | Exact --owner of your scripts: this raises no NX_RESERVED for them |
 
 ### `nx_undo_operation`
 

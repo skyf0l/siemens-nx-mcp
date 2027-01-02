@@ -18,7 +18,7 @@ class PresenceData(TypedDict, total=False):
     label: str
     task: str | None
     until: str | None  # local time the announcement ends; None after done
-    others: list[dict]  # the other callers seen in the last 30 minutes (nx_get_status agents)
+    others: list[dict]  # callers seen in the last 30 minutes or announced (nx_get_status agents)
 
 
 @tool(
@@ -44,10 +44,16 @@ def nx_set_presence(
     task: Annotated[str, Text(120), Doc("What you do in NX now")] | None = None,
     minutes: Annotated[int, Range(ge=1, le=presence.MAX_MINUTES)] = 60,
     done: bool = False,
+    script_owner: Annotated[
+        str,
+        Text(48, pattern=r"^[A-Za-z0-9_.-]+$"),
+        Doc("Exact --owner of your scripts: this raises no NX_RESERVED for them"),
+    ]
+    | None = None,
 ) -> PresenceData:
-    """Tell the other agents in this NX who you are and what you do for some minutes;
-    done=true ends it. They see it in nx_get_status agents, and their changing calls get
-    NX_RESERVED meanwhile (advisory: nothing is refused)."""
+    """Tell the other agents in this NX who you are and what you do, until minutes pass or
+    done=true. They see it in nx_get_status agents; their changing calls get NX_RESERVED
+    meanwhile but still run."""
     caller = (getattr(tx, "caller", None) or {}).get("id")
     if not caller:
         fail(
@@ -61,7 +67,9 @@ def nx_set_presence(
         presence.announce(root, pid, caller, label=label, task=None, minutes=1)
         presence.clear(root, pid, caller)
     else:
-        presence.announce(root, pid, caller, label=label, task=task, minutes=minutes)
+        presence.announce(
+            root, pid, caller, label=label, task=task, minutes=minutes, script_owner=script_owner
+        )
     mine = next((r for r in presence.rows(root, me=caller, pid=pid) if r["self"]), {})
     others = [r for r in presence.rows(root, me=caller, pid=pid) if not r["self"]]
     tx.outcome = "not_applicable"

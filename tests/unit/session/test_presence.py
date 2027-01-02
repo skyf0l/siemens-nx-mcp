@@ -74,6 +74,37 @@ def test_set_presence_and_the_reserved_warning_on_another_callers_change(nx, roo
     assert not [w for w in after.warnings if w["code"] == "NX_RESERVED"]
 
 
+def test_only_the_linked_script_ignores_its_own_announcement(nx, root):
+    me = {"id": "sc-design.1"}
+    ok = call(nx, tools.nx_set_presence, label="Design", script_owner="build-a", caller=me)
+    assert ok.ok, ok
+    linked = {"id": "dev-build-a.1"}
+    own = call(nx, part_tools.nx_create_part, path="pres/own.prt", caller=linked)
+    assert own.ok and not any(w["code"] == "NX_RESERVED" for w in own.warnings)
+    other = call(
+        nx, part_tools.nx_create_part, path="pres/other.prt", caller={"id": "dev-build-ab.1"}
+    )
+    assert any(w["code"] == "NX_RESERVED" for w in other.warnings)
+    call(nx, tools.nx_set_presence, label="Other", caller={"id": "sc-review.1"})
+    conflict = call(nx, part_tools.nx_create_part, path="pres/conflict.prt", caller=linked)
+    assert any(w["code"] == "NX_RESERVED" and "Other" in w["message"] for w in conflict.warnings)
+
+
+def test_long_announcement_keeps_its_link_until_release(tmp_path):
+    presence.announce(
+        tmp_path, 77, "sc-a.1", label="A", task="t", minutes=90, script_owner="build", at=100
+    )
+    presence.started(tmp_path, 77, "dev-build.1", tool="nx_list_parts", at=3900)
+    assert presence.reservation(tmp_path, "dev-build.1", pid=77, now=3901) is None
+    assert presence.reservation(tmp_path, "dev-other.1", pid=77, now=3901)["label"] == "A"
+    row = next(r for r in presence.rows(tmp_path, pid=77, now=3901) if r["caller"] == "sc-a.1")
+    assert row["task"] == "t" and row["script_owner"] == "build"  # listed past 30 minutes
+    presence.clear(tmp_path, 77, "sc-a.1", at=3902)
+    assert presence.reservation(tmp_path, "dev-other.1", pid=77, now=3903) is None
+    presence.announce(tmp_path, 77, "sc-a.1", label="A", task="other", minutes=5, at=3910)
+    assert presence.reservation(tmp_path, "dev-build.1", pid=77, now=3911)
+
+
 def test_set_presence_needs_a_caller_identity(nx):
     anonymous = call(nx, tools.nx_set_presence, label="who")
     assert anonymous.error["code"] == "NX_UNSUPPORTED_OPTION"

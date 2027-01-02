@@ -84,7 +84,7 @@ from pathlib import Path
 from typing import Any
 
 from nx_mcp.acceptance import expect as expectations
-from nx_mcp.core import catalogue
+from nx_mcp.core import catalogue, presence
 from nx_mcp.core import evidence as core_evidence
 from nx_mcp.workspace import default_workspace
 
@@ -788,8 +788,7 @@ def caller_id(owner: str) -> str:
     """The caller id the sidecar of ``owner``'s runs presents to NX (``core/busy.py``):
     the same for every ``run`` and ``call`` with that ``--owner``, so the parts one call
     created are the owner's own in the next."""
-    slug = re.sub(r"[^A-Za-z0-9_.-]", "", owner)[:48] or "anonymous"
-    return "dev-" + slug
+    return presence.script_caller(owner)
 
 
 def descriptor_path() -> Path | None:
