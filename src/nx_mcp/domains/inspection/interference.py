@@ -6,7 +6,9 @@ bounding-box broad phase skips pairs whose boxes are farther apart than the clea
 without native work, so ``max_pairs`` limits only the native checks; the result reports
 how many pairs it skipped that way (``skipped_pairs``, ``counts.skipped`` and
 ``skipped_reason``). ``counts`` classifies the natively checked pairs only: a skipped
-pair is never counted as ``clear``. A pair at zero distance runs NX's
+pair is never counted as ``clear``. Pairs inside one selected object are out of scope,
+not skipped: ``excluded_internal_pairs`` counts them (``include_internal`` checks them).
+A pair at zero distance runs NX's
 solid interference, whose temporary interference bodies give the overlap volume and
 are always rolled back: one ``tx.scratch`` for up to ``SCRATCH_PAIRS`` touching pairs,
 opened at the first one (``_Scratch``), never one per pair. A pair of the same two
@@ -108,6 +110,8 @@ class _InterferenceData(TypedDict):
 
 
 class InterferenceData(_InterferenceData, total=False):
+    # Within selected objects, out of scope (not part of pair_count or skipped_pairs).
+    excluded_internal_pairs: int
     skipped_reason: str  # why skipped pairs were not checked (with skipped_pairs > 0)
     # Bodies touching none of the other checked bodies (no contact or penetration): a
     # floating part when the whole assembly is checked. First MAX_ISOLATED; count: all.
@@ -115,8 +119,15 @@ class InterferenceData(_InterferenceData, total=False):
     isolated_count: int
 
 
-def _envelope_gap(a, b):
-    return math.sqrt(sum(max(a[i] - b[i + 3], b[i] - a[i + 3], 0.0) ** 2 for i in range(3)))
+def _envelope_gap(a, b, limit=math.inf):
+    """Box distance. Stop once any axis proves the gap exceeds the limit."""
+    squared = 0.0
+    for i in range(3):
+        gap = max(a[i] - b[i + 3], b[i] - a[i + 3], 0.0)
+        if gap > limit:
+            return gap
+        squared += gap * gap
+    return math.sqrt(squared)
 
 
 @contextlib.contextmanager
@@ -322,7 +333,7 @@ REUSE = True  # development switch: False checks every pair natively (comparison
 
 def analyze(
     tx, found, pairs, *, clearance, max_pairs, include_clear, include_contact, sheets=(),
-    check_all=CHECK_ALL, isolated_among=None,
+    check_all=CHECK_ALL, isolated_among=None, excluded_internal_pairs=None,
 ):  # fmt: skip
     """Classify body pairs: penetration, contact, below_clearance or clear.
     ``isolated_among``: body tags isolated is reported for (default: every paired body)."""
@@ -331,22 +342,42 @@ def analyze(
         boxes = {
             int(b.Tag): [float(v) for v in tx.uf.ModlGeneral.AskBoundingBox(b.Tag)] for b in found
         }
-    checked = [
-        (a, b)
-        for a, b in pairs
-        if include_clear
-        or _envelope_gap(boxes[int(a.Tag)], boxes[int(b.Tag)]) <= clearance + CONTACT
-    ]
-    skipped = len(pairs) - len(checked)
+    # Stream the broad phase. A 3,000-body assembly has 4.5 million potential
+    # pairs even if only a few hundred need a native check.
+    checked = []
+    pair_count = native_count = 0
+    limit = clearance + CONTACT
+    for a, b in pairs:
+        pair_count += 1
+        if pair_count % 65536 == 0:
+            tx.checkpoint()
+        if include_clear or _envelope_gap(boxes[int(a.Tag)], boxes[int(b.Tag)], limit) <= limit:
+            native_count += 1
+            if native_count <= max_pairs:
+                checked.append((a, b))
+    if excluded_internal_pairs is not None:
+        selected = len(found) if isolated_among is None else len(isolated_among)
+        expected = math.comb(selected, 2) + selected * (len(found) - selected)
+        if pair_count + excluded_internal_pairs != expected:
+            fail(
+                "NX_INCOMPLETE_RESULT",
+                "The body pairs do not cover the requested interference scope",
+                details={
+                    "pairs": pair_count,
+                    "excluded_internal_pairs": excluded_internal_pairs,
+                    "expected_with_internal": expected,
+                },
+            )
+    skipped = pair_count - native_count
     box_seconds = time.perf_counter() - at
-    if len(checked) > max_pairs:
+    if native_count > max_pairs:
         fail(
             "NX_TOO_MANY_OBJECTS",
-            f"{len(checked)} of {len(pairs)} body pairs need a native check, more than "
+            f"{native_count} of {pair_count} body pairs need a native check, more than "
             f"max_pairs={max_pairs}; no pair was checked",
             field="/max_pairs",
             hint=f"Select smaller groups or raise max_pairs (at most {MAX_PAIRS})",
-            details={"pairs": len(pairs), "native_pairs": len(checked), "max_pairs": max_pairs},
+            details={"pairs": pair_count, "native_pairs": native_count, "max_pairs": max_pairs},
         )
     # Skipped pairs are not counted as clear: only a native check classifies a pair.
     # unclassified joins counts only when a pair is (rare: see the module notes)
@@ -403,7 +434,7 @@ def analyze(
         "pairs": reports,
         "counts": counts,
         "bodies": len(found),
-        "pair_count": len(pairs),
+        "pair_count": pair_count,
         "checked_pairs": len(checked),
         "reused_pairs": same.reused,
         "skipped_pairs": skipped,
@@ -416,14 +447,19 @@ def analyze(
             "scratch": round(scratch.seconds, 3),
         },
     }
+    if excluded_internal_pairs is not None:
+        out["excluded_internal_pairs"] = excluded_internal_pairs
     if skipped:
         out["skipped_reason"] = SKIPPED_REASON.format(clearance=clearance, how=check_all)
     if counts.get("unclassified"):
         tx.warn("NX_UNVERIFIED", UNCLASSIFIED.format(n=counts["unclassified"]))
-    paired = {int(x.Tag) for pair in pairs for x in pair}  # bodies that were in some pair
-    if isolated_among is not None:
-        paired &= set(isolated_among)
-    alone = [b for b in found if int(b.Tag) in paired and int(b.Tag) not in touching]
+    # _groups only returns nonempty comparisons. Every selected body
+    # participates, while unchanged bodies never count as isolated.
+    alone = [
+        b
+        for b in found
+        if (isolated_among is None or int(b.Tag) in isolated_among) and int(b.Tag) not in touching
+    ]
     if alone:
         out["isolated"] = [row(b) for b in alone[:MAX_ISOLATED]]
         out["isolated_count"] = len(alone)
@@ -434,9 +470,31 @@ def _is_sheet(body) -> bool:
     return not getattr(body, "IsSolidBody", False)
 
 
-def _groups(tx, objects, rest=False):
-    """``(bodies, pairs, sheets)``: body groups per reference, or every solid body of the
-    work part and its loaded components (sheet bodies skipped and returned as rows).
+def _selected_pairs(found, groups):
+    """``(pairs, excluded)``: the distinct pairs across groups (lazy: a large assembly has
+    millions) and how many pairs inside a group are left out. No groups: every pair."""
+    if not groups:
+        return itertools.combinations(found, 2), 0
+    cross = itertools.chain.from_iterable(
+        itertools.product(a, b) for a, b in itertools.combinations(groups, 2)
+    )
+    if sum(map(len, groups)) == len(found):
+        return cross, sum(math.comb(len(g), 2) for g in groups)
+    # Overlapping selections (e.g. a subassembly and its child) can name
+    # the same pair more than once. Keep its first orientation and order.
+    unique = {}
+    for a, b in cross:
+        i, j = int(a.Tag), int(b.Tag)
+        if i != j:
+            unique.setdefault((min(i, j), max(i, j)), (a, b))
+    return unique.values(), math.comb(len(found), 2) - len(unique)
+
+
+def _groups(tx, objects, rest=False, include_internal=False):
+    """``(bodies, pairs, sheets, chosen, excluded)``: a body group per reference, or every
+    solid body of the work part and its loaded components (sheet bodies skipped and returned as
+    rows). Pairs inside a group are left out and counted in ``excluded`` unless
+    ``include_internal`` or the group is the only one without ``rest``.
     ``rest``: the objects against each other and against every other solid of the
     assembly, never the rest against itself (after changing a few parts). ``chosen``:
     with ``rest``, the tags of the objects' bodies (isolated is reported among them only),
@@ -461,7 +519,7 @@ def _groups(tx, objects, rest=False):
                 field="/objects",
                 details={"sheet_bodies": sheets[:20]},
             )
-        groups = [[b] for b in found]
+        groups = []
     else:
         groups = []
         for i, ref in enumerate(objects):
@@ -481,34 +539,31 @@ def _groups(tx, objects, rest=False):
                 )
             groups.append(group)
         found = list({int(b.Tag): b for g in groups for b in g}.values())
-        if len(groups) == 1 and not rest:  # one object (a subassembly, a part): inside it
-            groups = [[b] for b in found]
-    pairs, seen = [], set()
-
-    def add(first, second):
-        for a in first:
-            for b in second:
-                key = tuple(sorted((int(a.Tag), int(b.Tag))))
-                if key[0] != key[1] and key not in seen:
-                    seen.add(key)
-                    pairs.append((a, b))
-
-    for first, second in itertools.combinations(groups, 2):
-        add(first, second)
+        if include_internal or (len(groups) == 1 and not rest):
+            groups = []
+    pairs, excluded = _selected_pairs(found, groups)
     if rest:
         chosen = {int(b.Tag) for b in found}
         everything = kbodies.scope(tx, "assembly", complete=True)
         others = [b for b in everything if not _is_sheet(b) and int(b.Tag) not in chosen]
         sheets = [tx.ref(b, kind="body") for b in everything if _is_sheet(b)]
-        add(found, others)
+        pairs = itertools.chain(pairs, itertools.product(found, others))
         found = found + others
-    if not pairs:
+    if len(found) < 2:
         fail(
             "NX_INVALID_ARGUMENT",
             "The objects resolve to one solid body only; interference needs two",
             field="/objects",
         )
-    return found, pairs, sheets, chosen
+    if excluded and excluded == math.comb(len(found), 2):
+        fail(
+            "NX_INVALID_ARGUMENT",
+            "All solids are inside the selected object, leaving no other solids to check",
+            field="/against_rest",
+            hint="Set include_internal=true to check the solids inside the selected object",
+            details={"excluded_internal_pairs": excluded},
+        )
+    return found, pairs, sheets, chosen, excluded
 
 
 @tool(
@@ -542,18 +597,21 @@ def nx_check_interference(
     max_pairs: MaxPairs = DEFAULT_PAIRS,
     include_clear: bool = False,
     include_contact: bool = True,
-    against_rest: Annotated[bool, Doc("Objects vs all other solids only")] = False,
+    against_rest: Annotated[
+        bool, Doc("Also compare selected objects to every other solid")
+    ] = False,
+    include_internal: Annotated[bool, Doc("Also check pairs within each selected object")] = False,
 ) -> InterferenceData:
-    """Check interference and clearance between solid bodies. No objects: every solid of the
-    work part and loaded components (sheets skipped); one object: the bodies inside it;
-    several: each against the others. isolated: bodies touching none of the others.
-    contact: touching, no overlap volume; penetration: overlap volume over 0. Pair points
-    are closest points."""
+    """Check interference and clearance between solid bodies. No objects: all solids (fully
+    loaded, sheets skipped). One object alone: inside it. Several or against_rest: between
+    objects, excluded_internal_pairs counts omitted internal pairs. isolated: touches none
+    checked. contact: touching, penetration: positive overlap volume. Pair points are closest
+    points."""
     common.note_exploded(tx)
     clearance = float(clearance)  # the kernel converted the quantity to part units
     if clearance < 0:
         fail("NX_INVALID_ARGUMENT", "clearance must not be negative", field="/clearance")
-    found, pairs, sheets, chosen = _groups(tx, objects, against_rest)
+    found, pairs, sheets, chosen, excluded = _groups(tx, objects, against_rest, include_internal)
     return analyze(
         tx,
         found,
@@ -564,6 +622,7 @@ def nx_check_interference(
         include_contact=include_contact,
         sheets=sheets,
         isolated_among=chosen,
+        excluded_internal_pairs=excluded,
     )
 
 
@@ -582,6 +641,7 @@ class _ReportRequired(TypedDict):
 
 
 class ReportData(_ReportRequired, total=False):
+    excluded_internal_pairs: int
     skipped_reason: str
 
 
@@ -729,9 +789,13 @@ def _summary_html(checks) -> str:
         "<table><tr><th>Pair</th><th>Classification</th><th>Distance</th>"
         f"<th>Overlap volume</th></tr>{''.join(rows)}</table>"
         if rows
-        else "<p>No pair is in contact, penetrating or below the clearance.</p>"
+        else "<p>No checked pair is in contact, penetrating or below the clearance.</p>"
     )
     note = f"<p>{esc(checks['skipped_reason'])}</p>" if checks.get("skipped_reason") else ""
+    if checks.get("excluded_internal_pairs"):
+        note += (
+            f"<p>Pairs inside selected objects left out: {checks['excluded_internal_pairs']}.</p>"
+        )
     return f"<h2>Counts</h2><table>{counts}</table><h2>Pairs</h2>{table}{note}"
 
 
@@ -782,6 +846,7 @@ def nx_export_inspection_report(
     section_planes: Annotated[list[PlaneByNormal], Items(1, 6)] | None = None,
     capture: bool = True,
     include_clear: Annotated[bool, Doc("Check and list clear pairs too")] = False,
+    include_internal: Annotated[bool, Doc("Also check pairs within each selected object")] = False,
 ) -> ReportData:
     """Write a .zip of interference and clearance results (index.html, report.json, PNG
     captures, SHA-256 manifest). The result repeats its pair table. No objects: every solid,
@@ -798,7 +863,9 @@ def nx_export_inspection_report(
             geom.unit(plane["normal"], f"/section_planes/{i}/normal")
         if clearance < 0:
             fail("NX_INVALID_ARGUMENT", "clearance must not be negative", field="/clearance")
-        found, pairs, sheets, _chosen = _groups(tx, objects)
+        found, pairs, sheets, _chosen, excluded = _groups(
+            tx, objects, include_internal=include_internal
+        )
         checks = analyze(
             tx,
             found,
@@ -808,6 +875,7 @@ def nx_export_inspection_report(
             include_clear=include_clear,
             include_contact=True,
             sheets=sheets,
+            excluded_internal_pairs=excluded,
         )
     units = tx.units.get("length") or "mm"
     report: dict[str, Any] = {
@@ -840,6 +908,7 @@ def nx_export_inspection_report(
         "captures": len(images),
         "counts": checks["counts"],
         "pairs": checks["pairs"],
+        "excluded_internal_pairs": checks["excluded_internal_pairs"],
     }
     if checks.get("skipped_reason"):
         out["skipped_reason"] = checks["skipped_reason"]

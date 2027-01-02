@@ -440,23 +440,116 @@ def test_against_rest_checks_the_objects_against_everything_else_only():
     assert bad.error["field"] == "/against_rest" and bad.error["code"] == "NX_INVALID_ARGUMENT"
 
 
-def test_one_object_is_checked_inside_itself():
+def _multibody(nx):
     from tests.unit.inspection.fakes import Body, Component
 
-    nx = inspection_nx()
-    (a,) = assembly(nx, ("A", [0, 0, 0, 10, 10, 10]))
-    root = a.parent if hasattr(a, "parent") else None
+    root = nx.part.ComponentAssembly.RootComponent
     sub = Component("SUB", [Body("P", [0, 0, 0, 10, 10, 10]), Body("Q", [5, 0, 0, 15, 10, 10])],
                     parent=root)  # fmt: skip
     for occurrence in sub.occurrences.values():
         occurrence.OwningPart = nx.part
         nx.remember(occurrence)
     nx.remember(sub)
-    ok = run(nx, "nx_check_interference", objects=[nx.ref_of(sub, "component")])
+    return nx.ref_of(sub, "component")
+
+
+def test_one_object_is_checked_inside_itself():
+    nx = inspection_nx()
+    (a,) = assembly(nx, ("A", [0, 0, 0, 10, 10, 10]))
+    ok = run(nx, "nx_check_interference", objects=[_multibody(nx)])
     assert ok.ok and ok.data["pair_count"] == 1, ok
     assert ok.data["counts"]["penetration"] == 1
+    assert ok.data["excluded_internal_pairs"] == 0
     lone = run(nx, "nx_check_interference", objects=[nx.ref_of(a, "component")])
     assert lone.error["code"] == "NX_INVALID_ARGUMENT" and "one solid body" in lone.error["message"]
+
+
+@pytest.mark.parametrize("rest", [False, True])
+def test_internal_pairs_are_distinct_from_skips_and_can_be_included(rest):
+    nx = inspection_nx()
+    (far,) = assembly(nx, ("FAR", [30, 0, 0, 40, 10, 10]))
+    refs = [_multibody(nx)]
+    if not rest:
+        refs.append(nx.ref_of(far, "component"))
+    args = {"objects": refs, "against_rest": rest}
+    cross = run(nx, "nx_check_interference", **args)
+    assert cross.ok, cross
+    assert cross.data["pair_count"] == cross.data["skipped_pairs"] == 2
+    assert cross.data["excluded_internal_pairs"] == 1
+    assert cross.data["counts"]["penetration"] == 0
+    full = run(nx, "nx_check_interference", include_internal=True, **args)
+    assert full.ok, full
+    assert full.data["pair_count"] == 3
+    assert full.data["skipped_pairs"] == 2
+    assert full.data["excluded_internal_pairs"] == 0
+    assert full.data["counts"]["penetration"] == 1
+    assert full.data["pairs"][0]["overlap_volume"] == pytest.approx(500)
+
+
+def test_only_internal_pairs_gives_actionable_error():
+    nx = inspection_nx()
+    assembly(nx)
+    args = {"objects": [_multibody(nx)], "against_rest": True}
+    bad = run(nx, "nx_check_interference", **args)
+    assert bad.error["field"] == "/against_rest"
+    assert bad.error["details"]["excluded_internal_pairs"] == 1
+    assert "include_internal" in bad.error["hint"]
+    ok = run(nx, "nx_check_interference", **args, include_internal=True)
+    assert ok.ok and ok.data["pair_count"] == 1, ok
+
+
+def test_overlapping_selections_cover_each_pair_at_most_once():
+    nx = inspection_nx()
+    assembly(nx)
+    sub = _multibody(nx)
+    for include in (False, True):
+        ok = run(nx, "nx_check_interference", objects=[sub, sub], include_internal=include)
+        assert ok.ok, ok
+        assert ok.data["excluded_internal_pairs"] == 0
+        assert ok.data["pair_count"] == ok.data["counts"]["penetration"] == 1
+
+
+def test_large_change_set_streams_pairs_and_excludes_only_selected_internals():
+    from nx_mcp.domains.inspection.interference import _selected_pairs
+
+    # 64 changed components, 73 bodies, including a two-body part and a nine-body part.
+    found = list(range(73))
+    groups = [[i] for i in range(62)] + [found[62:64], found[64:]]
+    pairs, excluded = _selected_pairs(found, groups)
+    assert iter(pairs) is pairs
+    assert excluded == 1 + 36
+    assert sum(1 for _ in pairs) + len(found) * (3059 - len(found)) == 220569
+
+
+def test_report_includes_the_internal_pair_scope():
+    nx = inspection_nx()
+    (far,) = assembly(nx, ("FAR", [30, 0, 0, 40, 10, 10]))
+    refs = [_multibody(nx), nx.ref_of(far, "component")]
+    for include in (False, True):
+        path = services(nx).root / f"changed-{include}.zip"
+        ok = run(nx, "nx_export_inspection_report", objects=refs, path=str(path),
+                 include_internal=include, capture=False)  # fmt: skip
+        assert ok.ok, ok
+        assert ok.data["excluded_internal_pairs"] == int(not include)
+        assert ok.data["counts"]["penetration"] == int(include)
+        with zipfile.ZipFile(path) as archive:
+            report = json.loads(archive.read("report.json"))
+            assert report["interference"]["excluded_internal_pairs"] == int(not include)
+            assert (
+                b"Pairs inside selected objects left out: 1" in archive.read("index.html")
+            ) != include
+
+
+def test_missing_pair_fails_before_any_native_check(monkeypatch):
+    from nx_mcp.domains.inspection import interference
+
+    nx = inspection_nx()
+    _asm(nx)
+    monkeypatch.setattr(interference, "_selected_pairs", lambda found, groups: ([], 0))
+    bad = run(nx, "nx_check_interference")
+    assert bad.error["code"] == "NX_INCOMPLETE_RESULT"
+    assert bad.error["details"]["expected_with_internal"] == 6
+    assert getattr(nx, "interference_checks", 0) == 0
 
 
 def test_a_pair_nx_cannot_classify_is_listed_and_the_rest_still_count(monkeypatch):

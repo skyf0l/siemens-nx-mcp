@@ -2489,7 +2489,7 @@ Run NX's Examine Geometry checks and name the objects that fail. For imported or
 
 **Check interference** · effect `read` · NX 2406: tested; 52 checks in `acceptance/inspection/measure_details.json`
 
-Check interference and clearance between solid bodies. No objects: every solid of the work part and loaded components (sheets skipped); one object: the bodies inside it; several: each against the others. isolated: bodies touching none of the others. contact: touching, no overlap volume; penetration: overlap volume over 0. Pair points are closest points.
+Check interference and clearance between solid bodies. No objects: all solids (fully loaded, sheets skipped). One object alone: inside it. Several or against_rest: between objects, excluded_internal_pairs counts omitted internal pairs. isolated: touches none checked. contact: touching, penetration: positive overlap volume. Pair points are closest points.
 
 | Argument | Type | Default | Notes |
 | --- | --- | --- | --- |
@@ -2498,7 +2498,8 @@ Check interference and clearance between solid bodies. No objects: every solid o
 | `max_pairs` | integer | `100` | Native pair checks allowed |
 | `include_clear` | boolean | `false` |  |
 | `include_contact` | boolean | `true` |  |
-| `against_rest` | boolean | `false` | Objects vs all other solids only |
+| `against_rest` | boolean | `false` | Also compare selected objects to every other solid |
+| `include_internal` | boolean | `false` | Also check pairs within each selected object |
 
 ### `nx_check_interference_path`
 
@@ -2625,6 +2626,7 @@ Write a .zip of interference and clearance results (index.html, report.json, PNG
 | `section_planes` | array[1-6] of object {origin, normal} | optional |  |
 | `capture` | boolean | `true` |  |
 | `include_clear` | boolean | `false` | Check and list clear pairs too |
+| `include_internal` | boolean | `false` | Also check pairs within each selected object |
 
 ### `nx_export_mass_report`
 

@@ -153,7 +153,7 @@ def nx_check_interference_path(
                          "nx_run_motion_sweep)", field="/objects")  # fmt: skip
             found_here = interference.analyze(
                 tx, found + others, pairs, clearance=clearance, max_pairs=interference.MAX_PAIRS,
-                include_clear=False, include_contact=True,
+                include_clear=False, include_contact=True, isolated_among=set(),
             )  # fmt: skip
         positions.append({"fraction": fraction, "counts": found_here["counts"],
                           "pairs": found_here["pairs"]})  # fmt: skip
