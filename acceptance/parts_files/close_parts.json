@@ -1,0 +1,30 @@
+{
+  "covers": {"nx_close_parts": []},
+  "part": null,
+  "steps": [
+    {"call": "nx_create_part", "setup": true, "args": {"path": "$run/cps/proj/cps_bolt.prt"}},
+    {"call": "nx_create_primitive", "setup": true, "args": {"part": "cps_bolt", "length": 10, "width": 10, "height": 10}},
+    {"call": "nx_save_part", "setup": true, "args": {"part": "cps_bolt"}},
+    {"call": "nx_create_part", "setup": true, "args": {"path": "$run/cps/proj/cps_sub.prt"}},
+    {"call": "nx_create_component", "setup": true, "args": {"part": "cps_sub", "path": "$run/cps/proj/cps_bolt.prt", "name": "BOLT"}},
+    {"call": "nx_save_part", "setup": true, "args": {"part": "cps_sub"}},
+    {"call": "nx_create_part", "setup": true, "args": {"path": "$run/cps/proj/cps_top.prt"}},
+    {"call": "nx_create_component", "setup": true, "args": {"part": "cps_top", "path": "$run/cps/proj/cps_sub.prt", "name": "SUB"}},
+    {"call": "nx_save_part", "setup": true, "args": {"part": "cps_top"}},
+    {"call": "nx_create_arrangement", "setup": true, "args": {"part": "cps_sub", "name": "POSE_TMP"}},
+    {"call": "nx_create_part", "setup": true, "args": {"path": "$run/cps/other/cps_keep.prt"}},
+    {"call": "nx_close_part", "args": {"part": "cps_sub", "save": false, "force": true},
+     "expect": {"error.code": "NX_PART_IN_USE"}},
+    {"call": "nx_close_parts", "args": {"under": "$run/cps/proj", "save": false},
+     "expect": {"mutation_outcome": "committed", "data.closed_count": 3, "data.kept": {"count": 0},
+                "data.saved": false}},
+    {"call": "nx_list_parts", "args": {"path_prefix": "$run/cps/proj"},
+     "expect": {"page.total": 0}},
+    {"call": "nx_list_parts", "args": {"path_prefix": "$run/cps/other"},
+     "expect": {"page.total": 1}},
+    {"call": "nx_close_parts", "args": {"under": "$run/cps/proj", "save": false},
+     "expect": {"data.closed_count": 0, "warnings.0.code": "NX_NO_EFFECT"}},
+    {"call": "nx_close_parts", "args": {"under": "$run/cps/other", "save": true},
+     "expect": {"data.closed_count": 1, "data.saved": true}}
+  ]
+}

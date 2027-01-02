@@ -110,6 +110,8 @@ class UnloadedComponent(TypedDict, total=False):
 class OpenData(PartData, total=False):
     already_loaded: bool
     components_loaded: int
+    components_checked: int
+    components_missing: int
     unloaded_components: Annotated[
         list[UnloadedComponent], Doc("Components NX did not load: the file and NX's reason")
     ]
@@ -240,7 +242,8 @@ def loaded_part(tx, text: str, field: str = "/part"):
     file names, which NX keeps unique."""
     if re.match(REF_PATTERN, text):
         return resolve_part(tx, text, field)
-    name = text if Path(text).suffix else text + ".prt"
+    # "B.V2" is a part named B.V2, not a file of type ".V2": only ".prt" is a suffix here.
+    name = text if Path(text).suffix.casefold() == ".prt" else text + ".prt"
     try:
         target = Path(tx.workspace.resolve(name))
     except Exception as error:
@@ -267,6 +270,27 @@ def loaded_part(tx, text: str, field: str = "/part"):
             details=details,
         )
     return part
+
+
+def _closed_already(tx, text: str) -> bool:
+    """Whether ``text`` names a workspace part file that exists on disk and that no loaded
+    part has: closing it is already done ("not found" only invites the same close
+    again); a ref, a missing file or a path outside the workspace stays an error
+    (``loaded_part`` reports it)."""
+    if re.match(REF_PATTERN, text):
+        return False
+    name = text if Path(text).suffix.casefold() == ".prt" else text + ".prt"
+    try:
+        target = Path(tx.workspace.resolve(name))
+    except Exception:
+        return False
+    if not target.is_file() or parts.loaded(tx, target) is not None:
+        return False
+    if len(Path(name).parts) == 1:  # a bare file name also matches a loaded part elsewhere
+        key = name.casefold()
+        if any(Path(parts.file_of(p)).name.casefold() == key for p in tx.session.Parts):
+            return False
+    return True
 
 
 def _discard(tx, part) -> None:
@@ -432,15 +456,26 @@ def nx_open_part(
             parts.check_new_name(tx, source)
     already = part is not None
     if already and _foreign(tx, part):
-        return _reused_foreign(tx, part)
+        return _reused_foreign(tx, part, load_components=load_components)
     failed: list[dict] = []
     if part is None:
         with native(), parts.loading_as_saved(tx):  # components: from their saved folders
             part, status = tx.session.Parts.OpenBase(str(source))
-        failed = parts.load_failures(status)
+        failed = parts.load_failures(status, tx)
         if status is not None and hasattr(status, "Dispose"):
             with contextlib.suppress(Exception):
                 status.Dispose()
+        if part is None:  # NX refused the file itself: its status says why
+            own = [f for f in failed if f["file"].casefold() == source.name.casefold()]
+            first = (own or failed or [{}])[0]
+            fail(
+                "NX_NOT_LOADED",
+                f"NX did not open {source.name}: {first.get('reason') or 'no reason given'}",
+                field="/path",
+                hint="A loaded assembly may hold the part this file replaced: close the "
+                "assemblies that use it (nx_list_parts) and open it again",
+                details={"nx_code": first.get("nx_code"), "unloaded": failed[:20]},
+            )
     tx.worked_in = part
     parts.explicit(tx, part)
     shown = parts.present(tx, part, work=work, display=display)
@@ -453,13 +488,22 @@ def nx_open_part(
     out: OpenData = {**_state(tx, part), "already_loaded": already}
     if loaded_count is not None:
         out["components_loaded"] = loaded_count
+        out["components_checked"] = loaded_count + len(failed)
+        out["components_missing"] = len(failed)
     if failed:
         out["unloaded_components"] = failed[:50]  # type: ignore[typeddict-item]
+        clashes = sum(1 for row in failed if row.get("loaded_from"))
+        why = (
+            f"{clashes} of them have the file name of a part already loaded from another "
+            "folder (unloaded_components[].loaded_from): close those and open it again"
+            if clashes
+            else "NX looked in the folder each was saved in and under the assembly's "
+            "folder. Check the files with nx_list_files"
+        )
         tx.warn(
             "NX_UPDATE_WARNING",
             f"The part opened, but NX did not load {len(failed)} component part(s) (see "
-            "unloaded_components): NX looked in the folder each was saved in and under "
-            "the assembly's folder. Check the files with nx_list_files",
+            f"unloaded_components): {why}",
         )
     if not already and bool(getattr(part, "IsModified", False)):
         _note_modified_on_load(tx, part, out)
@@ -474,9 +518,10 @@ def _foreign(tx, part) -> str | None:
     return "other_agent" if busy.other_agent(tx.services, part, tx.caller) else None
 
 
-def _reused_foreign(tx, part) -> OpenData:
-    """nx_open_part of a file the engineer or another agent has loaded: nothing changes
-    (no tab, no work part), and a note says whose it is and how calls reach it."""
+def _reused_foreign(tx, part, *, load_components: bool = False) -> OpenData:
+    """nx_open_part of a file the engineer or another agent has loaded: no tab or work part
+    changes, and a note says whose it is and how calls reach it. ``load_components`` still
+    loads its components: that changes NX's session, never the part."""
     whose = "the engineer's" if _foreign(tx, part) == "engineer" else "another agent's"
     name = Path(str(parts.file_of(part))).name
     tx.warn(
@@ -485,7 +530,14 @@ def _reused_foreign(tx, part) -> OpenData:
         f'change). Read it with "part": "{name}"; to change it, save a copy of your own',
     )
     _report_units(tx, part)
-    return {**_state(tx, part), "already_loaded": True}
+    out: OpenData = {**_state(tx, part), "already_loaded": True}
+    if load_components:
+        out["components_loaded"], failed = parts.load_all(tx, part)
+        out["components_checked"] = out["components_loaded"] + len(failed)
+        out["components_missing"] = len(failed)
+        if failed:
+            out["unloaded_components"] = failed[:50]  # type: ignore[typeddict-item]
+    return out
 
 
 NOTED = "_shown_notes"  # Services attribute: active tabs an open's note already named
@@ -859,8 +911,12 @@ def nx_close_part(
     """Close one loaded part by ref, workspace path or file name (never implicitly the work
     part). With unsaved changes, save (true or false) is required. Never the engineer's
     part; refused while an assembly uses it or another agent may work in it (force).
-    Unused parts only it brought in close too."""
+    Unused parts only it brought in close too. A workspace file not loaded: nothing to do."""
     with tx.checks():
+        if _closed_already(tx, part):
+            tx.warn("NX_NO_EFFECT", f"{part} is not loaded in NX: there is nothing to close")
+            return {"closed": [], "closed_count": 0, "saved": False,
+                    "remaining_count": len(list(tx.session.Parts))}  # fmt: skip
         target = loaded_part(tx, part)
         field = "/part"
         parts.in_workspace(tx, target, field=field)
@@ -920,6 +976,118 @@ def nx_close_part(
     return out
 
 
+class CloseAllData(TypedDict, total=False):
+    closed: list[result.Row]
+    closed_count: int
+    kept: list[KeptPart]  # loaded under the folder and left loaded, with the reason
+    remaining_count: int  # parts loaded in NX after the call, any folder
+    saved: bool
+    undo_marks: Annotated[str, Doc("kept, or dropped (NX's plain close)")]
+
+
+@tool(
+    target="none",
+    effect="session",
+    label="Close parts under a folder",
+    summary=lambda a, say: (
+        f"Close every part under {a.get('under')}"
+        + (", saving them" if a.get("save") else " without saving")
+    ),
+    keywords=(
+        "close all",
+        "close folder",
+        "close parts under",
+        "unload project",
+        "close everything",
+    ),
+    cost="heavy",
+    example={"under": "projects/demo", "save": False},
+)
+def nx_close_parts(
+    tx: Tx,
+    *,
+    under: Annotated[str, PathTo("dir"), Doc("Folder: every loaded part filed in it or below")],
+    save: bool,
+    force: Force = False,
+) -> CloseAllData:
+    """Close every loaded part filed under a workspace folder in one call, assemblies first.
+    save true saves each, false discards every change (sub-assemblies a pose or arrangement
+    marked modified too). Never the engineer's parts; another agent's only with force. Parts
+    left loaded are in kept, with the reason."""
+    with tx.checks():
+        try:
+            folder = Path(tx.workspace.resolve(under))
+        except Exception as error:
+            fail("NX_PATH_OUTSIDE_WORKSPACE", f"/under: {error}", field="/under",
+                 details={"under": under})  # fmt: skip
+
+    def inside(part) -> bool:
+        try:
+            Path(parts.file_of(part)).resolve().relative_to(folder.resolve())
+            return True
+        except Exception:
+            return False
+
+    kept: dict[int, KeptPart] = {}
+    pending = [p for p in tx.session.Parts if inside(p)]
+    for part in list(pending):
+        try:
+            tx.require_owned(part, field="/under")
+            busy.refuse_close(tx.services, part, tx.caller, save=save, force=force,
+                              field="/under")  # fmt: skip
+        except NXError as error:
+            kept[int(part.Tag)] = _kept(tx, part, error.message)
+            pending.remove(part)
+    had_undo = undo_marks.has_undo_state(tx.services)
+    rows: list = []
+    dropped = False
+    progress = True
+    while pending and progress:
+        progress = False
+        loaded = {int(p.Tag) for p in tx.session.Parts}
+        for part in list(pending):
+            if int(part.Tag) not in loaded:  # NX unloaded it with an assembly
+                pending.remove(part)
+                continue
+            users = parts.dependents(tx, part)  # files of the loaded assemblies using it
+            if users:  # its assemblies close first; one outside the call keeps it
+                closing = [parts.file_of(q) for q in pending]
+                if not any(parts.same_file(u, f) for u in users for f in closing):
+                    kept[int(part.Tag)] = _kept(
+                        tx, part, "used by a loaded assembly this call does not close: "
+                        + ", ".join(_rel(tx, u) for u in users[:3]))  # fmt: skip
+                    pending.remove(part)
+                continue
+            tx.checkpoint(len(rows), len(rows) + len(pending))
+            closed = _saving.close_part(tx, part, save=save)
+            rows += list(closed["closed"])
+            dropped = dropped or closed["undo_marks"] == "dropped"
+            pending.remove(part)
+            progress = True
+            loaded = {int(p.Tag) for p in tx.session.Parts}
+    for part in pending:  # nothing closed in the last round: a loop of uses
+        kept[int(part.Tag)] = _kept(tx, part, "could not be closed: its assemblies stay loaded")
+    if dropped and had_undo:
+        tx.warn("NX_NOTE", "NX's plain close dropped every undo mark: earlier operations can no "
+                "longer be undone")  # fmt: skip
+    if not rows and not kept:
+        tx.warn("NX_NO_EFFECT", f"No loaded part is filed under {under}: nothing to close")
+    _report_units(tx)
+    out: CloseAllData = {
+        "closed": rows,
+        "closed_count": len(rows),
+        "kept": list(kept.values()),
+        "remaining_count": len(list(tx.session.Parts)),
+        "saved": bool(save),
+        "undo_marks": "dropped" if dropped else "kept",
+    }
+    return out
+
+
+def _kept(tx, part, reason: str) -> KeptPart:
+    return {"part": _row(tx, part), "path": _rel(tx, parts.file_of(part)), "reason": reason}
+
+
 def _report_closed(tx, part) -> None:
     """``envelope.part`` names the closed part with the ref it had (gate 14 reads the
     call's target after the close, when NX no longer lists the part: its row would
@@ -932,8 +1100,11 @@ def _report_closed(tx, part) -> None:
 
 
 def _prototypes(part) -> list:
-    """The loaded component parts of ``part`` (every level), once each."""
+    """The loaded component parts of ``part`` (every level), once each; none for a part
+    whose structure NX did not load (it brought no components in)."""
     found: dict[int, object] = {}
+    if not parts.structure_loaded(part):
+        return []
     for component, _path in parts.components(part):
         prototype = getattr(component, "Prototype", None)
         if prototype is not None and hasattr(prototype, "Tag"):

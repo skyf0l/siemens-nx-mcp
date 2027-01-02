@@ -576,7 +576,8 @@ def test_open_part_with_load_components_succeeds_and_lists_unloaded_ones(nx, roo
                  GetStatus=lambda i: 641044, Dispose=lambda: None)  # fmt: skip
     part.ComponentAssembly.OpenComponents = lambda option, comps: (failing, None)
     again = call(nx, tools.nx_open_part, path="p02/asm.prt", load_components=True, display=False)
-    assert again.ok and again.data["components_loaded"] == 1, again
+    assert again.ok and again.data["components_loaded"] == 0, again
+    assert again.data["components_checked"] == again.data["components_missing"] == 1
     assert again.data["unloaded_components"][0]["component"] == "BLK"
     assert again.data["unloaded_components"][0]["nx_code"] == 641044
 
@@ -755,6 +756,22 @@ def test_close_part_by_path_keeps_the_refusals(nx, root):
     assert granted.error["category"] == "blocked" and granted.mutation_outcome == "not_started"
 
 
+def test_close_part_of_a_file_not_loaded_is_already_done(nx, root):
+    """A "not found" for a file closed before would only invite the same close again."""
+    (root / "cl").mkdir(exist_ok=True)
+    (root / "cl" / "gone.prt").write_bytes(b"part")
+    kept = nx.new_part("cl/kept.prt")
+    (root / "top.prt").write_bytes(b"part")  # a bare name is a file at the workspace root
+    for name in ("cl/gone.prt", str(root / "cl" / "gone.prt"), "top"):
+        done = call(nx, tools.nx_close_part, part=name, save=False)
+        assert done.ok and done.data["closed_count"] == 0, done
+        assert [w["code"] for w in done.warnings] == ["NX_NO_EFFECT"]
+        assert done.mutation_outcome == "not_applicable"
+    assert kept in nx.session.Parts
+    missing = call(nx, tools.nx_close_part, part="cl/never.prt")  # no such file: a typo
+    assert missing.error["code"] == "NX_NOT_FOUND"
+
+
 def test_close_part_summary_names_the_file():
     from nx_mcp.core import summary
 
@@ -857,3 +874,81 @@ def test_a_drafting_sketch_nx_left_active_does_not_block_the_save(nx, drawing_pa
     ok = call(nx, tools.nx_save_part, part=nx.ref_of(drawing_part, "part"))
     assert ok.ok, ok
     active.Deactivate.assert_called_once()
+
+
+# ---- partially loaded parts ----
+class _Unreadable:
+    """NX's ComponentAssembly of a part it loaded only partially: every read raises."""
+
+    def __getattr__(self, name):
+        raise NXException(641097, "Part is only partially loaded")
+
+
+def test_close_part_skips_parts_whose_structure_nx_did_not_load(nx):
+    """A partially loaded sub-assembly (or a rebuilt file NX refused as a component)
+    raises on ComponentAssembly: closing any other part must not walk into it."""
+    blk = nx.new_part("pl/blk.prt")
+    sub = nx.new_part("pl/sub.prt")
+    sub.IsFullyLoaded = False
+    sub.ComponentAssembly = _Unreadable()
+    ok = call(nx, tools.nx_close_part, part="blk", save=False)
+    assert ok.ok and blk not in nx.session.Parts, ok
+    assert not tools.parts.structure_loaded(sub)
+    with pytest.raises(Exception, match="only partially loaded"):
+        tools.parts.components(sub)  # a clean NX_NOT_LOADED, never NX's 641097
+    closed = call(nx, tools.nx_close_part, part="sub", save=False)  # the partial one itself
+    assert closed.ok and sub not in nx.session.Parts, closed
+
+
+def test_open_part_reports_why_nx_refused_the_file(nx, root):
+    from types import SimpleNamespace as NS
+
+    nx.new_part("pl/rebuilt.prt").Save()
+    nx.session.Parts.remove(next(p for p in nx.session.Parts if p.FullPath.endswith("rebuilt.prt")))
+    nx.session.Parts.OpenBase = lambda path: (None, NS(
+        NumberUnloadedParts=1, GetPartName=lambda i: path, GetStatus=lambda i: 641032,
+        Dispose=lambda: None))  # fmt: skip
+    bad = call(nx, tools.nx_open_part, path="pl/rebuilt.prt")
+    assert bad.error["code"] == "NX_NOT_LOADED" and bad.error["field"] == "/path", bad
+    assert bad.error["details"]["nx_code"] == 641032
+    assert "different part" in bad.error["message"] and "close the assemblies" in bad.error["hint"]
+
+
+def test_a_part_name_with_dots_is_found_without_its_extension(nx):
+    for name in ("B.V2", "b.v2.prt"):  # "B.V2" is the part B.V2, not a file of type .V2
+        part = nx.new_part("pl/B.V2.prt")
+        closed = call(nx, tools.nx_close_part, part=name, save=False)
+        assert closed.ok and part not in nx.session.Parts, closed
+
+
+def test_a_component_blocked_by_a_same_name_part_from_another_folder_says_where(nx, root):
+    """NX names parts by file name: a copy of the files loaded from another folder keeps
+    the project's own components from loading. The row and the warning name the loaded
+    part's folder instead of "NX looked in the saved folder"."""
+    from types import SimpleNamespace as NS
+
+    copy = nx.new_part("copy/blk.prt")
+    copy.Save()
+    blk = nx.new_part("p03/blk_src.prt")
+    blk.Save()
+    asm = nx.new_part("p03/asm.prt")
+    nx.attach(asm, blk)
+    asm.Save()
+    asm.Close()
+    opened = nx.session.Parts.OpenBase
+    wanted = str(root / "p03" / "blk.prt")
+
+    def open_base(path):
+        part, _status = opened(path)
+        return part, NS(NumberUnloadedParts=1, GetPartName=lambda i: wanted,
+                        GetStatus=lambda i: 641044, Dispose=lambda: None)  # fmt: skip
+
+    nx.session.Parts.OpenBase = open_base
+    ok = call(nx, tools.nx_open_part, path="p03/asm.prt")
+    assert ok.ok, ok
+    row = ok.data["unloaded_components"][0]
+    assert (
+        row["loaded_from"] == "copy/blk.prt" and "already loaded from copy/blk.prt" in row["reason"]
+    )
+    warning = next(w for w in ok.warnings if "unloaded_components" in w["message"])
+    assert "1 of them have the file name of a part already loaded" in warning["message"]

@@ -1,0 +1,12 @@
+{
+ "covers": {"nx_close_part": [], "nx_save_part": []},
+ "fixture": null,
+ "part": "new",
+ "steps": [
+  {"call": "nx_create_part", "setup": true, "args": {"path": "$run/pl.dotted.v2.prt", "units": "mm"}},
+  {"call": "nx_save_part", "args": {"part": "pl.dotted.v2"},
+   "expect": {"mutation_outcome": "committed", "data.saved": true}},
+  {"call": "nx_close_part", "args": {"part": "pl.dotted.v2"},
+   "expect": {"data.closed_count": 1}}
+ ]
+}

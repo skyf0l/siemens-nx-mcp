@@ -540,8 +540,28 @@ def is_explicit(tx, part) -> bool:
         return False
 
 
+def structure_loaded(part) -> bool:
+    """Whether NX lets us read ``part``'s assembly structure. A part only partially loaded
+    (a component prototype NX loaded for display, or one NX refused as "not a valid version
+    of component part" after its file was rebuilt) raises on ``ComponentAssembly``
+    (641097, 641032); its occurrences are reachable only through the fully loaded
+    assemblies that use it."""
+    return bool(getattr(part, "IsFullyLoaded", True))
+
+
 def components(part) -> list:
-    """``[(component, [names from the root])]`` of every occurrence, depth first."""
+    """``[(component, [names from the root])]`` of every occurrence, depth first. A part
+    whose structure is not loaded (:func:`structure_loaded`) is refused with
+    ``NX_NOT_LOADED``, never NX's bare 641097."""
+    if part is not None and not structure_loaded(part):
+        fail(
+            "NX_NOT_LOADED",
+            f"{Path(file_of(part)).name or 'The part'} is only partially loaded: NX does not "
+            "give its assembly structure",
+            hint="Open it with nx_open_part(load_components=true), or open the assembly that "
+            "uses it that way",
+            details={"part": file_of(part)},
+        )
     assembly = getattr(part, "ComponentAssembly", None)
     root = getattr(assembly, "RootComponent", None)
     out: list = []
@@ -595,11 +615,13 @@ def require_loaded(part, message: str, hint: str = LOAD_HINT) -> None:
 
 
 def dependents(tx, target) -> list[str]:
-    """Files of loaded assemblies that use ``target`` as a component prototype."""
+    """Files of loaded assemblies that use ``target`` as a component prototype. Parts whose
+    structure is not loaded are skipped: they are in the session only through a fully
+    loaded assembly, which is walked, so a use through them is still found there."""
     tag = int(target.Tag)
     out = []
     for part in tx.session.Parts:
-        if part == target:
+        if part == target or not structure_loaded(part):
             continue
         for component, _ in components(part):
             prototype = getattr(component, "Prototype", None)
@@ -609,9 +631,15 @@ def dependents(tx, target) -> list[str]:
     return out
 
 
+# NX 2606: a file deleted and created again under the same name is a new part; assemblies
+# saved with the old one refuse it (641032 "not a valid version of component part"; 641070
+# with LoadOptions.AllowSubstitution), and Replace Component refuses the same path (720216).
+REBUILT_PART = "the file is a different part than the one the assembly was saved with (rebuilt or replaced under the same name): NX ties a component to its part, not to the file name"
 # Native load status codes of a component part NX did not load (PartLoadStatus).
 LOAD_STATUS = {
     641044: "file not found where NX looked for it (its saved folder or the assembly's)",
+    641032: REBUILT_PART,
+    641070: REBUILT_PART,
 }
 
 
@@ -623,19 +651,50 @@ def load_reason(code) -> str:
         return "NX could not load it"
 
 
-def load_failures(status) -> list[dict]:
+def load_failures(status, tx=None) -> list[dict]:
     """``[{file, nx_code, reason}]`` of the parts a ``PartLoadStatus`` names as not loaded
-    (``[]`` for None or a status without failures)."""
+    (``[]`` for None or a status without failures). With ``tx``, a part whose file name a
+    loaded part from another folder already has says so (:func:`name_clashes`)."""
     out: list[dict] = []
+    paths: list[str] = []
     for i in range(int(getattr(status, "NumberUnloadedParts", 0) or 0) if status else 0):
         with contextlib.suppress(Exception):
             code = status.GetStatus(i)
+            named = str(status.GetPartName(i))
             out.append({
-                "file": Path(str(status.GetPartName(i))).name,
+                "file": Path(named).name,
                 "nx_code": int(code),
                 "reason": load_reason(code),
             })  # fmt: skip
+            paths.append(named)
+    if tx is not None:
+        name_clashes(tx, out, paths)
     return out
+
+
+def name_clashes(tx, rows: list[dict], paths: list[str]) -> int:
+    """Mark the unloaded parts of ``rows`` whose file name a loaded part already has:
+    NX names parts by file name, so a copy of the same files loaded from another folder
+    keeps these from loading (e.g. a loaded copy of a project blocks the project's
+    own files). ``paths``: the files NX wanted, as its status names them; a bare
+    name cannot tell, and is left as it is. Adds ``loaded_from`` and says it in ``reason``;
+    returns how many."""
+    try:
+        loaded = {Path(file_of(p)).name.casefold(): file_of(p) for p in tx.session.Parts}
+    except Exception:  # noqa: BLE001 - a report only
+        return 0
+    count = 0
+    for row, named in zip(rows, paths, strict=False):
+        other = loaded.get(str(row.get("file", "")).casefold())
+        # NX names the file it wanted: only another folder's part of that name is a clash
+        if other and Path(named).parent != Path() and not same_file(other, named):
+            row["loaded_from"] = shown_path(tx, other)
+            row["reason"] = (
+                f"a part with this file name is already loaded from {row['loaded_from']} "
+                "(NX names parts by file name): close that one first"
+            )
+            count += 1
+    return count
 
 
 @contextlib.contextmanager
@@ -676,14 +735,18 @@ def loading_as_saved(tx, folder=None):
                 options.SetSearchDirectories(list(dirs), list(subs))
 
 
-def _not_loaded(part) -> list:
-    """Unsuppressed occurrences of ``part`` whose prototype is not fully loaded."""
-    return [
-        (c, names)
-        for c, names in components(part)
-        if not getattr(c, "IsSuppressed", False)
-        and not getattr(getattr(c, "Prototype", None), "IsFullyLoaded", bool(prototype_file(c)))
-    ]
+def _load_status(part) -> tuple[int, list]:
+    """Count actual fully loaded occurrences, including repeats, after NX's last attempt."""
+    loaded = 0
+    missing = []
+    for c, names in components(part):
+        if suppressed(c):
+            continue
+        if prototype_file(c) and structure_loaded(c.Prototype):
+            loaded += 1
+        else:
+            missing.append((c, names))
+    return loaded, missing
 
 
 def outside_folder_note(assembly, component_file) -> str | None:
@@ -707,11 +770,13 @@ def outside_folder_note(assembly, component_file) -> str | None:
 
 
 def load_all(tx, part, *, limit: int = 10000) -> tuple[int, list[dict]]:
-    """Fully load every unsuppressed occurrence prototype, as saved; restores partial
-    loading. ``(occurrences checked, unloaded rows)``: a row per occurrence still not
-    loaded, ``{component, file, nx_code, reason}``. Occurrences NX could not find as saved
-    are tried once more from the assembly's folder and its subfolders. Never raises for a
-    part NX could not load."""
+    """Fully load ``part`` itself and every unsuppressed occurrence prototype, as saved;
+    restores partial loading. ``(fully loaded occurrences, unloaded rows)``: a row per
+    occurrence still not loaded, ``{component, file, nx_code, reason}``. Occurrences NX
+    could not find as saved are tried once more from the assembly's folder and its
+    subfolders. A prototype NX loaded only partially before (``OpenComponents`` leaves it
+    so: NX 2606, an arrangement switched after the open) is loaded with
+    ``LoadThisPartFully``. Never raises for a part NX could not load."""
     options = tx.session.Parts.LoadOptions
     partial = options.UsePartialLoading
     opened: set[int] = set()
@@ -730,11 +795,11 @@ def load_all(tx, part, *, limit: int = 10000) -> tuple[int, list[dict]]:
     try:
         options.UsePartialLoading = False
         with loading_as_saved(tx):
+            if not structure_loaded(part):
+                _load_fully(part, failures)
             while True:
                 pending = [
-                    c
-                    for c, _ in components(part)
-                    if not c.IsSuppressed and int(c.Tag) not in opened
+                    c for c, _ in components(part) if not suppressed(c) and int(c.Tag) not in opened
                 ]
                 if not pending:
                     break
@@ -744,12 +809,17 @@ def load_all(tx, part, *, limit: int = 10000) -> tuple[int, list[dict]]:
                 opened.update(int(c.Tag) for c in pending)
                 if hasattr(tx, "checkpoint"):
                     tx.checkpoint()
-        missing = _not_loaded(part)
+        for component, _names in _load_status(part)[1]:
+            prototype = getattr(component, "Prototype", None)
+            if prototype is not None and file_of(prototype):
+                with loading_as_saved(tx):
+                    _load_fully(prototype, failures)
+        loaded_count, missing = _load_status(part)
         folder = Path(file_of(part)).parent if file_of(part) else None
         if missing and folder is not None:
             with loading_as_saved(tx, folder):
                 open_all([c for c, _ in missing])
-            missing = _not_loaded(part)
+            loaded_count, missing = _load_status(part)
     finally:
         options.UsePartialLoading = partial
     rows = []
@@ -767,7 +837,18 @@ def load_all(tx, part, *, limit: int = 10000) -> tuple[int, list[dict]]:
             "nx_code": (failure or {}).get("nx_code"),
             "reason": (failure or {}).get("reason") or "not loaded",
         })  # fmt: skip
-    return len(opened), rows
+    return loaded_count, rows
+
+
+def _load_fully(part, failures: dict) -> None:
+    """``LoadThisPartFully`` of a partially loaded part; its status rows join ``failures``."""
+    with contextlib.suppress(Exception):
+        status = part.LoadThisPartFully()
+        try:
+            for row in load_failures(status):
+                failures[row["file"].casefold()] = row
+        finally:
+            _dispose(status)
 
 
 def load_components(tx, part, *, limit: int = 10000) -> int:

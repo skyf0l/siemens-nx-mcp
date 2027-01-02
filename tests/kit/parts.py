@@ -491,6 +491,8 @@ def _curve(nx, kind):
 
 
 def _occurrences(part):
+    if not getattr(part, "IsFullyLoaded", True):
+        return []  # NX keeps a partial part's structure to itself (641097 on reads)
     root = getattr(part.ComponentAssembly, "RootComponent", None)
     out = []
 
