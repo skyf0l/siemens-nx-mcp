@@ -22,7 +22,7 @@
      "expect": {"mutation_outcome": "committed", "data.encoding": "text",
                 "data.schema": {"matches": "^SCH_\\d+"}, "data.part_modified": false}},
     {"call": "nx_export_model", "args": {"path": "$run/ef/saved.jt", "format": "jt"},
-     "expect": {"mutation_outcome": "committed", "data.schema": "10.9", "data.shapes": 1,
+     "expect": {"mutation_outcome": "committed", "data.schema": {"matches": "^10\\.[0-9]+$"}, "data.shapes": 1,
                 "data.file_units": "mm", "data.bounds.max": {"close": [40, 20, 10], "tol": 0.3},
                 "data.part_modified": false}},
     {"call": "nx_create_transform", "setup": true,

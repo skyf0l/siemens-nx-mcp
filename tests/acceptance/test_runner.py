@@ -488,6 +488,25 @@ def test_refusal_probes_credit_no_variant():
                 ), f"{path.name}: {tool} {variants} only expect refusals"
 
 
+def test_repository_scenarios_expect_no_particular_nx_build():
+    """A volunteer runs them on another build (``verify``): a check that names one fails
+    there although the tool works."""
+
+    def strings(value):
+        if isinstance(value, dict):
+            value = list(value.values())
+        if isinstance(value, list):
+            return [s for v in value for s in strings(v)]
+        return [value] if isinstance(value, str) else []
+
+    for path in runner.scenario_files():
+        for step in runner.load_scenario(path)["steps"]:
+            named = [
+                s for s in strings(step.get("expect")) if re.search(r"(?<!\d)2[0-9]06(?!\d)", s)
+            ]
+            assert not named, f"{path.name}: {step['call']} expects {named}"
+
+
 def test_repository_scenarios_parse_and_live_in_domain_folders():
     files = runner.scenario_files()
     assert files and all(f.parent.name in catalogue.DOMAINS for f in files)
