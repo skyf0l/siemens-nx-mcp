@@ -148,6 +148,25 @@ async def test_find_ranks_by_name_keywords_and_synonyms(tmp_path, tested):
     assert all(r["effect"] == "read" for r in reads["data"]["tools"])
 
 
+async def test_a_server_older_than_the_code_says_so_on_searches_and_unknown_names(tmp_path, tested):
+    """Tools added to the code after this server started are missing from its catalogue
+    (a fresh process, such as acceptance call, has them): searches and unknown names say to
+    reconnect instead of letting the agent conclude the tool does not exist."""
+    agent = server(tmp_path)
+    surface = agent.nx_surface
+    found = body(await agent.call_tool("nx_find_tools", {"query": "list faces"}))["data"]
+    assert "stale_server" not in found  # the code is as loaded
+    surface.loaded_stamp -= 3600.0  # the code changed an hour after this server started
+    surface._stale = (0.0, None)
+    found = body(await agent.call_tool("nx_find_tools", {"query": "list faces"}))["data"]
+    assert "Reconnect the nx MCP server" in found["stale_server"]
+    nope = body(await agent.call_tool("nx_invoke", {"tool": "nx_new_tool", "arguments": {}}))
+    assert nope["error"]["code"] == "NX_UNKNOWN_TOOL"
+    assert nope["error"]["hint"].startswith("This MCP server started before")
+    schemas = body(await agent.call_tool("nx_get_tool_schemas", {"names": ["nx_new_tool"]}))
+    assert "Reconnect" in schemas["error"]["hint"]
+
+
 async def test_untested_tools_are_hidden_and_refused_unless_in_development(
     tmp_path, tested, monkeypatch
 ):
@@ -745,6 +764,46 @@ async def test_find_searches_close_spellings_of_unknown_words(tmp_path, every_to
     assert data["did_you_mean"] == ["chamfer"] and data["tools"][0]["name"] == "nx_create_chamfer"
     data = body(await agent.call_tool("nx_find_tools", {"queries": ["scrrenshot"]}))["data"]
     assert data["results"][0]["tools"][0]["name"] == "nx_capture_view"
+
+
+async def test_find_matches_nothing_when_no_word_is_understood(tmp_path, every_tool):
+    """A query in another language once matched no word and listed every tool
+    alphabetically, which an agent read as "no such tool"."""
+    agent = server(tmp_path)
+    data = body(await agent.call_tool("nx_find_tools", {"query": "外星 飞船"}))["data"]
+    assert data["tools"] == [] and "domains" in data
+    assert "English" in data["language"] and "外星, 飞船" in data["language"]
+    data = body(await agent.call_tool("nx_find_tools", {"queries": ["外星", "fillet 飞船"]}))
+    first, second = data["data"]["results"]
+    assert first["total"] == 0 and "外星" in first["language"]
+    assert second["tools"][0]["name"] == "nx_create_blend" and "飞船" in second["language"]
+    data = body(await agent.call_tool("nx_find_tools", {"query": "fillet"}))["data"]
+    assert "language" not in data
+
+
+def test_not_understood_lists_words_without_search_words():
+    assert gateways.not_understood("钣金 bend Ø10 - 折弯") == ["钣金", "折弯"]
+    assert gateways.not_understood("sheet metal") == []
+
+
+async def test_find_searches_chinese_cad_terms_as_english(tmp_path, every_tool):
+    """Tool text is English: a Chinese query matched no word and found no sheet-metal tool."""
+    agent = server(tmp_path)
+    data = body(
+        await agent.call_tool("nx_find_tools", {"queries": ["钣金 折弯", "草图 圆角", "卷边"]})
+    )["data"]
+    firsts = [item["tools"][0]["name"] for item in data["results"]]
+    assert firsts == [
+        "nx_create_sheet_metal_feature",
+        "nx_create_sketch_corner",
+        "nx_create_sheet_metal_feature",
+    ]
+
+
+def test_translate_replaces_the_longest_term_first():
+    assert gateways.translate("折弯半径") == ("bend radius", [])
+    assert gateways.translate("sheet metal") == ("sheet metal", [])
+    assert gateways.translate("钣金 外星人") == ("sheet metal", ["外星人"])
 
 
 async def test_empty_find_returns_a_domain_overview(tmp_path):
