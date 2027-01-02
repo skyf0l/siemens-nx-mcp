@@ -1,8 +1,10 @@
 """Panel modes, UI handoff and scheduler failures; Win32 calls are explicit seams."""
 
 import ctypes
+import itertools
 import json
 import os
+import sys
 import threading
 import time
 from types import SimpleNamespace as NS
@@ -10,7 +12,7 @@ from unittest.mock import Mock
 
 import pytest
 
-from nx_mcp import interactive
+from nx_mcp import activity, interactive
 from nx_mcp.bridge import BridgeDescriptor
 from nx_mcp.core import kernel
 from nx_mcp.core.errors import NXError
@@ -635,6 +637,25 @@ def _panel():
     return panel
 
 
+@pytest.mark.skipif(sys.platform != "win32", reason="the panel is a Win32 window")
+def test_the_panel_opens_wide_and_tall_enough_to_read(host, monkeypatch):
+    """It opened at its minimum size: a few lines, cut off at the right edge."""
+    user = Mock()
+    user.CreateWindowExW.side_effect = itertools.count(100)
+    user.GetClientRect.return_value = 0  # no layout from the fake window
+    monkeypatch.setattr(interactive.ctypes, "WinDLL", lambda *a, **k: user)
+    panel = ControlPanel(host)
+    width, height = user.CreateWindowExW.call_args_list[0].args[6:8]
+    panel.line_height = 16
+    panel._layout(width - 16, height - 39)  # the client area inside a standard frame
+    assert host.panel_rows >= 16
+    label = next(c.args for c in user.MoveWindow.call_args_list if c.args[0] == panel.label)
+    assert label[3] >= 6.5 * activity.LINE_WIDTH  # the dialog font averages 6 px a character
+    smallest = (ctypes.c_long * 10)()  # WM_GETMINMAXINFO: it still shrinks to MIN_WINDOW
+    assert panel._message(1, 0x0024, 0, ctypes.addressof(smallest)) == 0
+    assert tuple(smallest[6:8]) == interactive.MIN_WINDOW == (560, 300)
+
+
 def test_panel_unchanged_text_does_not_repaint():
     panel = _panel()
     panel.update("Idle")
@@ -736,6 +757,14 @@ def test_running_snapshot_is_readable_without_ui_queue_or_nx_calls(host, rig):
         # The heartbeat the sidecar reads while the UI thread is held (host/heartbeat.py).
         assert state["running_operation_id"] == "op_busy_0001" and "parts" in state
         assert abs(state["running_started_at"] - time.time()) < 60
+        assert state["running_progress"] is None  # no checkpoint yet
+        host.report_progress(2, 5)  # tx.checkpoint, through NXServices.progress
+        state = json.loads((host.state_dir / "ui-state.json").read_text())
+        assert state["running_progress"]["completed"] == 2
+        assert state["running_progress"]["total"] == 5
+        host.report_progress(3, None)  # within PROGRESS_SECONDS: kept, not written yet
+        assert host.status()["running_progress"]["completed"] == 3
+        assert host.status()["running_progress"]["total"] == 5
         text = host.panel.update.call_args.args[0]
         # The running step is the top line of the history; the title says the mode.
         top = text.splitlines()[0]

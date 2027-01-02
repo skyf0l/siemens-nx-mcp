@@ -94,6 +94,20 @@ def test_progress_keeps_the_announced_total(tmp_path):
     assert store.get("op_progress1")["progress"]["total"] == 5
 
 
+def test_a_read_calls_progress_reaches_the_services_without_a_receipt():
+    """A read (no receipt) reports progress too: the host shows it while NX is held."""
+    svc = services(fake_nx())
+    seen = []
+    svc.progress = lambda done, total: seen.append((done, total))
+    tx = Tx(svc, NS(cost="light", effect="read", name="nx_test", label="Test"),
+            operation_id="op_readprogress")  # fmt: skip
+    assert tx.record is None
+    tx.checkpoint(0, 4)
+    tx.checkpoint(3)
+    tx.checkpoint()  # cancellation and budget only: no progress
+    assert seen == [(0, 4), (3, None)]
+
+
 def test_a_replace_waits_while_windows_holds_the_earlier_file(tmp_path, monkeypatch):
     from nx_mcp.core import tx as tx_module
 

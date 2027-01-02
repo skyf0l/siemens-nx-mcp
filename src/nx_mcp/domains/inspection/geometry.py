@@ -379,8 +379,12 @@ def _describe(tx, obj, kind):
         name = result.enum_name(obj.SolidEdgeType, tx.nx.Edge.EdgeType)
         facts["type"] = EDGE_TYPES.get(name, "other")
         if facts["type"] == "circle":
-            with native():
-                facts["radius"] = float(tx.uf.Curve.AskArcData(obj.Tag).Radius)
+            # Not UF Curve.AskArcData: on an edge it makes the arc's matrix object in NX's
+            # work part, and a read beside an engineer working in a component marked the
+            # engineer's part and assembly modified (NX 2606, background run). UF Eval
+            # reads the same radius and creates nothing.
+            with curve.evaluator(tx, obj) as e:
+                facts["radius"] = float(e.ev.AskArc(e.handle).Radius)
     return facts
 
 

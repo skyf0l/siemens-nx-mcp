@@ -24,20 +24,21 @@ from __future__ import annotations
 
 import contextlib
 import json
+import os
 import time
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Annotated, Literal, TypedDict
 
-from nx_mcp.core import catalogue, target
+from nx_mcp.core import catalogue, presence, target
 from nx_mcp.core.catalogue import tool
 from nx_mcp.core.errors import fail
 from nx_mcp.core.tx import Tx
 from nx_mcp.core.types import Doc, Items, Text
 from nx_mcp.kit import files, parts, result
 
-SECTIONS = ("bridge", "parts", "control", "workspace", "operation")
-Section = Literal["bridge", "parts", "control", "workspace", "operation"]
+SECTIONS = ("bridge", "parts", "control", "workspace", "operation", "agents")
+Section = Literal["bridge", "parts", "control", "workspace", "operation", "agents"]
 # No schema pattern: the receipt store checks the id and says exactly what is wrong
 # ("too short: 5 of at least 8 characters") instead of "has an invalid format".
 OperationRef = Annotated[str, Text(160), Doc("operation_id of an earlier changing call")]
@@ -126,7 +127,7 @@ class HealthRunning(TypedDict):
     since: str | None  # UTC start time
 
 
-class HealthInfo(TypedDict):
+class _HealthInfo(TypedDict):
     state: str  # same as bridge.state
     pid: int | None  # the NX process
     process: dict  # {alive, responding, cpu_busy}: seen from outside NX (None: unknown)
@@ -135,6 +136,10 @@ class HealthInfo(TypedDict):
     dialogs: list[dict]  # modal NX dialogs waiting for the engineer
     message: str
     hint: str  # what to do now
+
+
+class HealthInfo(_HealthInfo, total=False):
+    nx_pids: list[int]  # down, yet an NX without a host runs: the host is started in it
 
 
 class _BridgeInfo(TypedDict):
@@ -200,7 +205,14 @@ class RunningInfo(TypedDict):
     # agent's call is never named to a reader
     operation_id: str | None
     elapsed_seconds: float | None
-    progress: dict | None  # {completed, total} from the receipt
+    progress: dict | None  # {completed, total, at}: the call's last checkpoint, reads too
+
+
+class UnreconciledInfo(TypedDict):
+    # newest first: {operation_id, tool, part_file, started_at}
+    operations: list[dict]
+    total: int  # all of them (operations shows at most 5)
+    hint: str
 
 
 class StatusData(TypedDict, total=False):
@@ -209,6 +221,11 @@ class StatusData(TypedDict, total=False):
     control: ControlData | None  # None without the NX MCP panel
     workspace: WorkspaceInfo
     operation: RunningInfo | None  # the call NX is running now
+    # only when any: calls NX restarted under (outcome unknown), until acknowledged
+    unreconciled: UnreconciledInfo
+    # who else uses this NX: callers of the last 30 min (label and task from nx_set_presence,
+    # last call), and the development lock's owner (scripts take it, MCP calls do not)
+    agents: dict
 
 
 class OperationData(TypedDict, total=False):
@@ -235,6 +252,8 @@ class OperationData(TypedDict, total=False):
     result_stale: bool  # true: reverted, the result's refs are stale
     arguments: dict | None  # the request, file contents left out (with full)
     omitted: list[str]  # what full would add: result, arguments
+    # true: it was on nx_get_status's unreconciled list; this query dropped it
+    acknowledged: bool
 
 
 class CancelData(TypedDict):
@@ -301,8 +320,8 @@ def running_info(
     if not status or not status.get("running_method"):
         return None
     operation_id = status.get("running_operation_id")
-    progress = None
-    if store is not None and operation_id:
+    progress = status.get("running_progress")  # every call (the host's heartbeat)
+    if not isinstance(progress, dict) and store is not None and operation_id:
         with contextlib.suppress(Exception):
             progress = store.get(operation_id).get("progress")
     elapsed = status.get("operation_elapsed_seconds")
@@ -363,14 +382,40 @@ def _select(data: dict, include) -> dict:
     return {k: v for k, v in data.items() if k in wanted}
 
 
-def _envelope(data: dict, params: dict, warnings=()) -> dict:
+UNRECONCILED_HINT = (
+    "NX restarted while these ran: outcome unknown. Check each part's model before redoing "
+    "the call; nx_get_operation on an operation_id clears it from this list"
+)
+
+
+def unreconciled_info(store) -> UnreconciledInfo | None:
+    """The operations an NX restart left ``unknown`` and nobody acknowledged yet
+    (``OperationStore.unreconciled``), None when there are none; never raises."""
+    if store is None:
+        return None
+    try:
+        rows, total = store.unreconciled()
+    except Exception:
+        return None
+    if not total:
+        return None
+    return {"operations": rows, "total": total, "hint": UNRECONCILED_HINT}
+
+
+def _with_unreconciled(data: dict, store) -> dict:
+    """``data`` plus ``unreconciled`` when there is any, whatever ``include`` picked."""
+    info = unreconciled_info(store)
+    return {**data, "unreconciled": info} if info else data
+
+
+def _envelope(data: dict, params: dict, warnings=(), store=None) -> dict:
     return {
         "tool": "nx_get_status",
         "operation_id": params.get("operation_id"),
         "ok": True,
         "mutation_outcome": "not_applicable",
         "frame": None,
-        "data": _select(data, params.get("include")),
+        "data": _with_unreconciled(_select(data, params.get("include")), store),
         "warnings": list(warnings),
     }
 
@@ -387,8 +432,9 @@ def envelope_from_snapshot(snapshot: dict, params: dict, *, root, build, store=N
         "operation": running_info(
             snapshot, store, params.get("operation_id"), shared=_shared(snapshot.get("parts"))
         ),
+        "agents": presence.section(root, me=_caller_of(params), pid=os.getpid()),
     }
-    return _envelope(data, params)
+    return _envelope(data, params, store=store)
 
 
 def sidecar_envelope(
@@ -412,7 +458,7 @@ def sidecar_envelope(
             "tool": call["tool"],
             "operation_id": call.get("operation_id"),
             "elapsed_seconds": call.get("seconds"),
-            "progress": None,
+            "progress": call.get("progress"),
         }
     data = {
         "bridge": bridge,
@@ -420,11 +466,23 @@ def sidecar_envelope(
         "control": control_data(beat) if beat and health.get("state") != "down" else None,
         "workspace": workspace_info(root),
         "operation": operation,
+        "agents": presence.section(root, me=_caller_of(params), pid=(beat or {}).get("pid")),
     }
     message = str(health.get("message") or "NX did not answer")
     if error and health.get("state") in ("down", "unknown", "not_answering"):
         message += f" ({error.get('message') or error.get('code')})"
-    return _envelope(data, params, [{"code": "NX_UPDATE_WARNING", "message": message}])
+    store = None
+    with contextlib.suppress(Exception):
+        from nx_mcp.core.receipts import OperationStore
+
+        store = OperationStore(root)
+    warnings = [{"code": "NX_UPDATE_WARNING", "message": message}]
+    return _envelope(data, params, warnings, store=store)
+
+
+def _caller_of(params: dict) -> str | None:
+    found = target.check_caller((params or {}).get("caller"))
+    return found["id"] if found else None
 
 
 def _work_component(tx: Tx, session_parts) -> dict | None:
@@ -460,7 +518,7 @@ def _work_component(tx: Tx, session_parts) -> dict | None:
 def nx_get_status(
     tx: Tx,
     *,
-    include: Annotated[list[Section], Items(1, 5), Doc("Sections to return (default all)")]
+    include: Annotated[list[Section], Items(1, 6), Doc("Sections to return (default all)")]
     | None = None,
 ) -> StatusData:
     """NX build, bridge state, panel mode, work/display part, workspace root/rules, running
@@ -501,8 +559,10 @@ def nx_get_status(
         "operation": running_info(
             status, services.store, tx.operation_id, shared=len(target.agent_parts(services)) >= 2
         ),
+        "agents": presence.section(root, me=(tx.caller or {}).get("id"), pid=os.getpid()),
     }
-    return _select(data, include)  # type: ignore[return-value]  # the fields include picks
+    # the fields include picks, and the unreconciled operations whatever it picks
+    return _with_unreconciled(_select(data, include), services.store)  # type: ignore[return-value]
 
 
 # ---------------------------------------------------------------------------
@@ -627,6 +687,12 @@ def nx_get_operation(
     authorizes a blind retry."""
     operation = operation.strip()
     record = _record(tx, operation)
+    # Querying an operation an NX restart left unknown acknowledges it: it leaves
+    # nx_get_status's unreconciled list (whoever started it is gone with that NX).
+    acknowledged = False
+    if record.get("state") == "unknown" and "fingerprint" in record:
+        with contextlib.suppress(Exception):
+            acknowledged = bool(tx.services.store.acknowledge(operation))
     state = str(record.get("state") or "unknown")
     reverted = state == "committed" and bool(record.get("reverted_by"))
     stored = record.get("envelope") if isinstance(record.get("envelope"), dict) else None
@@ -666,6 +732,8 @@ def nx_get_operation(
             omitted.append("arguments")
     if omitted:
         out["omitted"] = omitted
+    if acknowledged:
+        out["acknowledged"] = True
     return out
 
 

@@ -78,10 +78,12 @@ HOLD_SECONDS = 60
 # bridge (QUEUE_TIMEOUT) waits longer, so this answer always arrives first.
 BUSY_WAIT_SECONDS = 120
 PAD_RIGHT = 16  # Panel margin right of the text and Stop bridge, in pixels.
-MIN_WINDOW = (560, 300)  # Opening and smallest panel window size.
+MIN_WINDOW = (560, 300)  # Smallest panel window size.
+OPEN_WINDOW = (860, 560)  # Opening size: room for a full activity line and ~20 rows.
 MIN_CLIENT = (520, 200)  # Layout floor while Windows shrinks the client area.
-PANEL_ROWS = 8  # Panel body lines at the opening size; resizing changes host.panel_rows.
+PANEL_ROWS = 8  # Panel body lines until the window is laid out (host.panel_rows).
 NOTICE_SECONDS = 30  # A notice replaces the idle line this long.
+PROGRESS_SECONDS = 1.0  # A running call's progress reaches the heartbeat at most this often.
 
 MODES = ("auto", "ask")
 MODE_LABELS = {"auto": "Auto", "ask": "Ask me first"}
@@ -380,7 +382,7 @@ class ControlPanel:
         self._class = cls
         if not self.user.RegisterClassW(ctypes.byref(cls)):
             raise ctypes.WinError(ctypes.get_last_error())
-        # Resizable (WS_THICKFRAME), opening at its minimum size: the activity list
+        # Resizable (WS_THICKFRAME), opening at OPEN_WINDOW: the activity list
         # grows with the window, the buttons stay at the bottom and Stop bridge at
         # the right, PAD_RIGHT inside the edge (_layout places every control).
         self.hwnd = self.user.CreateWindowExW(
@@ -390,8 +392,8 @@ class ControlPanel:
             0x10CC0000,
             40,
             60,
-            MIN_WINDOW[0],
-            MIN_WINDOW[1],
+            OPEN_WINDOW[0],
+            OPEN_WINDOW[1],
             self.host.main_hwnd,
             None,
             None,
@@ -662,6 +664,9 @@ class InteractiveHost:
     current_part = None  # the running call's target file (two or more parts loaded)
     current_intent = None
     current_started_at = None
+    current_progress = None  # {completed, total, at} of the running call (report_progress)
+    _progress_written = 0.0  # monotonic time of the last heartbeat write for progress
+    _beat = None  # the heartbeat as last written (publish)
     window_disabled = False
     _activity = None
     _light = False  # A call runs with NX taken for that call only (Auto, approved).
@@ -704,6 +709,12 @@ class InteractiveHost:
         self.state_dir.mkdir(exist_ok=True)
         self.stop_file = self.state_dir / "ui-stop"
         self.stop_file.unlink(missing_ok=True)
+        # If NX dies, nx_get_status shows its syslog's crash (host/crashlog.py): the path
+        # travels in the heartbeat.
+        try:
+            self.nx_syslog = str(self.session.LogFile.FileName)
+        except Exception:
+            self.nx_syslog = None
         self.mode = "auto"
         self.requested_mode = None
         self.busy = False
@@ -914,9 +925,36 @@ class InteractiveHost:
         # Also the heartbeat file (host/heartbeat.py): written before and after every
         # call and while idle; ``parts`` names the work part when a call runs.
         parts = (getattr(self, "_snapshot", None) or {}).get("parts")
+        self._write_beat({**state, "parts": parts})
+
+    def _write_beat(self, beat):
+        self._beat = beat
         temp = self.state_dir / "ui-state.tmp"
-        temp.write_text(json.dumps({**state, "parts": parts}, default=str))
+        temp.write_text(json.dumps(beat, default=str))
         temp.replace(self.state_dir / "ui-state.json")
+
+    def report_progress(self, done, total):
+        """A running call's ``tx.checkpoint(done, total)``: kept for the status snapshot
+        and written into the heartbeat at most every PROGRESS_SECONDS, so nx_get_status
+        shows it while this call holds NX (the sidecar answers from the heartbeat then).
+        Never raises into the call."""
+        if not self.running_method:
+            return
+        if total is None:  # a later checkpoint keeps the total announced before
+            total = (self.current_progress or {}).get("total")
+        from nx_mcp.core.receipts import timestamp
+
+        self.current_progress = {"completed": done, "total": total, "at": timestamp()}
+        now = time.monotonic()
+        if now - self._progress_written < PROGRESS_SECONDS:
+            return
+        self._progress_written = now
+        with contextlib.suppress(Exception):
+            snapshot = getattr(self, "_snapshot", None)
+            if snapshot:
+                self._snapshot = {**snapshot, "running_progress": self.current_progress}
+            if self._beat:
+                self._write_beat({**self._beat, "running_progress": self.current_progress})
 
     def _refresh_snapshot(self):
         """Update the status snapshot that bridge workers answer health reads from."""
@@ -1252,7 +1290,9 @@ class InteractiveHost:
             # The heartbeat the sidecar reads while this thread is held (host/heartbeat.py).
             "running_part": self.current_part if self.running_method else None,
             "running_started_at": self.current_started_at if self.running_method else None,
+            "running_progress": self.current_progress if self.running_method else None,
             "session_id": getattr(getattr(self, "services", None), "session_id", None),
+            "nx_syslog": getattr(self, "nx_syslog", None),
             "blocked_by_dialog": self.blocked_by,
             "operation_elapsed_seconds": (
                 time.monotonic() - self.operation_started
@@ -1530,6 +1570,8 @@ class InteractiveHost:
         self.current_intent = params.get("intent")
         self.current_operation_id = params.get("operation_id")
         self.current_started_at = time.time()
+        self.current_progress = None
+        self._progress_written = 0.0
         self.last_error = None
         result = error = None
         watch = None
@@ -1600,7 +1642,7 @@ class InteractiveHost:
             self.operation_started = None
             self.blocked_by = None  # the call ended: no dialog holds it any more
             self.current_summary = self.current_intent = self.current_started_at = None
-            self.current_part = None
+            self.current_part = self.current_progress = None
             self._remember_model()
             try:
                 self.publish()
@@ -2291,6 +2333,29 @@ class InteractiveHost:
                 self.descriptor_path.unlink()
         except (ValueError, OSError):
             pass
+        self._shed()
+
+    def _shed(self):
+        """Let go of what a stopped host holds. The host itself stays referenced until NX
+        exits (its native callback delegates: :func:`start`, the startup app's retired
+        list), so without this every development reload would leave its registries, undo
+        history and snapshot in NX's memory. The next host reads the refs from
+        refs-live.json, written after every call; this one never writes it again.
+        Never raises."""
+        services = getattr(self, "services", None)
+        objects, references = (getattr(services, n, None) for n in ("objects", "references"))
+        with contextlib.suppress(Exception):
+            references.live_path = None  # the emptied table never overwrites the file
+        for owner, names in (
+            (services, ("history", "highlighted", "_retired", "_names", "_generations")),
+            (services, ("checkpoints", "owned_parts", "granted_parts", "dev_tools")),
+            (objects, ("_objects", "_stale_ids", "_identities")),
+            (references, ("_entries", "_identity", "_body_order")),
+        ):
+            for name in names:
+                with contextlib.suppress(Exception):
+                    getattr(owner, name).clear()
+        self._snapshot = None
 
 
 def start(workspace, descriptor_path, resident=False, *, dev=False, driver=None):

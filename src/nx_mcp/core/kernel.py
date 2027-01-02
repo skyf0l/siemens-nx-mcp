@@ -40,12 +40,14 @@ from __future__ import annotations
 
 import contextlib
 import copy
+import json
+import os
 import time
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, NoReturn, cast
 
-from nx_mcp.core import busy, evidence, parking, switching
+from nx_mcp.core import busy, evidence, parking, presence, switching
 from nx_mcp.core import marks as undo_marks
 from nx_mcp.core import target as targets
 from nx_mcp.core.errors import CATEGORIES, NXError, classify, fail, missing_member, pinpoint
@@ -610,6 +612,41 @@ def _gate_ownership(spec, services: Services, args: dict) -> dict | None:  # gat
     if spec.effect == "model" and not in_new_part:
         check_owned(services, services.work_part())
     return services.modified_flags()
+
+
+def _foreign_flags(spec, services: Services) -> dict | None:  # gate 6r (before)
+    """IsModified of the parts the agent does not own, before a read or view call: gate 6
+    undoes a model call that changes them; a read cannot be undone that way, so it says
+    so (:func:`_note_foreign`). Found live: reads whose NX calls made objects in the
+    engineer's work part (UF AskArcData, a settings builder) left it modified."""
+    if spec.effect not in ("read", "view"):
+        return None
+    try:
+        return services.modified_flags()
+    except Exception:
+        return None
+
+
+def _note_foreign(services: Services, tx: Tx, flags: dict | None) -> None:  # gate 6r (after)
+    if not flags:
+        return
+    try:
+        after = services.modified_flags()
+    except Exception:
+        return
+    changed = sorted(k for k, was in flags.items() if not was and after.get(k))
+    if not changed:
+        return
+    names = []
+    for key in changed[:5]:
+        with contextlib.suppress(Exception):
+            names.append(targets.file_name(targets.part_by_key(services, key)))
+    tx.warn(
+        "NX_FOREIGN_MODIFIED",
+        f"This {tx.spec.name} call left {', '.join(names) or len(changed)} marked modified, a "
+        "part the agent does not own: NX will ask the engineer to save it on close. Tell "
+        "the engineer it holds no change of yours; report it as an NX MCP bug",
+    )
 
 
 def _check_ownership_after(services: Services, flags: dict | None) -> None:  # gate 6 (after)
@@ -1282,7 +1319,123 @@ class _Phases(dict):
         self._at = now
 
 
+# Seconds of budget per item of a call's longest list argument (gate 9 budget): a list
+# of 30 sketch dimensions must not hit the fixed 30 s of a light call, and every
+# list-taking tool gets this without remembering ``tx.scale_budget``. A tool that knows
+# a better per-item cost still calls it; the larger budget wins (capped).
+LIST_ITEM_SECONDS = {"model": 2.0, "view": 1.0}
+
+
+def _scale_by_lists(tx, spec, args) -> None:
+    if not isinstance(args, dict):
+        return
+    longest = max((len(v) for v in args.values() if isinstance(v, list)), default=0)
+    per_item = LIST_ITEM_SECONDS.get(spec.effect)
+    if longest > 1 and per_item:
+        tx.scale_budget(longest, per_item)
+
+
 def run(spec, args, ctx: Context) -> dict:
+    """One call through every gate (:func:`_run`), recorded on the presence board
+    (``core/presence.py``: who uses this NX and for what) at its start and end; an unchanged
+    retry of the call that just failed is named in its error (:func:`_note_repeated`)."""
+    root = _board_root(ctx.services)
+    caller = _caller_key(args, ctx)
+    if root is not None:
+        presence.started(root, os.getpid(), caller, tool=spec.name, intent=ctx.intent,
+                         part=_part_text(args, ctx))  # fmt: skip
+    envelope: dict = {}
+    try:
+        envelope = _run(spec, args, ctx)
+        _note_repeated(spec, args, ctx, envelope)
+        return envelope
+    finally:
+        if root is not None:
+            presence.finished(root, os.getpid(), caller, tool=spec.name,
+                              ok=bool(envelope.get("ok")))  # fmt: skip
+
+
+# A caller sending the very call that just failed again, unchanged and next (the same
+# tool, arguments and error, no other call between): an agent retrying blindly
+# (nx_close_part sent 8 times in a row, say). The error then says so, whatever the tool.
+# Waits (busy NX, an unknown outcome) are not counted; any other call of that caller
+# starts over.
+_REPEATS: dict[str, tuple[str, str, int, float]] = {}  # caller -> (call, code, count, time)
+REPEAT_WINDOW = 600.0
+_REPEATS_KEPT = 64
+_RETRY_LATER = frozenset({"after_wait", "after_status_check"})
+
+
+def _note_repeated(spec, args, ctx: Context, envelope: dict) -> None:
+    plain, keys = targets.split_call_keys(spec, args)
+    found = targets.check_caller(keys.get("caller", ctx.caller))
+    if found is None:  # an unidentified caller: calls of different agents cannot be told
+        return
+    who = found["id"]
+    try:
+        same_call = {k: v for k, v in plain.items() if k != "operation_id"}
+        same_call["part"] = keys.get("part", ctx.part)  # another part is another call
+        call = f"{spec.name}|{json.dumps(same_call, sort_keys=True, default=str)}"
+    except (AttributeError, TypeError, ValueError):
+        _REPEATS.pop(who, None)
+        return
+    last = _REPEATS.pop(who, None)
+    error = envelope.get("error")
+    if envelope.get("ok") or not isinstance(error, dict) or not error.get("code"):
+        return
+    code = str(error["code"])
+    if error.get("retry") in _RETRY_LATER:
+        return
+    now = time.monotonic()
+    same = last is not None and last[:2] == (call, code) and now - last[3] < REPEAT_WINDOW
+    count = last[2] + 1 if same and last is not None else 1
+    _REPEATS[who] = (call, code, count, now)
+    while len(_REPEATS) > _REPEATS_KEPT:
+        _REPEATS.pop(next(iter(_REPEATS)))
+    if count > 1:
+        error["details"] = {**(error.get("details") or {}), "repeated": count}
+        error["hint"] = (
+            f"This exact call failed {count} times in a row with {code}: it fails again "
+            "unless an argument or the model changes. " + str(error.get("hint") or "")
+        ).strip()
+
+
+def _board_root(services):
+    try:
+        return Path(services.workspace.root)
+    except Exception:  # services without a workspace (tests): no board
+        return None
+
+
+def _caller_key(args, ctx) -> str | None:
+    raw = args.get("caller", ctx.caller) if isinstance(args, dict) else ctx.caller
+    found = targets.check_caller(raw)
+    return found["id"] if found else None
+
+
+def _part_text(args, ctx):
+    value = args.get("part", ctx.part) if isinstance(args, dict) else ctx.part
+    return value if isinstance(value, str) else None
+
+
+def _note_reservation(tx, services, caller) -> None:
+    """``NX_RESERVED`` on a changing call while another caller's announcement runs."""
+    root = _board_root(services)
+    if root is None:
+        return
+    held = presence.reservation(root, caller["id"] if caller else None, pid=os.getpid())
+    if held:
+        who = held.get("label") or held["caller"]
+        tx.warn(
+            "NX_RESERVED",
+            f"{who} announced work in this NX until {held['until']}"
+            + (f": {held['task']}" if held.get("task") else "")
+            + ". This call ran; check nx_get_status agents and agree before changing their "
+            "parts or the display",
+        )
+
+
+def _run(spec, args, ctx: Context) -> dict:
     services = ctx.services
     operation_id = ctx.operation_id or new_operation_id()
     receipts = Receipts(services.store, services.session_id)
@@ -1349,6 +1502,7 @@ def run(spec, args, ctx: Context) -> dict:
         )
         _gate_requires(spec, services, explicit=part_text is not None)  # 4
         flags = _gate_ownership(spec, services, checked.args)  # 6
+        foreign = _foreign_flags(spec, services)  # 6r
         part = services.work_part()
         if spec.effect != "read":  # 7
             record, replay = receipts.begin(
@@ -1385,7 +1539,10 @@ def run(spec, args, ctx: Context) -> dict:
         tx.mark = mark
         tx.target = target
         tx.bound = bound
+        _scale_by_lists(tx, spec, raw_args)
         tx.caller = caller
+        if spec.effect != "read":
+            _note_reservation(tx, services, caller)
         if spec.effect == "model":
             tx.snapshot_part = part  # the part ``before`` is of (``tx.touch_part``)
         for code, message in bound.notes:
@@ -1406,6 +1563,7 @@ def run(spec, args, ctx: Context) -> dict:
             fail("NX_ERROR", f"{spec.name} returned {type(data).__name__}, not an object")
         bound.check()  # 4s (after): the switched target is still the work part
         _check_ownership_after(services, flags)  # 6 (after)
+        _note_foreign(services, tx, foreign)  # 6r (after)
         changes = None
         if spec.effect == "model":
             seen, after = _readback_parts(spec, services, tx, part, before, mark)  # 11
@@ -1454,6 +1612,13 @@ def run(spec, args, ctx: Context) -> dict:
             envelope["units"] = {k: v for k, v in tx.units.items() if v}
         envelope["frame"] = tx.frame
         page = data.pop("page", None) if isinstance(data.get("page"), dict) else None
+        if page is not None and page.get("next_offset") is not None:
+            # A cut listing reads like a complete one (19 of 37 pattern instances).
+            tx.warn(
+                "NX_PARTIAL_PAGE",
+                f"Showing {page.get('returned')} of {page.get('total')}: "
+                f"pass offset {page['next_offset']} for the next page",
+            )
         envelope["data"] = data
         if changes is not None:
             envelope["changes"] = changes

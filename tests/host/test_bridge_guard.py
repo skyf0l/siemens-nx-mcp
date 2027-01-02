@@ -27,14 +27,14 @@ from nx_mcp.core.errors import NXError
 
 def test_run_timeouts_follow_the_cost_class():
     catalogue.load()
-    assert bridge.run_timeout("nx_set_camera") == DISPATCHER_TIMEOUT  # light
+    assert bridge.run_timeout("nx_get_camera") == DISPATCHER_TIMEOUT  # light
     assert bridge.run_timeout("nx_run_batch") == 330.0  # heavy: 300 s budget + 30
     assert bridge.run_timeout("nx_import_model") == 1830.0  # long: 1800 s budget + 30
     assert bridge.run_timeout("not_a_tool") == DISPATCHER_TIMEOUT
-    assert bridge.client_timeout("nx_set_camera") == CLIENT_TIMEOUT  # solo light: unchanged
+    assert bridge.client_timeout("nx_get_camera") == CLIENT_TIMEOUT  # solo light: unchanged
     assert bridge.client_timeout("nx_import_model") == QUEUE_TIMEOUT + 1830.0 + 15.0
     client = BridgeClient("127.0.0.1", 1, token="t", per_cost=True)
-    assert client.timeout_for("nx_import_model") > client.timeout_for("nx_set_camera")
+    assert client.timeout_for("nx_import_model") > client.timeout_for("nx_get_camera")
     assert BridgeClient("127.0.0.1", 1, token="t").timeout_for("nx_import_model") == CLIENT_TIMEOUT
     assert DescriptorBridgeClient("x.json").per_cost is True
 
@@ -141,3 +141,18 @@ def test_a_read_fails_fast_when_nx_does_not_take_it():
                                   queue_timeout_for=lambda m: 1 / 0)  # fmt: skip
     with pytest.raises(NXError):  # a failing rule falls back to queue_timeout
         broken.call("x", {})
+
+
+def test_list_scaled_calls_get_the_scaled_budget_to_run():
+    """The kernel grows a model or view call's budget by its longest list (up to 300 s):
+    the caller must wait that long, not stop at the light 120 s while NX still works."""
+    from nx_mcp.core import kernel, tx
+
+    catalogue.load()
+    assert set(bridge.LIST_SCALED_EFFECTS) == set(kernel.LIST_ITEM_SECONDS)
+    assert bridge.LIST_SCALED_RUN_SECONDS == tx.SCALED_BUDGET_CAP_SECONDS + 30
+    assert bridge.run_timeout("nx_create_sketch_dimensions") == 330.0  # model, a list
+    assert bridge.run_timeout("nx_set_appearance") == 330.0  # view, a list of objects
+    assert bridge.run_timeout("nx_analyze_faces") == DISPATCHER_TIMEOUT  # a light read: unscaled
+    scaled = [s.name for s in catalogue.specs() if bridge.run_timeout(s.name) == 330.0]
+    assert len(scaled) > 50

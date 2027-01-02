@@ -39,7 +39,12 @@ play), the journal only shows the panel with `NX MCP bridge is already running i
 this NX (started by the ...)`; it never starts a second bridge, also not when NX runs
 the journal in another Python interpreter (the bootstrap marks the NX process with a
 named kernel object that every interpreter sees). After **Stop bridge**,
-playing the journal starts the host again. If the host cannot start, the journal
+playing the journal starts the host again; so does `python scripts/start_host.py` from
+outside NX (any mode, no development setting needed), which lets an agent bring the
+bridge back while nobody is at NX. It only starts a stopped host in an NX where the
+startup application or this journal is loaded; it never closes, kills or restarts NX.
+So **Stop bridge** pauses agents but does not lock them out; to keep them out, use
+**Ask me first** and decline, or exit NX. If the host cannot start, the journal
 fails with the error (also in `<workspace>/.nx-mcp/resident-error.txt`).
 
 ### Start with NX automatically (optional)

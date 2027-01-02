@@ -25,6 +25,26 @@ def _age(store: OperationStore, op: str, days: float, suffix: str = ".json") -> 
     os.utime(store.root / (op + suffix), (stamp, stamp))
 
 
+def test_progress_retries_a_transient_windows_file_lock(tmp_path, monkeypatch):
+    store = OperationStore(tmp_path)
+    record = _record("op_progress", "running")
+    store.put(record)
+    original = os.replace
+    calls = []
+
+    def locked_once(src, dst):
+        calls.append(dst)
+        if len(calls) == 1:
+            raise PermissionError(13, "Access is denied")
+        original(src, dst)
+
+    monkeypatch.setattr(os, "replace", locked_once)
+    record["progress"] = {"completed": 4, "total": 6}
+    store.put(record)
+    assert len(calls) == 2 and store.get("op_progress") == record
+    assert (store.running / "op_progress").exists()
+
+
 def test_markers_follow_the_running_state(tmp_path):
     store = OperationStore(tmp_path)
     assert not store.running.exists()  # made on first use only

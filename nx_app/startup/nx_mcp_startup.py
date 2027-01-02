@@ -24,6 +24,9 @@ Environment:
   NX_MCP_DEV=1         development behaviour: the panel says "NX MCP DEV", the host
                        reloads from disk on <workspace>/.nx-mcp/dev-restart
                        (scripts/dev_reload.py) and nx_dev_python is available.
+Any mode: <workspace>/.nx-mcp/host-start (scripts/start_host.py) starts the host again
+after its panel was stopped or closed, so an agent can bring the bridge back while nobody
+is at NX; a running host ignores it (the marker is removed).
 This module is the only code NX keeps loaded; nx_mcp is imported from disk by it.
 """
 
@@ -51,6 +54,7 @@ STATE_DIR = Path(WORKSPACE) / ".nx-mcp"
 ERROR_FILE = STATE_DIR / "resident-error.txt"
 STATE_FILE = STATE_DIR / "dev-state.json"
 RESTART_FILE = STATE_DIR / "dev-restart"
+START_FILE = STATE_DIR / "host-start"  # any mode: start a stopped host
 TICK_MS = 50
 RESTART_ATTEMPTS = 5  # Per reload request; then the request is dropped.
 RESTART_BACKOFF_MAX = 8.0  # Seconds between attempts after a failed restart.
@@ -70,6 +74,7 @@ state = {
     "retired": [],  # Old hosts keep native callback delegates alive until NX exits.
     "keep": [],  # This module's own native delegates.
     "busy": False,
+    "stop_noted": False,  # a stopped host was written to the state file
     "loader": None,  # "startup app" or "journal": what armed this bootstrap.
     "marker": None,  # Handle of the process-wide MARKER this bootstrap created.
 }
@@ -288,6 +293,7 @@ def purge_nx_mcp():
 def start_host():
     """(Re)import nx_mcp from disk and start a host; failures are reported, never raised."""
     state["generation"] += 1
+    state["stop_noted"] = False
     RESTART_FILE.unlink(missing_ok=True)
     try:
         problem = python_problem()
@@ -359,6 +365,11 @@ def tick():
             if nx_has_main_window():
                 start_host()
             return
+        if START_FILE.exists():
+            START_FILE.unlink(missing_ok=True)
+            if host is None or host.stopped:
+                start_host()
+                return
         if DEV and RESTART_FILE.exists() and time.monotonic() >= state["restart_after"]:
             try:
                 restart_host()
@@ -369,7 +380,8 @@ def tick():
         # A backed-off restart keeps ticking the current host meanwhile.
         if host is not None and not host.stopped:
             host.tick()
-        elif host is not None and host.stopped and DEV:
+        elif host is not None and host.stopped and not state.get("stop_noted"):
+            state["stop_noted"] = True  # once: scripts/start_host.py reads it
             write_state(running=False, ok=True, error=None)
     except BaseException as exc:  # Never let an exception reach NX's message loop.
         with contextlib.suppress(OSError):

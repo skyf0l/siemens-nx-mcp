@@ -194,7 +194,7 @@ class ToolSpec:
     target: str = "refs"
     target_resolver: Callable | None = field(default=None, repr=False)
     # Decorator ``switch``: how the kernel makes the target current (gate 4s, phase P2):
-    # ``none`` (reads: never), ``work`` (quiet work-part switch), ``display`` (shown).
+    # ``none`` (reads: bound, quiet work part), ``work`` (quiet work-part switch), ``display`` (shown).
     switch: str = "none"
     # Decorator ``display_bound``: the call needs its target displayed: True (always,
     # implies switch ``display``) or the variant values that do, ``/<param>[/<key>]``

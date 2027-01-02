@@ -19,7 +19,7 @@ from typing import Any
 
 from nx_mcp.core.errors import counted
 
-LINE_WIDTH = 84
+LINE_WIDTH = 120  # characters per panel line (interactive.OPEN_WINDOW has room for them)
 ENGINEER_CHANGE = "You changed the model — agent will re-read its references"
 LOG_LIMIT_BYTES = 5 * 1024 * 1024
 # Why a queued step never ran: its client gave up (``expires_at`` passed, or it closed

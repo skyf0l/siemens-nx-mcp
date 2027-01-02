@@ -66,6 +66,7 @@ def nx(monkeypatch):
     monkeypatch.setattr(dialogs, "scan", lambda pid, **kw: list(seen.dialogs))
     monkeypatch.setattr(heartbeat, "responding", lambda pid: seen.responding)
     monkeypatch.setattr(heartbeat, "cpu_seconds", cpu)
+    monkeypatch.setattr(heartbeat, "nx_processes", lambda: [])
     monkeypatch.setattr(heartbeat, "SAMPLE_SECONDS", 0.01)
     monkeypatch.setattr(heartbeat.time, "sleep", lambda s: None)
     return seen
@@ -86,6 +87,21 @@ def test_a_long_step_is_busy_with_tool_part_and_time(tmp_path, nx):
     assert "computing nx_check_model on bracket.prt for 40 min" in health["message"]
     assert "accepts no call until that step ends" in health["message"]
     assert "Do not resend nx_check_model" in health["hint"]
+
+
+def test_a_long_steps_progress_shows_while_nx_is_held(tmp_path, nx):
+    """The host writes the call's last checkpoint into the heartbeat; the sidecar's status
+    (NX held, the bridge cannot answer) and the busy message carry it."""
+    beat(tmp_path, running="nx_check_interference")
+    path = tmp_path / ".nx-mcp" / "ui-state.json"
+    state = json.loads(path.read_text(encoding="utf-8"))
+    state["running_progress"] = {"completed": 12, "total": 40, "at": "2026-11-18T09:00:00"}
+    path.write_text(json.dumps(state), encoding="utf-8")
+    health = heartbeat.assess(tmp_path, PID)
+    assert health["running"]["progress"]["completed"] == 12
+    assert "nx_check_interference on bracket.prt for 40 min (step 12 of 40)" in health["message"]
+    envelope = st.sidecar_envelope(tmp_path, health, {}, beat=state)
+    assert envelope["data"]["operation"]["progress"] == state["running_progress"]
 
 
 def test_the_running_operation_id_shows_only_to_its_own_reader(tmp_path, nx):
@@ -123,6 +139,62 @@ def test_a_gone_process_or_no_host_is_down(tmp_path, nx):
     assert health["state"] == "down" and f"pid {PID}" in health["message"]
     health = heartbeat.assess(tmp_path, None, registered=False)
     assert health["state"] == "down" and "No NX MCP host is registered" in health["message"]
+
+
+def test_nx_open_without_a_host_says_so_and_names_the_start_journal(tmp_path, nx, monkeypatch):
+    monkeypatch.setattr(heartbeat, "nx_processes", lambda: [5150])
+    health = heartbeat.assess(tmp_path, None, registered=False)
+    assert health["state"] == "down" and health["nx_pids"] == [5150]
+    assert "NX is open (pid 5150)" in health["message"]
+    assert "Alt+F8" in health["hint"] and "start.py" in health["hint"]
+
+
+def test_a_restarted_nx_without_a_host_is_named_not_reported_as_not_running(
+    tmp_path, nx, monkeypatch
+):
+    """The descriptor still names an NX that exited while the engineer's new NX runs without
+    a host: "NX is not running" would send the agent to start another one."""
+    beat(tmp_path)
+    nx.alive = False
+    monkeypatch.setattr(heartbeat, "nx_processes", lambda: [PID, 5150])
+    health = heartbeat.assess(tmp_path, PID)
+    assert health["state"] == "down" and health["nx_pids"] == [5150]
+    assert health["message"].startswith("NX is open (pid 5150) but no NX MCP host")
+    assert f"pid {PID}) has exited" in health["message"]
+    assert "start_host.py" in health["hint"] and "nx_get_operation" in health["hint"]
+    monkeypatch.setattr(heartbeat, "nx_processes", lambda: [])
+    assert heartbeat.assess(tmp_path, PID)["message"].startswith(f"NX (pid {PID}) is not running")
+
+
+def test_nx_that_died_says_where_it_crashed_from_its_syslog(tmp_path, nx, monkeypatch):
+    """The heartbeat names NX's syslog; once NX is gone the status quotes the crash."""
+    syslog = tmp_path / "nx.syslog"
+    syslog.write_text(
+        "&MACRO WINDOW RESIZE 1.0 23.0 13.3\nShutting down WebView2 Environment\n"
+        "+++ Exception c0000005 occurred in native CPython code\n"
+        "*** EXCEPTION: O/S ERROR: signal  11 in line 3117 of o:\\error.cxx at Tue Nov 17 "
+        "14:07:14 2026 W. Europe Standard Time\n"
+        "[ 1] 7FF927C19D03          (libsyss) \n[ 2] 015543FD1A6E          (webviewbrowser) \n",
+        encoding="utf-8",
+    )
+    beat(tmp_path)
+    path = tmp_path / ".nx-mcp" / "ui-state.json"
+    state = json.loads(path.read_text(encoding="utf-8"))
+    path.write_text(json.dumps({**state, "nx_syslog": str(syslog)}), encoding="utf-8")
+    nx.alive = False
+    health = heartbeat.assess(tmp_path, PID)
+    assert health["state"] == "down"
+    assert health["crash"]["modules"] == ["libsyss", "webviewbrowser"]
+    assert health["crash"]["before"][-1] == "Shutting down WebView2 Environment"
+    assert "it crashed at Tue Nov 17 14:07:14 2026" in health["message"]
+    assert health["hint"].startswith("Tell the engineer NX crashed")
+    monkeypatch.setattr(heartbeat, "nx_processes", lambda: [5150])  # the engineer's new NX
+    again = heartbeat.assess(tmp_path, PID)
+    assert again["crash"] == health["crash"] and "NX is open (pid 5150)" in again["message"]
+    assert f"; NX {PID} crashed at Tue Nov 17" in again["message"]  # not the new one
+    syslog.write_text("WebView2 Environment Shutdown Complete\n", encoding="utf-8")
+    closed = heartbeat.assess(tmp_path, PID)  # closed normally: no crash to report
+    assert "crash" not in closed and "crashed" not in closed["message"]
 
 
 def test_a_modal_dialog_is_reported_as_such(tmp_path, nx):

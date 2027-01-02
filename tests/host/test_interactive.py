@@ -410,3 +410,50 @@ def test_a_development_snippet_that_changed_nothing_is_a_read_in_the_activity_li
     assert not interactive._model_unchanged("nx_dev_python", {"mutation_outcome": "committed"})
     assert not interactive._model_unchanged("nx_dev_python", None)
     assert interactive._model_unchanged("nx_get_status", {"mutation_outcome": "committed"})
+
+
+def test_a_stopped_host_lets_go_of_its_registries_and_history(tmp_path):
+    """A stopped host stays referenced until NX exits (native callback delegates), so
+    every development reload kept its registries, undo history and snapshot in NX."""
+    from types import SimpleNamespace as NS
+    from unittest.mock import Mock
+
+    from nx_mcp.bridge import ObjectRegistry
+    from nx_mcp.core.references import References
+    from nx_mcp.interactive import InteractiveHost
+
+    live = tmp_path / "refs-live.json"
+    live.write_text("the refs of the last call", encoding="utf-8")
+    objects = ObjectRegistry()
+    objects._objects["obj_1"] = object()
+    objects._identities[("p", "body", "1")] = "obj_1"
+    objects._stale_ids.add("obj_0")
+    references = References(Mock(), live_path=live)
+    references._entries["@b1"] = object()
+    references._identity[("p", "body", "1")] = "@b1"
+    references._body_order["p"] = (1, {})
+    references.version = 1
+    services = NS(
+        objects=objects, references=references, history=[{"mark": 1}], checkpoints={"a": {}},
+        highlighted=[1], _retired={"obj_0": 1}, _names={"obj_1": ("j", "n")},
+        _generations={1: 1}, owned_parts={"p": 1}, granted_parts={"q": 1}, dev_tools={"d": 1},
+    )  # fmt: skip
+    host = InteractiveHost.__new__(InteractiveHost)
+    host.services, host._snapshot, host.timer = services, {"parts": [1]}, None
+    host.dispatcher, host.server, host.panel = Mock(), Mock(), Mock()
+    host._release_to_engineer, host.descriptor_path = Mock(), tmp_path / "none.json"
+    host.stop()
+
+    assert host._snapshot is None
+    kept = [n for n, v in vars(services).items() if isinstance(v, (list, dict)) and v]
+    assert not kept
+    assert not (objects._objects or objects._identities or objects._stale_ids)
+    assert not (references._entries or references._identity or references._body_order)
+    references.persist()  # a late one never overwrites what the next host reads
+    assert live.read_text(encoding="utf-8") == "the refs of the last call"
+
+
+def test_stopping_a_host_that_never_got_its_services_does_not_raise():
+    from nx_mcp.interactive import InteractiveHost
+
+    InteractiveHost.__new__(InteractiveHost)._shed()

@@ -3,10 +3,11 @@
 Gate 3t (``core/target.py``) names the part a call acts on; this gate makes NX act there
 and puts the engineer's state back when the call ends (:func:`enter`, :meth:`Bound.leave`):
 
-- ``none`` (``spec.switch_for``: reads): no NX change. A target that is not the work
+- ``none`` (``spec.switch_for``: reads): no redraw. A target that is not the work
   part is *bound* (``Services.bound``): ``tx.part``, ``Services.work_part``, units,
-  ``requires`` and sheets follow it; ``tx.scratch`` makes it the work part quietly for
-  its block.
+  ``requires`` and sheets follow it, and it is also the quiet work part for the call
+  (objects NX calls make land in it, not in the engineer's work part); a part NX will
+  not make work stays bound only.
 - ``work`` (model tools): the target becomes the work part (``Services.switch``:
   ``Parts.SetWork`` for the display part or a component prototype under it, else
   ``uf.Assem.SetWorkPartQuietly``); the display does not move.
@@ -242,6 +243,15 @@ def enter(spec, args, target, services, *, explicit: bool, nested: bool = False)
     if mode == "none":
         bound.previous, bound.bound = services.bound, True
         services.bound = target.part
+        # A read also makes its target NX's work part (a quiet switch, no redraw) for the
+        # call: NX objects its calls make go to the work part, and reads bound only by
+        # services.bound left the engineer's work part modified (NX 2606 background runs:
+        # UF AskArcData, a view-settings builder, a feature's edit builder). Restored at
+        # leave; a part NX will not make work stays bound only.
+        with contextlib.suppress(NXError):
+            switch = services.switch(target.part, "work")
+            if switch is not None:
+                bound.switch = switch
         return bound
     switch = services.switch(target.part, mode, application=_application(spec))
     if switch is None:  # services that cannot switch (P0 rule): refuse a named part

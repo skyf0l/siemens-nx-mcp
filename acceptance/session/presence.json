@@ -1,0 +1,15 @@
+{
+  "covers": {"nx_set_presence": []},
+  "part": null,
+  "steps": [
+    {"call": "nx_set_presence", "args": {"label": "acceptance presence", "task": "checking the board", "minutes": 5},
+     "expect": {"data.caller": {"matches": "^dev-"}, "data.label": "acceptance presence",
+                "data.task": "checking the board", "data.until": {"matches": "^[0-9]{2}:[0-9]{2}:[0-9]{2}$"}}},
+    {"call": "nx_get_status", "args": {"include": ["agents"]},
+     "expect": {
+                "data.agents.callers.0.self": true, "data.agents.callers.0.label": "acceptance presence",
+                "data.agents.callers.0.kind": "script"}},
+    {"call": "nx_set_presence", "args": {"label": "acceptance presence", "done": true},
+     "expect": {"data.task": null, "data.until": null}}
+  ]
+}
