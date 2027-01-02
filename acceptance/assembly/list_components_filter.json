@@ -1,0 +1,29 @@
+{
+ "covers": {"nx_list_components": []},
+ "fixture": null,
+ "part": "new",
+ "steps": [
+  {"call": "nx_create_part", "setup": true, "args": {"path": "$run/lf_leaf.prt", "units": "mm"}},
+  {"call": "nx_create_primitive", "setup": true, "args": {"part": "lf_leaf", "shape": "block", "length": 10, "width": 10, "height": 10}},
+  {"call": "nx_save_part", "setup": true, "args": {"part": "lf_leaf"}},
+  {"call": "nx_create_part", "setup": true, "args": {"path": "$run/lf_sub.prt", "units": "mm", "display": true}},
+  {"call": "nx_create_component", "setup": true, "args": {"part": "lf_sub", "path": "$run/lf_leaf.prt", "name": "LEAF"}},
+  {"call": "nx_save_part", "setup": true, "args": {"part": "lf_sub"}},
+  {"call": "nx_create_part", "setup": true, "args": {"path": "$run/lf_top.prt", "units": "mm", "display": true}},
+  {"call": "nx_create_component", "setup": true, "args": {"part": "lf_top", "path": "$run/lf_sub.prt", "name": "SUB"}},
+  {"call": "nx_create_component", "setup": true, "args": {"part": "lf_top", "path": "$run/lf_leaf.prt", "name": "BOLT_1", "pose": {"translation": [20, 0, 0]}}},
+  {"call": "nx_create_component", "setup": true, "args": {"part": "lf_top", "path": "$run/lf_leaf.prt", "name": "BOLT_2", "pose": {"translation": [40, 0, 0]}}},
+  {"call": "nx_list_components", "args": {"part": "lf_top"},
+   "expect": {"page.total": 4}},
+  {"call": "nx_list_components", "args": {"part": "lf_top", "name": "bolt_*"},
+   "expect": {"page.total": 2, "data.items": {"count": 2}}},
+  {"call": "nx_list_components", "args": {"part": "lf_top", "max_depth": 1},
+   "expect": {"page.total": 3}},
+  {"call": "nx_list_components", "args": {"part": "lf_top", "name": "leaf"},
+   "expect": {"page.total": 1, "data.items.0.path": "SUB/LEAF", "data.items.0.depth": 1}},
+  {"call": "nx_list_components", "args": {"part": "lf_top", "name": "BOL"},
+   "expect": {"page.total": 0}},
+  {"call": "nx_list_components", "args": {"part": "lf_top", "max_depth": 0},
+   "expect": {"error.category": "invalid_argument", "error.field": "/max_depth"}}
+ ]
+}

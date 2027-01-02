@@ -212,6 +212,20 @@ def test_create_and_edit_show_the_explosion_in_the_work_view_unless_display_fals
     assert bad.mutation_outcome == "rolled_back" and bad.error["details"]["check"] == "view"
 
 
+def test_fit_false_shows_an_explosion_and_keeps_the_camera(nx):
+    made = run(nx, "nx_create_explosion", name="E1", fit=False,
+               placements=[{"component": nx.b.ref, "offset": [0, 0, 40]}])  # fmt: skip
+    assert made.ok and made.data["views"] and not nx.fitted, made
+    ex = made.data["explosion"]["id"]
+    edited = run(nx, "nx_edit_explosion", explosion=ex,  # already shown: no fit
+                 placements=[{"component": nx.a.ref, "offset": [0, 0, 5]}])  # fmt: skip
+    run(nx, "nx_set_explosion_display", part="asm", fit=False)
+    shown = run(nx, "nx_set_explosion_display", explosion=ex, fit=False)
+    assert edited.ok and shown.ok and not nx.fitted
+    run(nx, "nx_set_explosion_display", part="asm")
+    assert nx.fitted  # the default still fits
+
+
 def test_explosion_is_not_shown_while_a_drawing_sheet_is_open(nx):
     from types import SimpleNamespace as NS
 
@@ -336,6 +350,7 @@ def test_animation_renders_frames_and_restores_poses(nx, monkeypatch):
 
     monkeypatch.setattr(capture, "studio_png", render)
     _solid(nx, nx.b)
+    nx.regenerated.clear()
     ok = run(nx, "nx_export_explosion_animation", explosion=ex, path="out/e.html", frames=3,
              fps=2, width=320, height=240, fit=False)  # fmt: skip
     assert ok.ok, ok
@@ -343,6 +358,8 @@ def test_animation_renders_frames_and_restores_poses(nx, monkeypatch):
     assert ok.data["frame_count"] == 3 and ok.data["path"] == "out/e.html"
     assert ok.data["trace_count"] == 1
     assert (nx.root / "out" / "e.html").read_text().count("data:image/png;base64,") == 3
+    # one regeneration for the first frame and one on restoring, a cheap refresh between
+    assert len(nx.regenerated) == 2 and len(nx.refreshed) == 2
     assert nx.assembly.explosions[0].pose(nx.b)[0] == pytest.approx([30, 0, 60])
     view = nx.asm.ModelingViews.WorkView
     assert nx.assembly.view_explosion.get(int(view.Tag), 0) == 0
@@ -371,6 +388,25 @@ def test_animation_refuses_moved_components_without_solids(nx, monkeypatch):
     bad = run(nx, "nx_export_explosion_animation", explosion=ex, path="out/n.html", frames=2)
     assert bad.error["code"] == "NX_WRONG_GEOMETRY" and bad.error["field"] == "/explosion", bad
     assert "assembly cut" in bad.error["hint"] and bad.mutation_outcome == "not_started"
+
+
+def test_animation_counts_the_solids_inside_a_moved_sub_assembly(nx, monkeypatch):
+    from nx_mcp.kit import capture
+
+    def render(tx, path, width, height, **_kw):
+        path.write_bytes(b"png")
+        return width, height
+
+    monkeypatch.setattr(capture, "studio_png", render)
+    ex = explosion(nx, display=False)
+    run(nx, "nx_edit_explosion", explosion=ex, display=False, placements=[
+        {"component": nx.sub.ref, "offset": [0, 0, 40]}])  # fmt: skip
+    empty = run(nx, "nx_export_explosion_animation", explosion=ex, path="out/s.html", frames=2)
+    assert empty.error["code"] == "NX_WRONG_GEOMETRY", empty  # no solid anywhere inside it
+    _solid(nx, nx.n)  # SUB itself holds no body, its child N does and moves with it
+    ok = run(nx, "nx_export_explosion_animation", explosion=ex, path="out/s.html", frames=2,
+             fit=False)  # fmt: skip
+    assert ok.ok and not ok.warnings, ok
 
 
 def test_animation_fit_frames_the_assembled_and_exploded_states(nx, monkeypatch):
@@ -466,6 +502,20 @@ def test_reference_set_keeps_only_requested_members_when_nx_seeds_components(nx)
     assert [r[2]["details"]["member_count"] for r in listed] == [1, 1]
 
 
+def test_replace_gives_an_existing_reference_set_exactly_the_new_members(nx):
+    ok = run(nx, "nx_create_reference_set", name="ASMSET", objects=[nx.a.ref])
+    assert ok.ok
+    dup = run(nx, "nx_create_reference_set", name="asmset", objects=[nx.b.ref])
+    assert dup.error["code"] == "NX_ALREADY_EXISTS" and "replace=true" in dup.error["hint"]
+    again = run(nx, "nx_create_reference_set", name="asmset", objects=[nx.b.ref], replace=True)
+    assert again.ok and again.data["member_count"] == 1, again
+    assert again.data["members"][0]["id"] == nx.b.ref
+    assert again.data["reference_set"]["name"] == "ASMSET"  # the existing set, not a new one
+    assert [r.Name for r in nx.asm.reference_sets] == ["ASMSET"]
+    fresh = run(nx, "nx_create_reference_set", name="NEW", objects=[nx.a.ref], replace=True)
+    assert fresh.ok and fresh.data["member_count"] == 1  # nothing to replace: created
+
+
 def _body(nx, component):
     """A body of ``component``'s part and its occurrence in the assembly."""
     from tests.kit.objects import Body
@@ -513,6 +563,7 @@ def test_reference_set_in_a_component_rolls_back_and_restores_on_failure(nx):
 
     def lossy():
         rs = create()
+        rs.members.clear()  # nothing seeded: the requested member must be added, and is lost
         rs.AddObjectsToReferenceSet = lambda objs: rs.members.clear()
         return rs
 
@@ -528,6 +579,7 @@ def test_reference_set_membership_mismatch_rolls_back(nx):
 
     def lossy():
         rs = create()
+        rs.members.clear()  # nothing seeded: the requested member must be added, and is lost
         rs.AddObjectsToReferenceSet = lambda objs: rs.members.clear()
         return rs
 

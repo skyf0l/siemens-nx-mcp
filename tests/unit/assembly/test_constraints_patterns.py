@@ -689,3 +689,12 @@ def test_a_value_may_be_an_expression_that_keeps_driving_it(nx, monkeypatch):
     c = nx.assembly.positioner.Constraints[-1]
     assert c.Expression.RightHandSide == "gap * 2" and ok.data["value"] == 24
     assert calls == [("gap * 2", "length", "mm", "/value", True)]
+
+
+def test_editing_a_component_pattern_displays_its_assembly():
+    """The pattern builder's commit marks the displayed part modified whatever the work
+    part (NX 2606): the edit shows its target assembly."""
+    from nx_mcp.core import catalogue
+
+    spec = catalogue.load()["nx_edit_component_pattern"]
+    assert spec.switch_for({"pattern": "cp:9", "count": 5}) == "display"

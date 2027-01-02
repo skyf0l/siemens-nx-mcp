@@ -96,9 +96,32 @@ def delete_components(tx, objects):
         if not structure.is_direct_child(part, c):
             fail("NX_WRONG_OWNER", f"{c.Name} is not a direct component of the work part",
                  hint=common.OWNER_HINT)  # fmt: skip
+    arrangements = _lost_arrangements(part, objects)
     with native(default="NX_BUILD_FAILED"):
         tx.session.UpdateManager.AddToDeleteList(list(objects))
     model.update(tx)
+    if arrangements:
+        tx.warn(
+            "NX_NOTE",
+            f"Every component of {part.Name} was deleted: NX dropped its arrangements "
+            f"({', '.join(arrangements)}) with them, and the part is no longer an assembly. "
+            "nx_undo_operation brings them back; to rebuild an assembly in place, add the "
+            "new components first, then delete the old ones",
+        )
+
+
+def _lost_arrangements(part, objects) -> list[str]:
+    """The arrangement names NX drops when ``objects`` are every direct component of
+    ``part`` (an assembly keeps arrangements only while it has components); [] when
+    some component stays or the part has only its one default arrangement."""
+    deleted = {int(c.Tag) for c in objects}
+    children = structure.direct_children(part)
+    if not children or any(int(c.Tag) not in deleted for c in children):
+        return []
+    with contextlib.suppress(Exception):
+        names = sorted(str(a.Name) for a in part.ComponentAssembly.Arrangements)
+        return names if len(names) > 1 else []
+    return []
 
 
 @deleter("explosion")

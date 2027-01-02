@@ -69,6 +69,7 @@ class Placement(_PlacementRequired, total=False):
 
 forbid_extra(Placement)
 Display = Annotated[bool, Doc("Show it in the work view; false keeps the view as it is")]
+Fit = Annotated[bool, Doc("false: keep the camera")]
 # Components listed in a create result (nx_get_explosion pages them all).
 LISTED = 50
 # Largest exploded offset or translation, part units (a typo like 1e12 is refused).
@@ -182,6 +183,7 @@ def nx_create_explosion(
     name: Name,
     placements: Annotated[list[Placement], Items(1, 1000)] | None = None,
     display: Display = True,
+    fit: Fit = True,
 ) -> ExplosionData:
     """Create a named explosion of the work assembly and show it in its work view.
     placements (as in nx_edit_explosion) move components at once; the others stay assembled."""
@@ -235,7 +237,7 @@ def nx_create_explosion(
         out["placed"] = [after[t] for t in tags]
         out["moved_count"] = moved
     if display:
-        show_in_work_view(tx, part, created)
+        show_in_work_view(tx, part, created, fit=fit)
     out["views"] = exploded.views(tx, part, created)
     return out
 
@@ -248,9 +250,9 @@ class EditExplosionData(TypedDict):
     views: list[result.Row]
 
 
-def show_in_work_view(tx, part, ex) -> None:
-    """Show ``ex`` in the modeling work view and fit it (verified); a note instead while a
-    drawing sheet is the work view."""
+def show_in_work_view(tx, part, ex, *, fit: bool = True) -> None:
+    """Show ``ex`` in the modeling work view and fit it unless ``fit`` is false (the camera
+    kept); verified. A note instead while a drawing sheet is the work view."""
     if drawing.current(part) is not None or drawing.work_view_is_drawing(part):
         tx.warn("NX_NOTE", "A drawing sheet is open, so the explosion is not shown in the work "
                 "view: nx_set_explosion_display shows it in a view")  # fmt: skip
@@ -262,8 +264,9 @@ def show_in_work_view(tx, part, ex) -> None:
     with native(default="NX_BUILD_FAILED"):
         api.SetViewExplosion(view.Tag, ex.Tag)
     exploded.regenerate(tx)
-    with native():
-        view.Fit()
+    if fit:
+        with native():
+            view.Fit()
     got = int(api.AskViewExplosion(view.Tag) or 0)
     readback.expect(got == int(ex.Tag), "view", "The work view did not take the explosion",
                     actual=got)  # fmt: skip
@@ -331,7 +334,7 @@ def nx_edit_explosion(
             ],
         })  # fmt: skip
     if display:
-        show_in_work_view(tx, part, ex)
+        show_in_work_view(tx, part, ex)  # already shown: the camera stays
     return {
         "explosion": tx.ref(ex, "explosion"),
         "components": [after[t] for t in tags + reset_tags],
@@ -469,6 +472,7 @@ def nx_set_explosion_display(
         str, RefTo("modeling_view", doc="Modeling view 'mv:N' (nx_get_explosion model_views)")
     ]
     | None = None,
+    fit: Fit = True,
 ) -> DisplayData:
     """Show an explosion in a view, or the assembled (unexploded) state when explosion is
     omitted. The view is the modeling work view unless drawing_view or model_view names one;
@@ -502,7 +506,7 @@ def nx_set_explosion_display(
     exploded.regenerate(tx)
     if drawing_view is not None:
         drawing.refresh(tx, [view])
-    elif model_view is None:
+    elif model_view is None and fit:
         with native():
             view.Fit()
     want = int(ex.Tag) if ex is not None else 0

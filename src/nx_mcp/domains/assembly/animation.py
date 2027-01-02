@@ -8,13 +8,14 @@ exploded and assembled poses are read back unchanged afterwards.
 
 - ``fit`` frames the whole motion: NX fits the assembled solids (``kit.display.fit``),
   then the scale shrinks by the ratio of their screen extents to those of the assembled
-  and exploded boxes together (geometry queries answer at the assembled pose, so the
-  exploded boxes are the assembled ones moved by each component's explosion). The
+  boxes at every rendered pose together (geometry queries answer at the assembled pose,
+  so the boxes are moved by each frame's interpolated component transform). The
   camera is put back afterwards.
 - Datums, sketches and the WCS triad are hidden in the frames (``hide_datums``).
 - A component an assembly cut promoted shows no solid of its own (the cut result is an
   assembly body that never moves): frames of such components show nothing, so an
-  explosion whose moved components show no solid is refused and a partial one warned.
+  explosion whose moved components show no solid is refused and a partial one warned. A
+  moved sub-assembly shows the solids of its children, which move with it.
 """
 
 from __future__ import annotations
@@ -91,7 +92,11 @@ def _check_solids(tx, entries) -> None:
         for child, c, _n, _h in entries
         if not kpose.close(exploded.exploded_pose(child), structure.pose(c), 1e-9)
     ]
-    empty = [c for _child, c in moved if not _solids(c)]
+    # The whole subtree: a sub-assembly has no body of its own, its children's move with it.
+    empty = [
+        c for _child, c in moved
+        if not any(getattr(b, "IsSolidBody", False) for b in bodies.of(tx, c))
+    ]  # fmt: skip
     if not moved or not empty:
         return
     names = ", ".join(str(c.Name) for c in empty[:5])
@@ -112,17 +117,21 @@ def _corners(low, high) -> list:
             for z in (low[2], high[2])]  # fmt: skip
 
 
-def _motion_points(tx, entries) -> list:
-    """Box corners of every component's solids at its assembled and exploded poses."""
+def _motion_points(tx, entries, frames=2) -> list:
+    """Box corners at every rendered pose, including the arc swept by rotation."""
     points: list = []
     for child, c, _n, _h in entries:
         solids = _solids(c)
         if not solids:
             continue
         box = _corners(*measure.bounds(tx, solids))
-        t, r = kpose.compose(exploded.exploded_pose(child), kpose.inverse(structure.pose(c)))
-        points.extend(box)
-        points.extend(geom.add(geom.matvec(r, p), t) for p in box)
+        assembled = structure.pose(c)
+        final = exploded.exploded_pose(child)
+        inverse = kpose.inverse(assembled)
+        for index in range(frames):
+            pose = kpose.interpolate(assembled, final, index / (frames - 1))
+            t, r = kpose.compose(pose, inverse)
+            points.extend(geom.add(geom.matvec(r, p), t) for p in box)
     return points
 
 
@@ -234,7 +243,7 @@ def nx_export_explosion_animation(
             fail("NX_INVALID_ARGUMENT", "The explosion has no unsuppressed component",
                  field="/explosion")  # fmt: skip
         _check_solids(tx, entries)
-    points = _motion_points(tx, entries) if fit else []
+    points = _motion_points(tx, entries, frames) if fit else []
     trace_count = len(exploded.traces(tx, part, ex))
     poses = [
         (int(c.Tag), structure.pose(c), exploded.exploded_pose(child))
@@ -264,7 +273,8 @@ def nx_export_explosion_animation(
                     tx.nx.Session.MarkVisibility.Invisible, "NX MCP: animation frame"
                 )
                 exploded.refresh_traces(tx, ex, mark)
-                exploded.regenerate(tx)
+                # one full regeneration, then a refresh per frame (exploded.refresh)
+                (exploded.refresh if index else exploded.regenerate)(tx)
                 if index == 0 and points:
                     _fit_motion(tx, view, points)
                 frame = folder / f"{index:03d}.png"

@@ -46,8 +46,12 @@ DOMAINS = len(typing.get_args(catalogue.Domain))
 # Moved when a core tool gained an argument: nx_check_model's ``clash`` (force the
 # self-overlap and void checks on large solids) and its sealed-void sentence; 15,579
 # measured at 12 domains, cap about 3% above (the same headroom rule as every cap here).
-AGENT_LISTING_BASE, PER_DOMAIN = 15_880, 15
-AGENT_LISTING = AGENT_LISTING_BASE + PER_DOMAIN * DOMAINS  # 16,060 at 12 domains
+# nx_list_components gained ``name`` (exact or * glob: a substring filter for "TOP" also
+# matched STOP_PLATE) and ``max_depth``; ``name_contains`` kept for existing scripts
+# and evidence. 16,161 measured at 12 domains. 2027-01-02: ``snapshot`` (the whole tree in
+# one call, with its own rule against filters and paging): 16,305 measured at 12 domains.
+AGENT_LISTING_BASE, PER_DOMAIN = 16_150, 15
+AGENT_LISTING = AGENT_LISTING_BASE + PER_DOMAIN * DOMAINS  # 16,330 at 12 domains
 # The server instructions, sent once per session: 1,395 on 2026-10-13 (unbudgeted before).
 INSTRUCTIONS_CAP = 1_600
 
@@ -74,7 +78,9 @@ DEFINITION_CAP, UNION_CAP = 1_600, 3_000
 # tools), after the cuts (884 and 1,721 before); caps about 12% above. After the two
 # 2026-10-13 build rounds (explicit descriptions for 90 new tools): plain 965 (174 tools),
 # union 1,711 (87 tools); the plain cap follows at about 9% above.
-PLAIN_P75, UNION_P75 = 1_050, 1_860
+# nx_set_arrangement_components (a list of items) joined above the percentile: plain
+# 1,059.8 (236 tools), cap 1,075.
+PLAIN_P75, UNION_P75 = 1_075, 1_860
 
 # -- Per discovery call ------------------------------------------------------------------
 # nx_find_tools over FIND_QUERIES: each row and the fixed part (wrapper, call_with,

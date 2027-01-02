@@ -1,0 +1,278 @@
+{
+ "covers": {
+  "nx_set_arrangement_component": [],
+  "nx_edit_arrangement": [
+   "activate"
+  ],
+  "nx_list_components": []
+ },
+ "fixture": null,
+ "part": "new",
+ "steps": [
+  {
+   "call": "nx_create_part",
+   "setup": true,
+   "args": {
+    "path": "$run/an_block.prt",
+    "units": "mm"
+   }
+  },
+  {
+   "call": "nx_create_primitive",
+   "setup": true,
+   "args": {
+    "part": "an_block",
+    "shape": "block",
+    "length": 10,
+    "width": 10,
+    "height": 10
+   }
+  },
+  {
+   "call": "nx_save_part",
+   "setup": true,
+   "args": {
+    "part": "an_block"
+   }
+  },
+  {
+   "call": "nx_create_part",
+   "setup": true,
+   "args": {
+    "path": "$run/an_extra.prt",
+    "units": "mm"
+   }
+  },
+  {
+   "call": "nx_create_primitive",
+   "setup": true,
+   "args": {
+    "part": "an_extra",
+    "shape": "cylinder",
+    "diameter": 8,
+    "height": 20
+   }
+  },
+  {
+   "call": "nx_save_part",
+   "setup": true,
+   "args": {
+    "part": "an_extra"
+   }
+  },
+  {
+   "call": "nx_create_part",
+   "setup": true,
+   "args": {
+    "path": "$run/an_hatch.prt",
+    "units": "mm",
+    "display": true
+   }
+  },
+  {
+   "call": "nx_create_component",
+   "setup": true,
+   "save": "lid",
+   "args": {
+    "part": "an_hatch",
+    "path": "$run/an_block.prt",
+    "name": "LID"
+   }
+  },
+  {
+   "call": "nx_create_arrangement",
+   "setup": true,
+   "args": {
+    "part": "an_hatch",
+    "name": "UP"
+   }
+  },
+  {
+   "call": "nx_set_arrangement_component",
+   "setup": true,
+   "args": {
+    "part": "an_hatch",
+    "arrangement": "UP",
+    "component": "$lid.data.component.id",
+    "pose": {
+     "translation": [
+      0,
+      0,
+      50
+     ]
+    }
+   }
+  },
+  {
+   "call": "nx_save_part",
+   "setup": true,
+   "args": {
+    "part": "an_hatch"
+   }
+  },
+  {
+   "call": "nx_create_part",
+   "setup": true,
+   "args": {
+    "path": "$run/an_top.prt",
+    "units": "mm",
+    "display": true
+   }
+  },
+  {
+   "call": "nx_create_component",
+   "setup": true,
+   "save": "hatch",
+   "args": {
+    "part": "an_top",
+    "path": "$run/an_hatch.prt",
+    "name": "HATCH"
+   }
+  },
+  {
+   "call": "nx_create_component",
+   "setup": true,
+   "save": "extra",
+   "args": {
+    "part": "an_top",
+    "path": "$run/an_extra.prt",
+    "name": "EXTRA",
+    "pose": {
+     "translation": [
+      100,
+      0,
+      0
+     ]
+    }
+   }
+  },
+  {
+   "call": "nx_create_arrangement",
+   "setup": true,
+   "args": {
+    "part": "an_top",
+    "name": "RAISED"
+   }
+  },
+  {
+   "call": "nx_set_arrangement_component",
+   "args": {
+    "part": "an_top",
+    "arrangement": "RAISED",
+    "component": "$hatch.data.component.id",
+    "used_arrangement": "up"
+   },
+   "expect": {
+    "mutation_outcome": "committed",
+    "data.used_arrangement": "UP",
+    "data.arrangement.active": false
+   }
+  },
+  {
+   "call": "nx_set_arrangement_component",
+   "args": {
+    "part": "an_top",
+    "arrangement": "RAISED",
+    "component": "$hatch.data.component.id",
+    "used_arrangement": "SIDEWAYS"
+   },
+   "expect": {
+    "error.field": "/used_arrangement",
+    "error.code": "NX_NOT_FOUND",
+    "mutation_outcome": "not_started"
+   }
+  },
+  {
+   "call": "nx_set_arrangement_component",
+   "setup": true,
+   "args": {
+    "part": "an_top",
+    "arrangement": "Arrangement 1",
+    "component": "$extra.data.component.id",
+    "suppressed": true
+   }
+  },
+  {
+   "call": "nx_edit_arrangement",
+   "args": {
+    "part": "an_top",
+    "arrangement": "RAISED",
+    "action": "activate"
+   },
+   "expect": {
+    "data.arrangement.active": true
+   }
+  },
+  {
+   "call": "nx_list_components",
+   "args": {
+    "part": "an_top",
+    "name_contains": "lid"
+   },
+   "expect": {
+    "data.items": {
+     "count": 1
+    },
+    "data.items.0.path": "HATCH/LID",
+    "data.items.0.depth": 1
+   }
+  },
+  {
+   "call": "nx_list_components",
+   "args": {
+    "part": "an_top",
+    "name_contains": "x"
+   },
+   "expect": {
+    "data.items": {
+     "count": 1
+    },
+    "data.items.0.path": "EXTRA"
+   }
+  },
+  {
+   "call": "nx_edit_arrangement",
+   "setup": true,
+   "args": {
+    "part": "an_top",
+    "arrangement": "Arrangement 1",
+    "action": "activate"
+   }
+  },
+  {
+   "call": "nx_save_part",
+   "setup": true,
+   "args": {
+    "part": "an_top"
+   }
+  },
+  {
+   "call": "nx_close_part",
+   "setup": true,
+   "args": {
+    "part": "an_top"
+   }
+  },
+  {
+   "call": "nx_close_part",
+   "setup": true,
+   "args": {
+    "part": "an_hatch"
+   }
+  },
+  {
+   "call": "nx_close_part",
+   "setup": true,
+   "args": {
+    "part": "an_block"
+   }
+  },
+  {
+   "call": "nx_close_part",
+   "setup": true,
+   "args": {
+    "part": "an_extra"
+   }
+  }
+ ]
+}

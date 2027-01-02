@@ -762,7 +762,9 @@ def _wire(nx, fake):
 
     nx.uf.Tag = NS(AskHandleFromTag=handle_of, AskTagOfHandle=lambda h: handles[h])
     nx.regenerated = []
-    nx.uf.Disp = NS(RegenerateDisplay=lambda: nx.regenerated.append(1))
+    nx.refreshed = []
+    nx.uf.Disp = NS(RegenerateDisplay=lambda: nx.regenerated.append(1),
+                    Refresh=lambda: nx.refreshed.append(1))  # fmt: skip
     asm.Tracelines = Collection()
 
     def create_traceline(ex, p0, d0, p1, d1, *_rest):

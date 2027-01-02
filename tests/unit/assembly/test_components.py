@@ -94,6 +94,13 @@ def test_list_components_pages_filters_and_reports_load_state(nx):
     assert "translation" not in rest.data["items"][0]
     assert run(nx, "nx_list_components", part="asm", suppressed=True).page["total"] == 1
     assert run(nx, "nx_list_components", part="asm", name_contains="su").page["total"] == 1
+    assert run(nx, "nx_list_components", part="asm", name="*su*").page["total"] == 1
+    assert run(nx, "nx_list_components", part="asm", max_depth=1).page["total"] == 3
+    exact = run(nx, "nx_list_components", part="asm", name="n")  # not "N" inside "SUB/N" only
+    assert [r["path"] for r in exact.data["items"]] == ["SUB/N"]
+    assert run(nx, "nx_list_components", part="asm", name="S").page["total"] == 0  # no substring
+    bad = run(nx, "nx_list_components", part="asm", max_depth=0)
+    assert bad.error["field"] == "/max_depth"
 
 
 def test_absolute_pose_compensates_the_assembly_origin_pivot(nx):
@@ -365,3 +372,30 @@ def test_reference_set_names_get_a_suggestion(nx):
     bad = run(nx, "nx_create_reference_set", name="Light Set", objects=[a.ref])
     assert bad.error["code"] == "NX_INVALID_ARGUMENT" and bad.error["field"] == "/name"
     assert "'Light_Set'" in bad.error["message"] and bad.mutation_outcome == "not_started"
+
+
+def test_a_new_in_context_component_displays_its_assembly():
+    """CreateNewComponentBuilder marks the displayed part modified whatever the work part
+    (NX 2606): new_in_context shows its target assembly; from_file stays a work switch."""
+    from nx_mcp.core import catalogue
+
+    spec = catalogue.load()["nx_create_component"]
+    assert spec.switch_for({"mode": "new_in_context", "new_path": "parts/n.prt"}) == "display"
+    assert spec.switch_for({"mode": "from_file", "path": "parts/pin.prt"}) != "display"
+
+
+def test_a_component_shows_the_parts_model_set_by_default(nx):
+    """NX's templates give a part MODEL (solids only); Entire Part brought every
+    component's datum CSYS and sketches into the assembly."""
+    from types import SimpleNamespace as NS
+
+    from tests.unit.assembly.fakes import reference_sets
+
+    reference_sets(nx, nx.pin, [NS(Name="MODEL")])
+    ok = run(nx, "nx_create_component", part="asm", path="parts/pin.prt")
+    assert ok.ok and ok.data["component"]["reference_set"] == "MODEL", ok
+    whole = run(nx, "nx_create_component", part="asm", path="parts/pin.prt",
+                reference_set="Entire Part")  # fmt: skip
+    assert whole.data["component"]["reference_set"] == "Entire Part"
+    plain = run(nx, "nx_create_component", part="asm", path="parts/blk.prt")  # no MODEL
+    assert plain.data["component"]["reference_set"] == "Entire Part"

@@ -406,6 +406,11 @@ def _distance_of(origin, normal):
     return distance
 
 
+def _shows_analysis(services, part, args) -> bool:
+    """Display-bound unless ``display`` is false (values only, any loaded part)."""
+    return args.get("display", True) is not False
+
+
 @tool(
     effect="model",
     label="Create surface analysis",
@@ -430,6 +435,10 @@ def _distance_of(origin, normal):
         "slope": ("faces",),
         "distance": ("faces", "plane"),
     },
+    # Analysis display objects are made in the displayed part only (require_displayed):
+    # a background target is shown for them, as other display-bound tools (NX 2606
+    # background run: refused NX_WRONG_PART_CONTEXT beside an engineer's assembly).
+    display_bound=(_shows_analysis,),
     cost="heavy",
     invalidates="deleted",
     example={"type": "reflection", "faces": ["fc:12", "fc:13"], "lines": 16},
@@ -579,6 +588,9 @@ AnalysisName = Annotated[str, Text(64), Doc("data.name of nx_create_surface_anal
         "clear analysis display",
     ),
     requires=("work_part",),
+    # analysis objects belong to the displayed part (kit.analysis_objects): deleting them
+    # in a part not displayed updates the displayed one (live 2606: the engineer's)
+    display_bound=True,
     cost="light",
     invalidates="deleted",  # display data only: every reference stays valid
     example={"names": ["NX_MCP_REFLECTION_1"]},
