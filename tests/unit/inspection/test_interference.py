@@ -25,6 +25,24 @@ def _asm(nx):
     )
 
 
+@pytest.mark.parametrize("tool", ["nx_check_interference", "nx_measure_bounds", "nx_measure_mass"])
+def test_whole_assembly_needs_complete_prototypes_but_selection_can_be_local(tool):
+    nx = inspection_nx()
+    a, b, c, _ = _asm(nx)
+    c.Prototype.IsFullyLoaded = False
+    bad = run(nx, tool)
+    assert bad.error["code"] == "NX_NOT_LOADED"
+    assert bad.error["details"]["components"] == ["C"]
+    refs = "objects" if tool == "nx_check_interference" else "bodies"
+    local = {refs: [nx.ref_of(a, "component"), nx.ref_of(b, "component")]}
+    assert run(nx, tool, **local).ok
+    assert run(nx, tool, **{refs: [nx.ref_of(c, "component")]}).error["code"] == "NX_NOT_LOADED"
+    if tool == "nx_check_interference":
+        assert run(nx, tool, **local, against_rest=True).error["code"] == "NX_NOT_LOADED"
+    c.IsSuppressed = True
+    assert run(nx, tool).ok
+
+
 def test_assembly_pairs_classified_with_overlap_volume_and_rollback():
     nx = inspection_nx()
     _asm(nx)

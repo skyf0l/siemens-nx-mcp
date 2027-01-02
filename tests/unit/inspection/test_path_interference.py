@@ -60,6 +60,24 @@ def nx(monkeypatch):
     return nx
 
 
+def test_incomplete_obstacle_cannot_give_an_all_clear(nx):
+    nx.lid.Prototype.IsFullyLoaded = False
+    bad = run(
+        nx, "nx_check_interference_path", objects=[nx.ref(nx.p)], path=[{"offset": [0, 0, 80]}]
+    )
+    assert bad.error["code"] == "NX_NOT_LOADED"
+    assert bad.error["details"]["components"] == ["L"]
+    # The lid is not installed yet: its display-only geometry is outside this check.
+    ok = run(
+        nx,
+        "nx_check_interference_path",
+        objects=[nx.ref(nx.p)],
+        path=[{"offset": [0, 0, 80]}],
+        ignore=[nx.ref(nx.lid)],
+    )
+    assert ok.ok and not ok.data["blocked"] and ok.data["other_bodies"] == 2
+
+
 def test_positions_along_the_path_find_the_lid_in_the_way(nx):
     ok = run(nx, "nx_check_interference_path", objects=[nx.ref(nx.p)],
              path=[{"offset": [0, 0, 80]}], fractions=[0, 0.5, 0.9])  # fmt: skip

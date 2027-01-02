@@ -80,7 +80,10 @@ def _measurables(tx, ref, field):
     obj = tx.resolve(ref, *DISTANCE_KINDS)
     kind = common.kind_of(tx, obj)
     if kind in ("feature", "component"):
-        return [(b, "body") for b in kbodies.require(kbodies.of(tx, obj), field=field)]
+        return [
+            (b, "body")
+            for b in kbodies.require(kbodies.of(tx, obj, field=field, complete=True), field=field)
+        ]
     return [(obj, kind)]
 
 

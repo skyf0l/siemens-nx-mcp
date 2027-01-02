@@ -2534,7 +2534,7 @@ Find faces curved tighter than a minimum radius, and sharp edges, on solid bodie
 
 **Check model health** · effect `read` · NX 2406: tested; 19 checks in `acceptance/inspection/self_overlap_face_limit.json`
 
-Check feature errors/warnings, suppression, unloaded components, unsolved constraints and bodies. Bodies: consistency, self-overlap (pairs: nx_check_interference), sealed voids (info: fine if intended). healthy: no errors/warnings in what was checked; complete false: solids skipped. features_checked: navigator features. No update.
+Check feature errors/warnings, suppression, unloaded components, unsolved constraints and bodies. Bodies: consistency, self-overlap (pairs: nx_check_interference), sealed voids (info: fine if intended). healthy: no errors/warnings in what was checked; complete false: solids skipped or components not fully loaded. features_checked: navigator features. No update.
 
 | Argument | Type | Default | Notes |
 | --- | --- | --- | --- |
@@ -2678,7 +2678,7 @@ Find holes (bores grouped by axis): diameters and steps entry first, form, lengt
 
 **Get model summary** · effect `read` · NX 2406: tested; 19 checks in `acceptance/inspection/self_overlap_face_limit.json`
 
-Summarise the work part: counts, bounds and health, or one page of its features, expressions, sketches or components. An assembly's bounds and health cover its loaded components (bounds_scope, health.scope).
+Summarise the work part: counts, bounds and health, or one page of its features, expressions, sketches or components. Incomplete assembly: no bounds, health.complete false.
 
 | Argument | Type | Default | Notes |
 | --- | --- | --- | --- |

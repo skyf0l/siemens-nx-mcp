@@ -96,6 +96,22 @@ def test_opening_the_file_of_a_loaded_engineer_part_leaves_it_alone(nx):
     assert "already loaded as the engineer's part" in again.warnings[0]["message"]
 
 
+def test_opening_a_loaded_engineer_assembly_can_still_load_its_components(nx):
+    """A partially loaded assembly cannot be measured: load_components loads its components
+    beside the engineer too, and leaves the part itself and its tab alone."""
+    create(nx, "mc/a.prt", A, display=True)
+    eng, blk = engineer_part(nx), nx.new_part("e/blk.prt")
+    nx.attach(eng, blk)
+    blk.IsFullyLoaded = False
+    blk.LoadThisPartFully = lambda: setattr(blk, "IsFullyLoaded", True)
+    shown = nx.session.Parts.Display = nx.session.Parts.Work = _part(nx, "a")
+    plain = call(nx, tools.nx_open_part, path="e/eng.prt", caller=A)
+    assert plain.ok and "components_loaded" not in plain.data and not blk.IsFullyLoaded
+    full = call(nx, tools.nx_open_part, path="e/eng.prt", caller=A, load_components=True)
+    assert full.ok and full.data["components_loaded"] == 1 and blk.IsFullyLoaded, full
+    assert nx.session.Parts.Display is shown and nx.session.Parts.Work is not eng
+
+
 # ---------------------------------------------------------------------------
 # Another agent's part (identity)
 

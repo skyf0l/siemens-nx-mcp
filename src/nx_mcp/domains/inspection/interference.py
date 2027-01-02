@@ -450,7 +450,7 @@ def _groups(tx, objects, rest=False):
             field="/against_rest",
         )
     if objects is None:
-        everything = kbodies.require(kbodies.scope(tx, "assembly"))
+        everything = kbodies.require(kbodies.scope(tx, "assembly", complete=True))
         sheets = [tx.ref(b, kind="body") for b in everything if _is_sheet(b)]
         found = [b for b in everything if not _is_sheet(b)]
         if not found:
@@ -466,7 +466,9 @@ def _groups(tx, objects, rest=False):
         groups = []
         for i, ref in enumerate(objects):
             obj = select.resolve(tx, ref, *common.TARGET_KINDS, field=f"/objects/{i}", tree=True)
-            group = kbodies.require(kbodies.of(tx, obj), field=f"/objects/{i}")
+            group = kbodies.require(
+                kbodies.of(tx, obj, field=f"/objects/{i}", complete=True), field=f"/objects/{i}"
+            )
             bad = [tx.ref(b, kind="body") for b in group if _is_sheet(b)]
             if bad:
                 fail(
@@ -495,7 +497,7 @@ def _groups(tx, objects, rest=False):
         add(first, second)
     if rest:
         chosen = {int(b.Tag) for b in found}
-        everything = kbodies.scope(tx, "assembly")
+        everything = kbodies.scope(tx, "assembly", complete=True)
         others = [b for b in everything if not _is_sheet(b) and int(b.Tag) not in chosen]
         sheets = [tx.ref(b, kind="body") for b in everything if _is_sheet(b)]
         add(found, others)

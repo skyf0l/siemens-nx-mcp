@@ -52,7 +52,7 @@ def part_name(part) -> str:
 
 def _target_bodies(tx, refs, scope, field):
     if refs is None:
-        found = bodies.require(bodies.scope(tx, scope), field=field)
+        found = bodies.require(bodies.scope(tx, scope, complete=True), field=field)
         if scope == "assembly" and not parts.components(tx.part):
             tx.warn("NX_NOTE", f"{part_name(tx.part)} has no components; scope assembly measured "
                     "its own bodies")  # fmt: skip
@@ -60,7 +60,7 @@ def _target_bodies(tx, refs, scope, field):
     found, seen = [], set()
     for i, ref in enumerate(refs):
         obj = select.resolve(tx, ref, *TARGET_KINDS, field=f"{field}/{i}", tree=True)
-        for body in bodies.of(tx, obj):
+        for body in bodies.of(tx, obj, field=f"{field}/{i}", complete=True):
             if int(body.Tag) not in seen:
                 seen.add(int(body.Tag))
                 found.append(body)

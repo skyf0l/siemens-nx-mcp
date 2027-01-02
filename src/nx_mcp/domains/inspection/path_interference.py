@@ -68,7 +68,11 @@ def _bodies(tx, refs, field):
     out = []
     for i, ref in enumerate(refs):
         c = select.resolve(tx, ref, "component", field=f"{field}/{i}", tree=True)
-        solids = [b for b in kbodies.of(tx, c) if getattr(b, "IsSolidBody", False)]
+        solids = [
+            b
+            for b in kbodies.of(tx, c, field=f"{field}/{i}", complete=True)
+            if getattr(b, "IsSolidBody", False)
+        ]
         out.append((c, solids))
     return out
 
@@ -114,14 +118,16 @@ def nx_check_interference_path(
     stops = sorted({float(f) for f in (fractions or FRACTIONS)})
     with tx.checks():
         moving = _bodies(tx, objects, "/objects")
-        left_out = _bodies(tx, ignore or [], "/ignore")
+        left_out = [
+            select.resolve(tx, ref, "component", field=f"/ignore/{i}", tree=True)
+            for i, ref in enumerate(ignore or [])
+        ]
         mine = {int(b.Tag) for _c, group in moving for b in group}
         if not mine:
             fail("NX_WRONG_GEOMETRY", "The moving components show no solid body",
                  field="/objects")  # fmt: skip
-        skip = mine | {int(b.Tag) for _c, group in left_out for b in group}
-        skip |= {int(c.Tag) for c, _g in moving}
-        everything = kbodies.scope(tx, "assembly")
+        skip = mine | {int(c.Tag) for c, _g in moving}
+        everything = kbodies.scope(tx, "assembly", complete=True, ignore=left_out)
         others = [b for b in everything
                   if getattr(b, "IsSolidBody", False) and int(b.Tag) not in skip]  # fmt: skip
         if not others:
